@@ -7,8 +7,10 @@ edition = "2024"
 bevy = "0.20.1"
 
 [features]
-# Schnellere Kompilierung im Dev-Build: `cargo run --features dev`
-dev = ["bevy/dynamic_linking"]
+# Entwicklung: `cargo run --features dev`
+# - dynamic_linking: schnellere Kompilierung
+# - file_watcher: geänderte Assets werden in der laufenden App neu geladen
+dev = ["bevy/dynamic_linking", "bevy/file_watcher"]
 
 # Eigenen Code im Dev-Build leicht optimieren
 [profile.dev]

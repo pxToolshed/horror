@@ -1,3 +1,5 @@
+mod models;
+
 use bevy::prelude::*;
 
 fn main() {
@@ -9,6 +11,7 @@ fn main() {
             }),
             ..default()
         }))
+        .add_plugins(models::ModelsPlugin)
         .insert_resource(ClearColor(Color::srgb(0.02, 0.02, 0.03)))
         .add_systems(Startup, setup)
         .run();
