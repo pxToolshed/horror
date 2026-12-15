@@ -5,7 +5,7 @@ auf Deutsch, Bezeichner auf Englisch.
 
 ## Befehle
 
-- `cargo run --features dev`: Entwicklung (dynamisches Linken, Asset-Hot-Reload, Debug-Tools; F1 = Kollisionsformen, F3 = Stats-Overlay)
+- `cargo run --features dev`: Entwicklung (dynamisches Linken, Asset-Hot-Reload, Debug-Tools; F1 = Kollisionsformen, F3 = Stats-Overlay, F12 = Screenshot)
 - `cargo run`: ohne Dev-Features
 - `cargo clippy` / `cargo test`
 
@@ -31,8 +31,9 @@ auf Deutsch, Bezeichner auf Englisch.
 - Physik: Avian 3D; Spielfigur ist ein dynamischer Körper, gesteuert von Tnua (schwebender Controller).
 - Einheiten: Meter, Sekunden, Radiant. Y ist oben, vorne ist -Z.
 - Konstanten für Tuning-Werte oben im Modul.
-- Assets in `assets/`; Modelle aus dem Projekt upstruct landen in `assets/models/` und werden
-  automatisch geladen (`models.rs`).
+- Assets in `assets/`; Modelle aus dem Projekt upstruct landen in `assets/models/`. Wo sie stehen,
+  bestimmt `assets/levels/*.placements.ron` (Daten statt Code). Kollision erzeugt
+  `models/collision.rs` selbst, weil upstruct Meshes ohne Index-Puffer exportiert.
 
 ## Skills
 

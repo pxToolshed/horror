@@ -1,0 +1,21 @@
+// Platzierung der Modelle im Testraum.
+// Im Dev-Build (`cargo run --features dev`) wird jede Änderung beim Speichern übernommen.
+//
+// model:     Pfad relativ zu assets/, z. B. "models/grab.glb"
+// position:  (x, y, z) in Metern. y = 0 ist der Boden. Vorne ist -z.
+//            Der Raum reicht von -10 bis 10 auf x und z. Spieler startet bei (0, 0, 6).
+// rotation:  (x, y, z) in Grad, optional
+// scale:     Faktor, optional (Standard 1.0)
+// collision: Mesh (exakt, Standard) | Hull (vereinfacht) | None, optional
+//
+// Modelle in assets/models/, die hier nicht stehen, zeigt der Dev-Build zur Vorschau in einer Reihe.
+(
+    objects: [
+        (
+            model: "models/Lumen - Station 07 Aschentanz.glb",
+            position: (-7.5, 0.0, 4.0),
+            rotation: (0.0, 0.0, 0.0),
+        ),
+        // (model: "models/beispiel.glb", position: (0.0, 0.0, -2.0), rotation: (0.0, 45.0, 0.0), collision: Hull),
+    ],
+)

@@ -125,7 +125,7 @@ fn update_overlay(
     );
     let _ = writeln!(
         text,
-        "Blick    {:>6.0}° / {:.0}°",
+        "Blick    {:>6.0} / {:.0} Grad",
         look.yaw.to_degrees().rem_euclid(360.0),
         look.pitch.to_degrees()
     );

@@ -9,6 +9,9 @@ bevy = "0.20.1"
 bevy-tnua = "0.33"
 bevy-tnua-avian3d = "0.13"
 bevy_enhanced_input = "0.27"
+ron = "0.12"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
 
 [features]
 # Entwicklung: `cargo run --features dev`

@@ -20,6 +20,7 @@ cargo run                  # ohne Dev-Features
 | Strg links / C | Ducken |
 | F1 (nur `dev`) | Kollisionsformen anzeigen |
 | F3 (nur `dev`) | Stats-Overlay ein/aus |
+| F12 (nur `dev`) | Screenshot nach `screenshots/` |
 
 ## Struktur
 
@@ -28,7 +29,14 @@ cargo run                  # ohne Dev-Features
 - `src/third_party/`: Avian, Tnua-Backend, Enhanced Input
 - `src/player/`: Spielfigur (`input`, `movement`, `camera`)
 - `src/level.rs`: Testraum (Rampe, Treppe, niedriger Durchgang)
-- `src/models.rs`: zeigt alle Modelle aus `assets/models/` (im Dev-Build live: neue erscheinen, gelöschte verschwinden)
+- `src/models/`: Modelle aus upstruct: Platzierung, Kollision, Vorschau neuer Modelle (Dev-Build)
 - `src/dev_tools/`: Debug-Hilfen (Kollisionsformen, Stats-Overlay), nur mit `--features dev`
 
 Details zu den Konventionen stehen in `CLAUDE.md`.
+
+## Modelle platzieren
+
+1. Modell aus upstruct nach `assets/models/` exportieren. Im Dev-Build erscheint es sofort in einer Vorschau-Reihe.
+2. In `assets/levels/test_room.placements.ron` eintragen (Position in Metern, Drehung in Grad, Größe, Kollision).
+   Beim Speichern wird das Level im Dev-Build neu aufgebaut.
+3. Kollision: `Mesh` (exakt, Standard), `Hull` (vereinfacht), `None` (keine).

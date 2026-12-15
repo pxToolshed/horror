@@ -3437,6 +3437,9 @@ dependencies = [
  "bevy-tnua",
  "bevy-tnua-avian3d",
  "bevy_enhanced_input",
+ "ron",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
