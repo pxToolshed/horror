@@ -34,7 +34,11 @@ fn spawn_test_room(
     };
 
     // Boden und Wände (20 x 20 m, 4 m hoch)
-    block(Vec3::new(20.0, 0.2, 20.0), Transform::from_xyz(0.0, -0.1, 0.0), &floor_mat);
+    block(
+        Vec3::new(20.0, 0.2, 20.0),
+        Transform::from_xyz(0.0, -0.1, 0.0),
+        &floor_mat,
+    );
     for (pos, size) in [
         (Vec3::new(0.0, 2.0, -10.0), Vec3::new(20.0, 4.0, 0.2)),
         (Vec3::new(0.0, 2.0, 10.0), Vec3::new(20.0, 4.0, 0.2)),
@@ -62,9 +66,17 @@ fn spawn_test_room(
     }
 
     // Niedriger Durchgang (1,4 m): nur geduckt passierbar
-    block(Vec3::new(3.0, 0.3, 2.0), Transform::from_xyz(0.0, 1.55, -6.0), &wall_mat);
+    block(
+        Vec3::new(3.0, 0.3, 2.0),
+        Transform::from_xyz(0.0, 1.55, -6.0),
+        &wall_mat,
+    );
     for x in [-1.6, 1.6] {
-        block(Vec3::new(0.2, 1.4, 2.0), Transform::from_xyz(x, 0.7, -6.0), &wall_mat);
+        block(
+            Vec3::new(0.2, 1.4, 2.0),
+            Transform::from_xyz(x, 0.7, -6.0),
+            &wall_mat,
+        );
     }
 
     // Licht

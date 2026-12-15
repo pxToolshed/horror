@@ -1,4 +1,4 @@
-//! Nur mit `--features dev`: Debug-Hilfen. F1 schaltet die Kollisionsformen ein/aus.
+//! F1 schaltet die Kollisionsformen von Avian ein und aus.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;

@@ -45,7 +45,11 @@ fn apply_camera_transform(
 ) {
     camera.rotation = Quat::from_euler(EulerRot::YXZ, angles.yaw, angles.pitch, 0.0);
 
-    let target = if ***crouch { EYE_OFFSET_CROUCHED } else { EYE_OFFSET_STANDING };
+    let target = if ***crouch {
+        EYE_OFFSET_CROUCHED
+    } else {
+        EYE_OFFSET_STANDING
+    };
     camera
         .translation
         .y

@@ -23,7 +23,11 @@ fn feed_controller(
     let input = movement.clamp_length_max(1.0);
     // Eingabe relativ zur Blickrichtung: y ist vorwärts (-Z in Bevy).
     let local = Vec3::new(input.x, 0.0, -input.y);
-    let speed_factor = if crouching { CROUCH_SPEED / WALK_SPEED } else { 1.0 };
+    let speed_factor = if crouching {
+        CROUCH_SPEED / WALK_SPEED
+    } else {
+        1.0
+    };
 
     controller.basis = TnuaBuiltinWalk {
         desired_motion: Quat::from_rotation_y(look.yaw) * local * speed_factor,

@@ -19,6 +19,7 @@ cargo run                  # ohne Dev-Features
 | Maus | Umschauen |
 | Strg links / C | Ducken |
 | F1 (nur `dev`) | Kollisionsformen anzeigen |
+| F3 (nur `dev`) | Stats-Overlay ein/aus |
 
 ## Struktur
 
@@ -27,7 +28,7 @@ cargo run                  # ohne Dev-Features
 - `src/third_party/`: Avian, Tnua-Backend, Enhanced Input
 - `src/player/`: Spielfigur (`input`, `movement`, `camera`)
 - `src/level.rs`: Testraum (Rampe, Treppe, niedriger Durchgang)
-- `src/models.rs`: lädt alle Modelle aus `assets/models/`
-- `src/dev_tools.rs`: Debug-Hilfen, nur mit `--features dev`
+- `src/models.rs`: zeigt alle Modelle aus `assets/models/` (im Dev-Build live: neue erscheinen, gelöschte verschwinden)
+- `src/dev_tools/`: Debug-Hilfen (Kollisionsformen, Stats-Overlay), nur mit `--features dev`
 
 Details zu den Konventionen stehen in `CLAUDE.md`.

@@ -5,7 +5,7 @@ auf Deutsch, Bezeichner auf Englisch.
 
 ## Befehle
 
-- `cargo run --features dev`: Entwicklung (dynamisches Linken, Asset-Hot-Reload, Debug-Tools; F1 = Kollisionsformen)
+- `cargo run --features dev`: Entwicklung (dynamisches Linken, Asset-Hot-Reload, Debug-Tools; F1 = Kollisionsformen, F3 = Stats-Overlay)
 - `cargo run`: ohne Dev-Features
 - `cargo clippy` / `cargo test`
 
@@ -20,7 +20,7 @@ auf Deutsch, Bezeichner auf Englisch.
 - `third_party/` registriert externe Crates (Avian, Tnua-Avian-Backend, Enhanced Input) an einer
   Stelle. Ausnahme: generische Plugins, die an einen Feature-Typ gebunden sind
   (z. B. `TnuaControllerPlugin::<ControlScheme>` im Player-Modul).
-- `dev_tools.rs` nur hinter `#[cfg(feature = "dev")]`.
+- `dev_tools/` nur hinter `#[cfg(feature = "dev")]`. Neue Overlay-Werte in `dev_tools/stats_overlay.rs`.
 - Feature-Module importieren möglichst nicht voneinander. Gemeinsames gehört in eigene, neutrale Module.
 
 ## Konventionen
