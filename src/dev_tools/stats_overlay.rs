@@ -20,12 +20,15 @@ const REFRESH_INTERVAL: Duration = Duration::from_millis(100);
 const FONT_SIZE: f32 = 14.0;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_plugins((
-        FrameTimeDiagnosticsPlugin::default(),
-        EntityCountDiagnosticsPlugin::default(),
-    ))
-    .add_systems(Startup, spawn_overlay)
-    .add_systems(
+    // Andere Dev-Tools (z. B. `remote`) bringen die Diagnose-Plugins evtl. schon mit;
+    // doppelt hinzufügen würde abstürzen.
+    if !app.is_plugin_added::<FrameTimeDiagnosticsPlugin>() {
+        app.add_plugins(FrameTimeDiagnosticsPlugin::default());
+    }
+    if !app.is_plugin_added::<EntityCountDiagnosticsPlugin>() {
+        app.add_plugins(EntityCountDiagnosticsPlugin::default());
+    }
+    app.add_systems(Startup, spawn_overlay).add_systems(
         Update,
         (
             toggle_overlay,

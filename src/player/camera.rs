@@ -20,7 +20,8 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 /// Kamera der Spielfigur; als Kind der Spielfigur gespawnt.
-#[derive(Component, Default, Clone)]
+#[derive(Component, Reflect, Default, Clone)]
+#[reflect(Component)]
 #[require(Camera3d, Transform::from_xyz(0.0, EYE_OFFSET_STANDING, 0.0))]
 pub struct PlayerCamera;
 

@@ -41,12 +41,14 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 /// Markiert die Spielfigur.
-#[derive(Component, Default, Clone)]
+#[derive(Component, Reflect, Default, Clone)]
+#[reflect(Component)]
 pub struct Player;
 
 /// Blickrichtung in Radiant. Der Körper selbst dreht sich nicht (Rotation gesperrt),
 /// nur die Kamera; die Bewegung richtet sich nach `yaw`.
-#[derive(Component, Default, Clone)]
+#[derive(Component, Reflect, Default, Clone)]
+#[reflect(Component)]
 pub struct LookAngles {
     pub yaw: f32,
     pub pitch: f32,

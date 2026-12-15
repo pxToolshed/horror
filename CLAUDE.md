@@ -27,7 +27,8 @@ auf Deutsch, Bezeichner auf Englisch.
 
 - Eingaben nur über bevy_enhanced_input-Aktionen (`player/input.rs`), nie Tasten direkt in
   Spiellogik abfragen (Ausnahme: Debug-Tools, Cursor-Fang).
-- Kleine Komponenten, `#[require(...)]` statt Bundles.
+- Kleine Komponenten, `#[require(...)]` statt Bundles. Spielrelevante Komponenten mit
+  `#[derive(Reflect)]` + `#[reflect(Component)]`, damit sie über BRP/MCP sichtbar sind.
 - Physik: Avian 3D; Spielfigur ist ein dynamischer Körper, gesteuert von Tnua (schwebender Controller).
 - Einheiten: Meter, Sekunden, Radiant. Y ist oben, vorne ist -Z.
 - Konstanten für Tuning-Werte oben im Modul.
@@ -39,3 +40,9 @@ auf Deutsch, Bezeichner auf Englisch.
 
 `.claude/skills/` enthält Bevy-Referenz-Skills aus nolantait/bevy-starter (MIT). Sie sind für
 Bevy 0.19 geschrieben; bei Abweichungen gilt die Quelle in `~/.cargo/registry`.
+
+## Laufendes Spiel (MCP)
+
+Mit `--features dev` läuft ein BRP-Server auf Port 15702 (`dev_tools/remote.rs`). Der MCP-Server
+`brp` (`.mcp.json`, Binary `bevy_brp_mcp` via `cargo install bevy_brp_mcp --locked`) kann das Spiel
+starten, Entities abfragen, Werte ändern, Eingaben senden und Screenshots machen.

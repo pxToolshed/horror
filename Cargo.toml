@@ -8,6 +8,7 @@ avian3d = "0.8"
 bevy = "0.20.1"
 bevy-tnua = "0.33"
 bevy-tnua-avian3d = "0.13"
+bevy_brp_extras = { version = "0.24", optional = true }
 bevy_enhanced_input = "0.27"
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
@@ -17,7 +18,9 @@ thiserror = "2"
 # Entwicklung: `cargo run --features dev`
 # - dynamic_linking: schnellere Kompilierung
 # - file_watcher: geänderte Assets werden in der laufenden App neu geladen
-dev = ["bevy/dynamic_linking", "bevy/file_watcher"]
+# - bevy_brp_extras: Bevy Remote Protocol (Port 15702), damit Claude per MCP das laufende Spiel
+#   abfragen und steuern kann
+dev = ["bevy/dynamic_linking", "bevy/file_watcher", "dep:bevy_brp_extras"]
 
 # Eigenen Code im Dev-Build leicht optimieren
 [profile.dev]
