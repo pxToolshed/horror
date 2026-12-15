@@ -4,7 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+avian3d = "0.8"
 bevy = "0.20.1"
+bevy-tnua = "0.33"
+bevy-tnua-avian3d = "0.13"
+bevy_enhanced_input = "0.27"
 
 [features]
 # Entwicklung: `cargo run --features dev`
@@ -23,3 +27,13 @@ opt-level = 3
 [profile.release]
 codegen-units = 1
 lto = "thin"
+
+# Wgpu-Debug-Assertions sind teuer, siehe https://github.com/bevyengine/bevy/issues/14291
+[profile.dev.package.wgpu-types]
+debug-assertions = false
+
+[lints.clippy]
+# Bevy-Systeme bekommen ihre Parameter per Dependency Injection; viele Parameter
+# und komplexe Query-Typen sind dort normal.
+too_many_arguments = "allow"
+type_complexity = "allow"

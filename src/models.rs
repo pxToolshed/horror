@@ -12,12 +12,8 @@ const MODELS_DIR: &str = "models";
 /// Abstand zwischen den Modellen auf der X-Achse (Meter).
 const SPACING: f32 = 2.5;
 
-pub struct ModelsPlugin;
-
-impl Plugin for ModelsPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_models);
-    }
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(Startup, spawn_models);
 }
 
 fn spawn_models(mut commands: Commands, asset_server: Res<AssetServer>) {
@@ -35,7 +31,7 @@ fn spawn_models(mut commands: Commands, asset_server: Res<AssetServer>) {
         commands.spawn((
             Name::new(file.clone()),
             WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
-            Transform::from_xyz(i as f32 * SPACING - offset, 0.0, -2.0),
+            Transform::from_xyz(i as f32 * SPACING - offset, 0.0, 4.0),
         ));
     }
 }

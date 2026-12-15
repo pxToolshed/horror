@@ -1,0 +1,40 @@
+# horror
+
+Langsames First-Person-Horrorspiel mit Bevy 0.20. Der Nutzer schreibt Deutsch; Code-Kommentare
+auf Deutsch, Bezeichner auf Englisch.
+
+## Befehle
+
+- `cargo run --features dev`: Entwicklung (dynamisches Linken, Asset-Hot-Reload, Debug-Tools; F1 = Kollisionsformen)
+- `cargo run`: ohne Dev-Features
+- `cargo clippy` / `cargo test`
+
+## Struktur
+
+- `main.rs` fügt nur `DefaultPlugins` und `horror::GamePlugin` hinzu. Keine Logik hier.
+- `lib.rs` bündelt alle Feature-Plugins in `GamePlugin`. Tests bauen eine `App` mit
+  `MinimalPlugins` und dem Plugin, das sie testen.
+- Ein Feature = ein Modul mit `pub(super) fn plugin(app: &mut App)`. `impl Plugin` nur, wenn
+  Konfiguration oder Lifecycle-Hooks nötig sind.
+- Größere Features werden zum Ordner (`player/mod.rs` + Untermodule je Zuständigkeit).
+- `third_party/` registriert externe Crates (Avian, Tnua-Avian-Backend, Enhanced Input) an einer
+  Stelle. Ausnahme: generische Plugins, die an einen Feature-Typ gebunden sind
+  (z. B. `TnuaControllerPlugin::<ControlScheme>` im Player-Modul).
+- `dev_tools.rs` nur hinter `#[cfg(feature = "dev")]`.
+- Feature-Module importieren möglichst nicht voneinander. Gemeinsames gehört in eigene, neutrale Module.
+
+## Konventionen
+
+- Eingaben nur über bevy_enhanced_input-Aktionen (`player/input.rs`), nie Tasten direkt in
+  Spiellogik abfragen (Ausnahme: Debug-Tools, Cursor-Fang).
+- Kleine Komponenten, `#[require(...)]` statt Bundles.
+- Physik: Avian 3D; Spielfigur ist ein dynamischer Körper, gesteuert von Tnua (schwebender Controller).
+- Einheiten: Meter, Sekunden, Radiant. Y ist oben, vorne ist -Z.
+- Konstanten für Tuning-Werte oben im Modul.
+- Assets in `assets/`; Modelle aus dem Projekt upstruct landen in `assets/models/` und werden
+  automatisch geladen (`models.rs`).
+
+## Skills
+
+`.claude/skills/` enthält Bevy-Referenz-Skills aus nolantait/bevy-starter (MIT). Sie sind für
+Bevy 0.19 geschrieben; bei Abweichungen gilt die Quelle in `~/.cargo/registry`.
