@@ -12,11 +12,14 @@
 //!   "distance_fog_sun_scattering": 0.0,
 //!   "sky_zenith_color": [0.01, 0.02, 0.01], "sky_horizon_color": [0.05, 0.08, 0.04],
 //!   "sky_cloud_color": [0.02, 0.03, 0.02], "sky_cloud_coverage": 0.9, "sky_stars": 0.0,
-//!   "particles_dust": 0.8 }
+//!   "particles_dust": 0.8,
+//!   "grading_temperature": -0.1, "grading_tint": 0.0, "grading_saturation": 0.8,
+//!   "grading_contrast": 1.1, "grading_shadows_lift": 0.0, "vignette": 0.5, "film_grain": 0.06 }
 //! ```
 //!
 //! Each key adds its own component ([`ExposureZone`](super::ExposureZone),
-//! [`AmbientZone`](super::AmbientZone), [`DistanceFogZone`](super::DistanceFogZone), [`SkyZone`](super::SkyZone)) next to
+//! [`AmbientZone`](super::AmbientZone), [`DistanceFogZone`](super::DistanceFogZone), [`SkyZone`](super::SkyZone),
+//! [`DustZone`](super::particles::DustZone), [`PostZone`](super::post_process::PostZone)) next to
 //! the shared [`ZoneVolume`].
 
 use bevy::gltf::GltfExtras;
@@ -27,6 +30,7 @@ use super::ambient::AmbientZone;
 use super::distance_fog::DistanceFogZone;
 use super::exposure::ExposureZone;
 use super::particles::DustZone;
+use super::post_process::PostZone;
 use super::sky::SkyZone;
 
 pub(super) fn plugin(app: &mut App) {
@@ -93,6 +97,13 @@ struct ZoneExtras {
     sky_cloud_coverage: Option<f32>,
     sky_stars: Option<f32>,
     particles_dust: Option<f32>,
+    grading_temperature: Option<f32>,
+    grading_tint: Option<f32>,
+    grading_saturation: Option<f32>,
+    grading_contrast: Option<f32>,
+    grading_shadows_lift: Option<f32>,
+    vignette: Option<f32>,
+    film_grain: Option<f32>,
 }
 
 /// The `volume` key shared by all volume nodes (zones, light probes).
@@ -115,6 +126,7 @@ struct ParsedZone {
     distance_fog: Option<DistanceFogZone>,
     sky: Option<SkyZone>,
     dust: Option<DustZone>,
+    post: Option<PostZone>,
 }
 
 fn parse(json: &str) -> Option<ParsedZone> {
@@ -140,11 +152,22 @@ fn parse(json: &str) -> Option<ParsedZone> {
         stars: extras.sky_stars,
     };
     let sky = (sky != SkyZone::default()).then_some(sky);
+    let post = PostZone {
+        temperature: extras.grading_temperature,
+        tint: extras.grading_tint,
+        saturation: extras.grading_saturation,
+        contrast: extras.grading_contrast,
+        shadows_lift: extras.grading_shadows_lift,
+        vignette: extras.vignette,
+        film_grain: extras.film_grain,
+    };
+    let post = (post != PostZone::default()).then_some(post);
     if extras.exposure_ev100.is_none()
         && ambient.is_none()
         && distance_fog.is_none()
         && sky.is_none()
         && extras.particles_dust.is_none()
+        && post.is_none()
     {
         return None;
     }
@@ -166,6 +189,7 @@ fn parse(json: &str) -> Option<ParsedZone> {
         distance_fog,
         sky,
         dust: extras.particles_dust.map(|density| DustZone { density }),
+        post,
     })
 }
 
@@ -194,6 +218,9 @@ fn zones_from_extras(
         if let Some(dust) = zone.dust {
             entity.insert(dust);
         }
+        if let Some(post) = zone.post {
+            entity.insert(post);
+        }
     }
 }
 
@@ -218,6 +245,19 @@ mod tests {
             zone.ambient,
             Some((Color::linear_rgb(0.5, 0.25, 0.0), 15.0))
         );
+    }
+
+    #[test]
+    fn post_keys_alone_make_a_zone() {
+        let zone = parse(
+            r#"{ "volume": { "shape": "box", "size": [4, 3, 4] },
+                 "grading_saturation": 0.6, "vignette": 0.5 }"#,
+        )
+        .unwrap();
+        let post = zone.post.unwrap();
+        assert_eq!(post.saturation, Some(0.6));
+        assert_eq!(post.vignette, Some(0.5));
+        assert_eq!(post.film_grain, None);
     }
 
     #[test]

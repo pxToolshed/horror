@@ -15,8 +15,8 @@ use bevy::prelude::*;
 use avian3d::prelude::{SpatialQuery, SpatialQueryFilter};
 
 use crate::atmosphere::{
-    AntiAliasing, DecalKind, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality, SpawnDecal,
-    SpawnEffect,
+    AntiAliasing, CameraShock, DecalKind, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality,
+    SpawnDecal, SpawnEffect,
 };
 use crate::player::Player;
 
@@ -32,6 +32,7 @@ pub(super) fn plugin(app: &mut App) {
             toggle_volumetric,
             spawn_test_effect,
             spawn_test_decal,
+            toggle_post_process,
         ),
     );
 }
@@ -91,6 +92,28 @@ fn toggle_volumetric(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<Rende
         };
         info!("Volumetric fog: {state}");
     }
+}
+
+/// F2 toggles all post effects, Shift+F2 plays a full-strength camera shock.
+fn toggle_post_process(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut settings: ResMut<RenderSettings>,
+) {
+    if !keys.just_pressed(KeyCode::F2) {
+        return;
+    }
+    if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
+        commands.trigger(CameraShock {
+            strength: 1.0,
+            duration: 1.2,
+        });
+        info!("Camera shock");
+        return;
+    }
+    settings.post.enabled = !settings.post.enabled;
+    let state = if settings.post.enabled { "on" } else { "off" };
+    info!("Post-processing: {state}");
 }
 
 fn spawn_test_effect(
