@@ -3,7 +3,7 @@
 //! - F1: Kollisionsformen anzeigen (`physics_debug`)
 //! - F3: Stats-Overlay ein/aus (`stats_overlay`)
 //! - F4: inspector for the render settings (`inspector`)
-//! - F5: cycle tonemappers, F6: toggle SMAA/MSAA (`render_compare`)
+//! - F5: cycle tonemappers, F6: toggle SMAA/MSAA, F7: toggle shadow filtering (`render_compare`)
 //! - F12: Screenshot nach `screenshots/` (`screenshot`)
 //! - BRP-Server für Claude/MCP auf Port 15702 (`remote`)
 

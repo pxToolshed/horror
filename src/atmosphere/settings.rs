@@ -11,6 +11,15 @@
 //!         adapt_to_brighter_secs: 1.5,
 //!         adapt_to_darker_secs: 4.0,
 //!     ),
+//!     ambient: (color: (1.0, 1.0, 1.0), brightness: 80.0, blend_secs: 2.0),
+//!     shadows: (
+//!         filtering: Gaussian,      // Gaussian | Hardware2x2
+//!         point_map_size: 1024,
+//!         directional_map_size: 2048, // also used by spot lights
+//!         max_point_shadows: 4,
+//!         max_spot_shadows: 8,
+//!         contact_shadows: true,
+//!     ),
 //! )
 //! ```
 //!
@@ -23,6 +32,8 @@ use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::camera::{Exposure, Hdr};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
+use bevy::light::{DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod};
+use bevy::pbr::ContactShadows;
 use bevy::prelude::*;
 use serde::Deserialize;
 use thiserror::Error;
@@ -34,7 +45,14 @@ pub(super) fn plugin(app: &mut App) {
         .init_asset_loader::<RenderSettingsLoader>()
         .init_resource::<RenderSettings>()
         .add_systems(Startup, load_settings)
-        .add_systems(Update, (copy_settings_from_file, apply_to_cameras).chain());
+        .add_systems(
+            Update,
+            (
+                copy_settings_from_file,
+                (apply_to_cameras, apply_shadow_map_sizes),
+            )
+                .chain(),
+        );
 }
 
 /// How the image pipeline is set up. Applies to all 3D cameras.
@@ -47,6 +65,8 @@ pub struct RenderSettings {
     /// Fine noise against banding in dark gradients (fog, light cones).
     pub deband: bool,
     pub exposure: ExposureSettings,
+    pub ambient: AmbientSettings,
+    pub shadows: ShadowSettings,
 }
 
 impl Default for RenderSettings {
@@ -56,6 +76,80 @@ impl Default for RenderSettings {
             anti_aliasing: AntiAliasing::Smaa(SmaaQuality::High),
             deband: true,
             exposure: ExposureSettings::default(),
+            ambient: AmbientSettings::default(),
+            shadows: ShadowSettings::default(),
+        }
+    }
+}
+
+/// Ambient light outside of zones and how fast it blends when switching zones.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AmbientSettings {
+    /// Linear RGB tint of the ambient light outside of any ambient zone.
+    pub color: [f32; 3],
+    /// Same unit as `AmbientLight::brightness`.
+    pub brightness: f32,
+    /// Seconds until a zone switch is mostly blended (about 95 %).
+    pub blend_secs: f32,
+}
+
+impl Default for AmbientSettings {
+    fn default() -> Self {
+        // Same as Bevy's default ambient light, so scenes without zones look unchanged.
+        Self {
+            color: [1.0; 3],
+            brightness: 80.0,
+            blend_secs: 2.0,
+        }
+    }
+}
+
+/// Shadow quality and the shadow budget.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ShadowSettings {
+    pub filtering: ShadowFiltering,
+    /// Resolution of each point light shadow cube face.
+    pub point_map_size: usize,
+    /// Resolution of directional light cascades; Bevy uses the same size for spot lights.
+    pub directional_map_size: usize,
+    /// How many point lights may cast shadows at the same time (nearest to the camera first).
+    pub max_point_shadows: usize,
+    /// How many spot lights may cast shadows at the same time.
+    pub max_spot_shadows: usize,
+    /// Screen-space contact shadows for every light that currently casts shadows.
+    pub contact_shadows: bool,
+}
+
+impl Default for ShadowSettings {
+    fn default() -> Self {
+        Self {
+            filtering: ShadowFiltering::Gaussian,
+            point_map_size: 1024,
+            directional_map_size: 2048,
+            max_point_shadows: 4,
+            max_spot_shadows: 8,
+            contact_shadows: true,
+        }
+    }
+}
+
+/// Shadow edge filtering. `Temporal` is left out on purpose: it needs TAA.
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum ShadowFiltering {
+    /// Soft, clean edge; made for pipelines without TAA.
+    #[default]
+    Gaussian,
+    /// Cheapest, hard and slightly jagged edge.
+    Hardware2x2,
+}
+
+impl ShadowFiltering {
+    fn to_bevy(self) -> ShadowFilteringMethod {
+        match self {
+            Self::Gaussian => ShadowFilteringMethod::Gaussian,
+            Self::Hardware2x2 => ShadowFilteringMethod::Hardware2x2,
         }
     }
 }
@@ -201,7 +295,13 @@ fn apply_to_cameras(
             } else {
                 DebandDither::Disabled
             },
+            settings.shadows.filtering.to_bevy(),
         ));
+        if settings.shadows.contact_shadows {
+            camera.insert(ContactShadows::default());
+        } else {
+            camera.remove::<ContactShadows>();
+        }
         match settings.anti_aliasing {
             AntiAliasing::Smaa(quality) => {
                 camera.insert((
@@ -219,6 +319,18 @@ fn apply_to_cameras(
             }
         }
     }
+}
+
+fn apply_shadow_map_sizes(mut commands: Commands, settings: Res<RenderSettings>) {
+    if !settings.is_changed() {
+        return;
+    }
+    commands.insert_resource(PointLightShadowMap {
+        size: settings.shadows.point_map_size,
+    });
+    commands.insert_resource(DirectionalLightShadowMap {
+        size: settings.shadows.directional_map_size,
+    });
 }
 
 #[derive(Default, TypePath)]

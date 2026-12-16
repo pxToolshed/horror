@@ -6,14 +6,14 @@
 //! than towards dark. This feels like eye adaptation but is fully driven by zones and settings
 //! (no automatic luminance metering).
 //!
-//! Zones will later come from upstruct `extras`; until then they can be spawned in code or
-//! via BRP.
+//! Zones come from upstruct volumes (see `zones`).
 
 use bevy::camera::Exposure;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
+use super::zones::{ZoneVolume, approach, zone_at};
 
 /// Below this distance (in EV) adaptation counts as finished.
 const SETTLED_EV: f32 = 0.01;
@@ -28,25 +28,13 @@ pub(super) fn plugin(app: &mut App) {
         );
 }
 
-/// Box-shaped area with its own exposure, centered on its origin
-/// (the transform's rotation and scale are respected).
+/// Zone with its own exposure; the box comes from the [`ZoneVolume`] on the same entity.
 #[derive(Component, Reflect, Debug, Clone)]
 #[reflect(Component)]
-#[require(Transform)]
+#[require(ZoneVolume)]
 pub struct ExposureZone {
     /// Exposure in this zone. Higher = darker image.
     pub ev100: f32,
-    /// Half extents in meters (before scaling).
-    pub half_extents: Vec3,
-    /// With overlapping zones the higher priority wins.
-    pub priority: i32,
-}
-
-impl ExposureZone {
-    fn contains(&self, zone_transform: &GlobalTransform, point: Vec3) -> bool {
-        let local = zone_transform.affine().inverse().transform_point3(point);
-        local.abs().cmple(self.half_extents).all()
-    }
 }
 
 /// Current state of a camera's exposure adaptation.
@@ -70,17 +58,12 @@ impl ExposureAdaptation {
 
 fn pick_target_exposure(
     settings: Res<RenderSettings>,
-    zones: Query<(&ExposureZone, &GlobalTransform)>,
+    zones: Query<(&ZoneVolume, &GlobalTransform, &ExposureZone)>,
     mut cameras: Query<(&GlobalTransform, &mut ExposureAdaptation)>,
 ) {
     for (camera_transform, mut adaptation) in &mut cameras {
-        let position = camera_transform.translation();
-        let zone = zones
-            .iter()
-            .filter(|(zone, transform)| zone.contains(transform, position))
-            .max_by_key(|(zone, _)| zone.priority);
-        let target = zone.map_or(settings.exposure.default_ev100, |(zone, _)| zone.ev100);
-        adaptation.target_ev100 = target;
+        let zone = zone_at(zones.iter(), camera_transform.translation());
+        adaptation.target_ev100 = zone.map_or(settings.exposure.default_ev100, |zone| zone.ev100);
     }
 }
 
@@ -114,47 +97,9 @@ fn adapt_exposure(
     }
 }
 
-/// Exponential approach: after `secs` seconds about 95 % of the distance is covered.
-/// `secs <= 0` jumps immediately.
-fn approach(current: f32, target: f32, secs: f32, delta: f32) -> f32 {
-    if secs <= 0.0 {
-        return target;
-    }
-    // ln(20) ≈ 3: after `secs`, e^-3 ≈ 5 % of the distance remains.
-    let mut value = current;
-    value.smooth_nudge(&target, 3.0 / secs, delta);
-    value
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn zone_respects_rotation_and_extents() {
-        let zone = ExposureZone {
-            ev100: 7.0,
-            half_extents: Vec3::new(4.0, 2.0, 1.0),
-            priority: 0,
-        };
-        let transform = GlobalTransform::from(
-            Transform::from_xyz(10.0, 0.0, 0.0)
-                .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
-        );
-        // Rotated by 90°: the long side (x = 4) now points along z.
-        assert!(zone.contains(&transform, Vec3::new(10.0, 0.0, 3.5)));
-        assert!(!zone.contains(&transform, Vec3::new(13.5, 0.0, 0.0)));
-    }
-
-    #[test]
-    fn approach_reaches_about_95_percent_after_secs() {
-        let mut value = 0.0;
-        for _ in 0..100 {
-            value = approach(value, 10.0, 2.0, 0.02);
-        }
-        assert!((value - 9.5).abs() < 0.1, "{value}");
-        assert_eq!(approach(0.0, 10.0, 0.0, 0.016), 10.0);
-    }
 
     #[test]
     fn camera_blends_into_zone_exposure() {
@@ -171,11 +116,13 @@ mod tests {
             default_ev
         );
 
-        app.world_mut().spawn(ExposureZone {
-            ev100: 5.0,
-            half_extents: Vec3::splat(5.0),
-            priority: 0,
-        });
+        app.world_mut().spawn((
+            ExposureZone { ev100: 5.0 },
+            ZoneVolume {
+                half_extents: Vec3::splat(5.0),
+                ..default()
+            },
+        ));
         app.update();
         let adaptation = app.world().get::<ExposureAdaptation>(camera).unwrap();
         assert_eq!(adaptation.target_ev100, 5.0);

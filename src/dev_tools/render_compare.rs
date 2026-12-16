@@ -3,13 +3,21 @@
 //!
 //! - F5: cycle tonemappers
 //! - F6: toggle anti-aliasing between SMAA and MSAA 4x
+//! - F7: toggle shadow filtering between Gaussian and Hardware2x2
 
 use bevy::prelude::*;
 
-use crate::atmosphere::{AntiAliasing, RenderSettings, SmaaQuality};
+use crate::atmosphere::{AntiAliasing, RenderSettings, ShadowFiltering, SmaaQuality};
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Update, (cycle_tonemapping, toggle_anti_aliasing));
+    app.add_systems(
+        Update,
+        (
+            cycle_tonemapping,
+            toggle_anti_aliasing,
+            toggle_shadow_filtering,
+        ),
+    );
 }
 
 fn cycle_tonemapping(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSettings>) {
@@ -26,5 +34,16 @@ fn toggle_anti_aliasing(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<Re
             AntiAliasing::Smaa(_) | AntiAliasing::Off => AntiAliasing::Msaa4,
         };
         info!("Anti-aliasing: {:?}", settings.anti_aliasing);
+    }
+}
+
+fn toggle_shadow_filtering(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSettings>) {
+    if keys.just_pressed(KeyCode::F7) {
+        let filtering = &mut settings.shadows.filtering;
+        *filtering = match filtering {
+            ShadowFiltering::Gaussian => ShadowFiltering::Hardware2x2,
+            ShadowFiltering::Hardware2x2 => ShadowFiltering::Gaussian,
+        };
+        info!("Shadow filtering: {:?}", settings.shadows.filtering);
     }
 }

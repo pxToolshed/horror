@@ -1,0 +1,203 @@
+//! Atmosphere zones: box volumes from upstruct that override exposure and ambient light.
+//!
+//! upstruct exports volumes as glTF nodes with `extras` (see the upstruct requirements of the
+//! atmosphere plan). A volume becomes a zone as soon as it carries one of the zone keys:
+//!
+//! ```json
+//! { "volume": { "shape": "box", "center": [0, 1, 0], "size": [8, 3, 6] },
+//!   "zone_priority": 1,
+//!   "exposure_ev100": 7.0,
+//!   "ambient_color": [0.4, 0.6, 0.5], "ambient_brightness": 15.0 }
+//! ```
+//!
+//! Each key adds its own component ([`ExposureZone`](super::ExposureZone),
+//! [`AmbientZone`](super::AmbientZone)) next to the shared [`ZoneVolume`].
+
+use bevy::gltf::GltfExtras;
+use bevy::prelude::*;
+use serde::Deserialize;
+
+use super::ambient::AmbientZone;
+use super::exposure::ExposureZone;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(Update, zones_from_extras);
+}
+
+/// Box in the local space of its entity. Rotation and scale of the transform are respected.
+#[derive(Component, Reflect, Debug, Clone, Default, PartialEq)]
+#[reflect(Component)]
+#[require(Transform)]
+pub struct ZoneVolume {
+    /// Center of the box in local space (meters).
+    pub center: Vec3,
+    /// Half extents in meters (before scaling).
+    pub half_extents: Vec3,
+    /// With overlapping zones the higher priority wins.
+    pub priority: i32,
+}
+
+impl ZoneVolume {
+    pub fn contains(&self, transform: &GlobalTransform, point: Vec3) -> bool {
+        let local = transform.affine().inverse().transform_point3(point) - self.center;
+        local.abs().cmple(self.half_extents).all()
+    }
+}
+
+/// The highest-priority zone containing `point`.
+pub(super) fn zone_at<'a, Z: 'a>(
+    zones: impl Iterator<Item = (&'a ZoneVolume, &'a GlobalTransform, &'a Z)>,
+    point: Vec3,
+) -> Option<&'a Z> {
+    zones
+        .filter(|(volume, transform, _)| volume.contains(transform, point))
+        .max_by_key(|(volume, _, _)| volume.priority)
+        .map(|(_, _, zone)| zone)
+}
+
+/// Exponential approach: after `secs` seconds about 95 % of the distance is covered.
+/// `secs <= 0` jumps immediately.
+pub(super) fn approach(current: f32, target: f32, secs: f32, delta: f32) -> f32 {
+    if secs <= 0.0 {
+        return target;
+    }
+    // ln(20) ≈ 3: after `secs`, e^-3 ≈ 5 % of the distance remains.
+    let mut value = current;
+    value.smooth_nudge(&target, 3.0 / secs, delta);
+    value
+}
+
+#[derive(Deserialize)]
+struct ZoneExtras {
+    volume: Option<VolumeExtras>,
+    #[serde(default)]
+    zone_priority: i32,
+    exposure_ev100: Option<f32>,
+    ambient_color: Option<[f32; 3]>,
+    ambient_brightness: Option<f32>,
+}
+
+#[derive(Deserialize)]
+struct VolumeExtras {
+    shape: String,
+    #[serde(default)]
+    center: [f32; 3],
+    size: [f32; 3],
+}
+
+/// What a node's extras describe, if it is a zone.
+#[derive(Debug, PartialEq)]
+struct ParsedZone {
+    volume: ZoneVolume,
+    exposure: Option<f32>,
+    ambient: Option<(Color, f32)>,
+}
+
+fn parse(json: &str) -> Option<ParsedZone> {
+    let extras: ZoneExtras = serde_json::from_str(json).ok()?;
+    let volume = extras.volume?;
+    let ambient = extras.ambient_brightness.map(|brightness| {
+        // upstruct writes colours linear (like material colours).
+        let [r, g, b] = extras.ambient_color.unwrap_or([1.0; 3]);
+        (Color::linear_rgb(r, g, b), brightness)
+    });
+    if extras.exposure_ev100.is_none() && ambient.is_none() {
+        return None;
+    }
+    if volume.shape != "box" {
+        warn!(
+            "Atmosphere zone with unsupported shape `{}` ignored",
+            volume.shape
+        );
+        return None;
+    }
+    Some(ParsedZone {
+        volume: ZoneVolume {
+            center: Vec3::from(volume.center),
+            half_extents: Vec3::from(volume.size) / 2.0,
+            priority: extras.zone_priority,
+        },
+        exposure: extras.exposure_ev100,
+        ambient,
+    })
+}
+
+fn zones_from_extras(
+    mut commands: Commands,
+    nodes: Query<(Entity, &GltfExtras), Added<GltfExtras>>,
+) {
+    for (entity, extras) in &nodes {
+        let Some(zone) = parse(&extras.value) else {
+            continue;
+        };
+        let mut entity = commands.entity(entity);
+        entity.insert(zone.volume);
+        if let Some(ev100) = zone.exposure {
+            entity.insert(ExposureZone { ev100 });
+        }
+        if let Some((color, brightness)) = zone.ambient {
+            entity.insert(AmbientZone { color, brightness });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_full_zone() {
+        let zone = parse(
+            r#"{ "volume": { "shape": "box", "center": [0, 1, 0], "size": [8, 2, 6] },
+                 "zone_priority": 2, "exposure_ev100": 7.0,
+                 "ambient_color": [0.5, 0.25, 0.0], "ambient_brightness": 15.0,
+                 "trigger": "lights_out" }"#,
+        )
+        .unwrap();
+        assert_eq!(zone.volume.center, Vec3::Y);
+        assert_eq!(zone.volume.half_extents, Vec3::new(4.0, 1.0, 3.0));
+        assert_eq!(zone.volume.priority, 2);
+        assert_eq!(zone.exposure, Some(7.0));
+        assert_eq!(
+            zone.ambient,
+            Some((Color::linear_rgb(0.5, 0.25, 0.0), 15.0))
+        );
+    }
+
+    #[test]
+    fn plain_volumes_and_other_nodes_are_not_zones() {
+        // A trigger volume without zone keys belongs to gameplay, not to the atmosphere.
+        assert!(
+            parse(r#"{ "volume": { "shape": "box", "size": [1, 1, 1] }, "trigger": "x" }"#)
+                .is_none()
+        );
+        assert!(parse(r#"{ "collision": "mesh" }"#).is_none());
+        assert!(parse(r#"{ "exposure_ev100": 7.0 }"#).is_none());
+    }
+
+    #[test]
+    fn volume_respects_center_rotation_and_extents() {
+        let volume = ZoneVolume {
+            center: Vec3::new(0.0, 0.0, 1.0),
+            half_extents: Vec3::new(4.0, 2.0, 1.0),
+            priority: 0,
+        };
+        let transform = GlobalTransform::from(
+            Transform::from_xyz(10.0, 0.0, 0.0)
+                .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+        );
+        // Rotated by 90° around y: local +z points along world +x, local +x along world -z.
+        assert!(volume.contains(&transform, Vec3::new(11.5, 0.0, -3.5)));
+        assert!(!volume.contains(&transform, Vec3::new(9.5, 0.0, -3.5)));
+    }
+
+    #[test]
+    fn approach_reaches_about_95_percent_after_secs() {
+        let mut value = 0.0;
+        for _ in 0..100 {
+            value = approach(value, 10.0, 2.0, 0.02);
+        }
+        assert!((value - 9.5).abs() < 0.1, "{value}");
+        assert_eq!(approach(0.0, 10.0, 0.0, 0.016), 10.0);
+    }
+}
