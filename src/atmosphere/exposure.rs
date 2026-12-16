@@ -1,13 +1,13 @@
-//! Belichtung pro Zone mit weicher Überblendung.
+//! Per-zone exposure with smooth blending.
 //!
-//! Jede 3D-Kamera bekommt eine [`ExposureAdaptation`]. Steht die Kamera in einer
-//! [`ExposureZone`], gilt deren Belichtung, sonst `exposure.default_ev100` aus den
-//! Render-Einstellungen. Beim Wechsel blendet die Belichtung über einige Sekunden um,
-//! nach hell schneller als nach dunkel. Das wirkt wie Augenanpassung, ist aber vollständig
-//! durch Zonen und Einstellungen bestimmt (keine automatische Helligkeitsmessung).
+//! Every 3D camera gets an [`ExposureAdaptation`]. If the camera is inside an
+//! [`ExposureZone`], that zone's exposure applies, otherwise `exposure.default_ev100` from the
+//! render settings. On a switch the exposure blends over a few seconds, faster towards bright
+//! than towards dark. This feels like eye adaptation but is fully driven by zones and settings
+//! (no automatic luminance metering).
 //!
-//! Zonen kommen später als `extras` aus upstruct; bis dahin lassen sie sich per Code oder
-//! über BRP spawnen.
+//! Zones will later come from upstruct `extras`; until then they can be spawned in code or
+//! via BRP.
 
 use bevy::camera::Exposure;
 use bevy::prelude::*;
@@ -15,7 +15,7 @@ use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
 
-/// Ab diesem Abstand (in EV) gilt die Anpassung als abgeschlossen.
+/// Below this distance (in EV) adaptation counts as finished.
 const SETTLED_EV: f32 = 0.01;
 
 pub(super) fn plugin(app: &mut App) {
@@ -28,17 +28,17 @@ pub(super) fn plugin(app: &mut App) {
         );
 }
 
-/// Quaderförmiger Bereich mit eigener Belichtung, zentriert auf den eigenen Ursprung
-/// (Drehung und Skalierung des Transforms werden berücksichtigt).
+/// Box-shaped area with its own exposure, centered on its origin
+/// (the transform's rotation and scale are respected).
 #[derive(Component, Reflect, Debug, Clone)]
 #[reflect(Component)]
 #[require(Transform)]
 pub struct ExposureZone {
-    /// Belichtung in dieser Zone. Höher = dunkleres Bild.
+    /// Exposure in this zone. Higher = darker image.
     pub ev100: f32,
-    /// Halbe Kantenlängen in Metern (vor Skalierung).
+    /// Half extents in meters (before scaling).
     pub half_extents: Vec3,
-    /// Bei überlappenden Zonen gewinnt die höhere Priorität.
+    /// With overlapping zones the higher priority wins.
     pub priority: i32,
 }
 
@@ -49,16 +49,16 @@ impl ExposureZone {
     }
 }
 
-/// Aktueller Stand der Belichtungsanpassung einer Kamera.
+/// Current state of a camera's exposure adaptation.
 #[derive(Component, Reflect, Debug, Clone, Default)]
 #[reflect(Component)]
 #[require(Exposure)]
 pub struct ExposureAdaptation {
-    /// Belichtung, die gerade angewendet wird.
+    /// Exposure currently applied.
     pub current_ev100: f32,
-    /// Belichtung, auf die sich die Kamera zubewegt.
+    /// Exposure the camera is moving towards.
     pub target_ev100: f32,
-    /// Erst nach dem ersten Frame gesetzt; davor springt die Belichtung direkt aufs Ziel.
+    /// Set after the first frame; before that the exposure jumps straight to the target.
     initialized: bool,
 }
 
@@ -95,7 +95,7 @@ fn adapt_exposure(
             adaptation.current_ev100 = adaptation.target_ev100;
             adaptation.initialized = true;
         } else if !adaptation.is_settled() {
-            // Höherer EV-Zielwert = hellere Umgebung.
+            // Higher target EV = brighter environment.
             let secs = if adaptation.target_ev100 > adaptation.current_ev100 {
                 settings.exposure.adapt_to_brighter_secs
             } else {
@@ -114,13 +114,13 @@ fn adapt_exposure(
     }
 }
 
-/// Exponentielle Annäherung: nach `secs` Sekunden sind ca. 95 % des Abstands geschafft.
-/// `secs <= 0` springt sofort.
+/// Exponential approach: after `secs` seconds about 95 % of the distance is covered.
+/// `secs <= 0` jumps immediately.
 fn approach(current: f32, target: f32, secs: f32, delta: f32) -> f32 {
     if secs <= 0.0 {
         return target;
     }
-    // ln(20) ≈ 3: nach `secs` bleibt e^-3 ≈ 5 % des Abstands übrig.
+    // ln(20) ≈ 3: after `secs`, e^-3 ≈ 5 % of the distance remains.
     let mut value = current;
     value.smooth_nudge(&target, 3.0 / secs, delta);
     value
@@ -141,7 +141,7 @@ mod tests {
             Transform::from_xyz(10.0, 0.0, 0.0)
                 .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
         );
-        // Um 90° gedreht: die lange Seite (x = 4) zeigt jetzt entlang z.
+        // Rotated by 90°: the long side (x = 4) now points along z.
         assert!(zone.contains(&transform, Vec3::new(10.0, 0.0, 3.5)));
         assert!(!zone.contains(&transform, Vec3::new(13.5, 0.0, 0.0)));
     }
@@ -179,9 +179,6 @@ mod tests {
         app.update();
         let adaptation = app.world().get::<ExposureAdaptation>(camera).unwrap();
         assert_eq!(adaptation.target_ev100, 5.0);
-        assert!(
-            adaptation.current_ev100 > 5.0,
-            "soll überblenden, nicht springen"
-        );
+        assert!(adaptation.current_ev100 > 5.0, "should blend, not jump");
     }
 }

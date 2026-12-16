@@ -1,11 +1,10 @@
-//! F4 blendet einen Inspector für die Render-Einstellungen ein (Schieberegler statt
-//! Zahlen tippen). Änderungen gelten nur bis zum Neustart bzw. bis `render.ron` gespeichert
-//! wird; was gefällt, gehört in die Datei.
+//! F4 toggles an inspector for the render settings (sliders instead of typing numbers).
+//! Changes last until restart or until `render.ron` is saved; whatever works belongs in the
+//! file.
 //!
-//! Beim Öffnen wird der Mauszeiger freigegeben. Solange die Maus über dem Fenster ist (oder
-//! ein Eingabefeld aktiv ist), schluckt egui Klicks und Tasten, damit das Spiel sie nicht
-//! als Umschauen, Laufen oder „Maus fangen“ versteht. Ein Klick neben das Fenster fängt
-//! die Maus wie gewohnt wieder fürs Spiel.
+//! Opening it releases the cursor. While the pointer is over the window (or a text field is
+//! focused), egui swallows clicks and keys so the game doesn't treat them as looking, walking
+//! or grabbing the cursor. Clicking next to the window grabs the cursor for the game as usual.
 
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
@@ -17,9 +16,9 @@ use bevy_inspector_egui::bevy_inspector;
 
 use crate::atmosphere::RenderSettings;
 
-/// Fenstergröße beim ersten Öffnen (logische Pixel); danach frei veränderbar.
+/// Window size when first opened (logical pixels); freely resizable afterwards.
 const WINDOW_SIZE: [f32; 2] = [420.0, 520.0];
-/// Abstand vom rechten oberen Fensterrand, damit das Stats-Overlay (links) frei bleibt.
+/// Margin from the top-right corner so the stats overlay (left) stays visible.
 const WINDOW_MARGIN: f32 = 12.0;
 
 pub(super) fn plugin(app: &mut App) {
@@ -41,7 +40,7 @@ pub(super) fn plugin(app: &mut App) {
 #[derive(Resource, Default, PartialEq)]
 struct InspectorVisible(bool);
 
-/// Lässt egui Maus- und Tastatureingaben wegnehmen, solange es sie selbst braucht.
+/// Lets egui take mouse and keyboard input away from the game while it needs it.
 fn absorb_input_over_egui(mut settings: ResMut<EguiGlobalSettings>) {
     settings.enable_absorb_bevy_input_system = true;
 }
@@ -72,7 +71,7 @@ fn inspector_window(world: &mut World) {
 
     let ctx = context.get_mut();
     let screen = ctx.content_rect();
-    egui::Window::new("Render-Einstellungen (F4)")
+    egui::Window::new("Render settings (F4)")
         .default_size(WINDOW_SIZE)
         .pivot(egui::Align2::RIGHT_TOP)
         .default_pos([screen.right() - WINDOW_MARGIN, screen.top() + WINDOW_MARGIN])

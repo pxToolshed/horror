@@ -1,22 +1,22 @@
-// Render-Einstellungen für alle 3D-Kameras (src/atmosphere/settings.rs).
-// Im Dev-Build wird jede gespeicherte Änderung sofort übernommen.
+// Render settings for all 3D cameras (src/atmosphere/settings.rs).
+// In dev builds every saved change is applied immediately.
 (
     // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
-    // Im Dev-Build schaltet F5 live durch.
+    // In dev builds F5 cycles through them live.
     tonemapping: TonyMcMapface,
 
     // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
-    // Msaa4 schließt SSAO aus (kommt in M5). Im Dev-Build wechselt F6 zwischen SMAA und MSAA.
+    // Msaa4 rules out SSAO (coming in M5). In dev builds F6 toggles SMAA and MSAA.
     anti_aliasing: Smaa(High),
 
-    // Feines Rauschen gegen Farbstufen in dunklen Verläufen.
+    // Fine noise against banding in dark gradients.
     deband: true,
 
     exposure: (
-        // Belichtung außerhalb von Belichtungszonen. Höher = dunkleres Bild.
-        // Richtwerte: 7 Innenraum, 9.7 Blender-Standard, 12 bewölkt, 15 Sonne.
+        // Exposure outside of exposure zones. Higher = darker image.
+        // Reference values: 7 indoor, 9.7 Blender default, 12 overcast, 15 sunlight.
         default_ev100: 9.7,
-        // Sekunden bis zur Anpassung beim Wechsel in hellere bzw. dunklere Zonen.
+        // Seconds to adapt when moving into brighter or darker zones.
         adapt_to_brighter_secs: 1.5,
         adapt_to_darker_secs: 4.0,
     ),

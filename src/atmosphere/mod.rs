@@ -1,13 +1,13 @@
-//! Bildpipeline und Stimmung (Meilenstein-Plan „Atmosphäre“).
+//! Image pipeline and mood (milestone plan "Atmosphere").
 //!
-//! - `settings`: HDR, Tonemapping, Kantenglättung und Debanding für jede 3D-Kamera. Die Werte
-//!   stehen in `assets/settings/render.ron` und werden im Dev-Build bei jeder Änderung
-//!   der Datei sofort übernommen.
-//! - `exposure`: feste Belichtung pro Zone ([`ExposureZone`]) mit weicher Überblendung beim
-//!   Zonenwechsel (wirkt wie Augenanpassung, bleibt aber vollständig steuerbar).
+//! - `settings`: HDR, tonemapping, anti-aliasing and debanding for every 3D camera. The values
+//!   live in `assets/settings/render.ron` and are picked up immediately in dev builds whenever
+//!   the file changes.
+//! - `exposure`: fixed exposure per zone ([`ExposureZone`]) with a smooth blend when switching
+//!   zones (feels like eye adaptation but stays fully controllable).
 //!
-//! Das Modul hängt sich an jede Entity mit `Camera3d`, ohne die Kamera-Module anderer
-//! Features zu kennen.
+//! The module attaches itself to every entity with `Camera3d` without knowing the camera
+//! modules of other features.
 
 use bevy::prelude::*;
 
@@ -15,7 +15,7 @@ mod exposure;
 mod settings;
 
 pub use settings::RenderSettings;
-// Nur für die Dev-Werkzeuge (Overlay, Vergleichstasten) nach außen sichtbar.
+// Exposed only for the dev tools (overlay, comparison keys).
 #[cfg(feature = "dev")]
 pub use exposure::ExposureAdaptation;
 #[cfg(feature = "dev")]

@@ -142,7 +142,7 @@ fn update_overlay(
     );
     let _ = write!(
         text,
-        "Bild     {:?}, {:?}",
+        "Render   {:?}, {:?}",
         render.tonemapping, render.anti_aliasing
     );
     if let Some(adaptation) = exposure.iter().next() {

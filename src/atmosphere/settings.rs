@@ -1,23 +1,22 @@
-//! Render-Einstellungen aus `assets/settings/render.ron`.
+//! Render settings from `assets/settings/render.ron`.
 //!
-//! Format (RON), alle Felder optional (Standard = Werte unten in `Default`):
+//! Format (RON), all fields optional (defaults = values in `Default` below):
 //! ```ron
 //! (
 //!     tonemapping: TonyMcMapface,   // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
 //!     anti_aliasing: Smaa(High),    // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
 //!     deband: true,
 //!     exposure: (
-//!         default_ev100: 9.7,       // höher = dunkleres Bild
+//!         default_ev100: 9.7,       // higher = darker image
 //!         adapt_to_brighter_secs: 1.5,
 //!         adapt_to_darker_secs: 4.0,
 //!     ),
 //! )
 //! ```
 //!
-//! Ablauf: Die Datei wird als Asset geladen; bei jedem Laden oder Ändern wird ihr Inhalt in die
-//! Ressource [`RenderSettings`] kopiert. Systeme lesen nur die Ressource. Dadurch können
-//! Dev-Werkzeuge (Vergleichstasten, Inspector) die Werte zur Laufzeit überschreiben, bis die
-//! Datei das nächste Mal gespeichert wird.
+//! Flow: the file is loaded as an asset; whenever it is loaded or modified its content is copied
+//! into the [`RenderSettings`] resource. Systems only read the resource, so dev tools
+//! (comparison keys, inspector) can override values at runtime until the file is saved again.
 
 use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
 use bevy::asset::io::Reader;
@@ -38,14 +37,14 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, (copy_settings_from_file, apply_to_cameras).chain());
 }
 
-/// Wie die Bildpipeline aufgebaut ist. Gilt für alle 3D-Kameras.
+/// How the image pipeline is set up. Applies to all 3D cameras.
 #[derive(Asset, Resource, Reflect, Debug, Clone, PartialEq, Deserialize)]
 #[reflect(Resource)]
 #[serde(default, deny_unknown_fields)]
 pub struct RenderSettings {
     pub tonemapping: ToneMapper,
     pub anti_aliasing: AntiAliasing,
-    /// Feines Rauschen gegen Farbstufen in dunklen Verläufen (Nebel, Lichtkegel).
+    /// Fine noise against banding in dark gradients (fog, light cones).
     pub deband: bool,
     pub exposure: ExposureSettings,
 }
@@ -61,19 +60,19 @@ impl Default for RenderSettings {
     }
 }
 
-/// Belichtung außerhalb von Zonen und wie schnell sie sich beim Zonenwechsel anpasst.
+/// Exposure outside of zones and how fast it adapts when switching zones.
 #[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExposureSettings {
-    /// Belichtung (EV100) außerhalb jeder [`ExposureZone`](super::ExposureZone).
-    /// Höher = dunkleres Bild. Richtwerte: 7 Innenraum, 9,7 Blender-Standard, 12 bewölkt,
-    /// 15 Sonne.
+    /// Exposure (EV100) outside of any [`ExposureZone`](super::ExposureZone).
+    /// Higher = darker image. Reference values: 7 indoor, 9.7 Blender default, 12 overcast,
+    /// 15 sunlight.
     pub default_ev100: f32,
-    /// Zeit (s), bis die Anpassung an eine hellere Umgebung (höherer EV-Wert) weitgehend
-    /// abgeschlossen ist. Bis dahin wirkt das Bild überstrahlt, wie beim Schritt ins Freie.
+    /// Time (s) until adapting to a brighter environment (higher EV) is mostly done. Until
+    /// then the image looks overexposed, like stepping outside.
     pub adapt_to_brighter_secs: f32,
-    /// Zeit (s) für die Anpassung an eine dunklere Umgebung. Augen gewöhnen sich langsamer an
-    /// Dunkelheit; bis dahin wirkt der neue Raum dunkler, als er ist.
+    /// Time (s) for adapting to a darker environment. Eyes adjust to darkness more slowly;
+    /// until then the new room looks darker than it is.
     pub adapt_to_darker_secs: f32,
 }
 
@@ -87,7 +86,7 @@ impl Default for ExposureSettings {
     }
 }
 
-/// Auswahl der Tonemapper, die für den Look in Frage kommen (siehe Interview M1).
+/// The tonemappers that fit the look (see milestone M1 interview).
 #[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub enum ToneMapper {
     #[default]
@@ -118,7 +117,7 @@ impl ToneMapper {
         }
     }
 
-    /// Der nächste Eintrag in [`Self::ALL`] (zum Durchschalten).
+    /// The next entry in [`Self::ALL`] (for cycling).
     #[cfg(any(feature = "dev", test))]
     pub fn next(self) -> Self {
         let index = Self::ALL.iter().position(|&t| t == self).unwrap_or(0);
@@ -126,11 +125,11 @@ impl ToneMapper {
     }
 }
 
-/// Kantenglättung. SMAA verträgt sich mit SSAO (kommt in M5), MSAA nicht.
+/// Anti-aliasing. SMAA works with SSAO (coming in M5), MSAA does not.
 #[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub enum AntiAliasing {
     Smaa(SmaaQuality),
-    /// Glättet nur Geometriekanten, Texturen bleiben pixelgenau. Schließt SSAO aus.
+    /// Smooths geometry edges only; textures stay pixel-exact. Rules out SSAO.
     Msaa4,
     Off,
 }
@@ -155,7 +154,7 @@ impl SmaaQuality {
     }
 }
 
-/// Handle auf die Einstellungsdatei, damit sie geladen bleibt und Änderungen erkannt werden.
+/// Handle to the settings file so it stays loaded and changes are detected.
 #[derive(Resource)]
 struct SettingsFile(Handle<RenderSettings>);
 
@@ -176,14 +175,14 @@ fn copy_settings_from_file(
         return;
     }
     if let Some(loaded) = files.get(&file.0) {
-        // `set_if_neq`, damit Kameras nur bei echten Änderungen neu konfiguriert werden.
+        // `set_if_neq` so cameras are only reconfigured on actual changes.
         if settings.set_if_neq(loaded.clone()) {
-            info!("{SETTINGS_FILE}: Render-Einstellungen übernommen");
+            info!("{SETTINGS_FILE}: render settings applied");
         }
     }
 }
 
-/// Konfiguriert neue Kameras und alle Kameras, sobald sich die Einstellungen ändern.
+/// Configures new cameras, and all cameras whenever the settings change.
 fn apply_to_cameras(
     mut commands: Commands,
     settings: Res<RenderSettings>,
@@ -227,9 +226,9 @@ struct RenderSettingsLoader;
 
 #[derive(Debug, Error)]
 enum RenderSettingsLoaderError {
-    #[error("Datei konnte nicht gelesen werden: {0}")]
+    #[error("could not read file: {0}")]
     Io(#[from] std::io::Error),
-    #[error("Fehler in der Render-Einstellungsdatei: {0}")]
+    #[error("invalid render settings file: {0}")]
     Ron(#[from] ron::error::SpannedError),
 }
 

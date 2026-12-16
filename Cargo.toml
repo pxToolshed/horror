@@ -22,7 +22,7 @@ thiserror = "2"
 # - file_watcher: geänderte Assets werden in der laufenden App neu geladen
 # - bevy_brp_extras: Bevy Remote Protocol (Port 15702), damit Claude per MCP das laufende Spiel
 #   abfragen und steuern kann
-# - bevy-inspector-egui: Schieberegler für die Render-Einstellungen (F4)
+# - bevy-inspector-egui: sliders for the render settings (F4)
 dev = [
     "bevy/dynamic_linking",
     "bevy/file_watcher",

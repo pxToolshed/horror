@@ -1,8 +1,8 @@
-//! Vergleichstasten für die Bildpipeline (überschreiben `RenderSettings` bis zum nächsten
-//! Speichern von `assets/settings/render.ron`):
+//! Comparison keys for the image pipeline (they override `RenderSettings` until
+//! `assets/settings/render.ron` is saved again):
 //!
-//! - F5: Tonemapper durchschalten
-//! - F6: Kantenglättung zwischen SMAA und MSAA 4x wechseln
+//! - F5: cycle tonemappers
+//! - F6: toggle anti-aliasing between SMAA and MSAA 4x
 
 use bevy::prelude::*;
 
@@ -25,6 +25,6 @@ fn toggle_anti_aliasing(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<Re
             AntiAliasing::Msaa4 => AntiAliasing::Smaa(SmaaQuality::High),
             AntiAliasing::Smaa(_) | AntiAliasing::Off => AntiAliasing::Msaa4,
         };
-        info!("Kantenglättung: {:?}", settings.anti_aliasing);
+        info!("Anti-aliasing: {:?}", settings.anti_aliasing);
     }
 }
