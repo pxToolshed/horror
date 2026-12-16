@@ -5,7 +5,8 @@
 //!   the file changes.
 //! - `exposure`: fixed exposure per zone (`ExposureZone`) with a smooth blend when switching
 //!   zones (feels like eye adaptation but stays fully controllable).
-//! - `textures`: default sampler for the retro pixel look ([`pixel_art_sampler`]).
+//! - `textures`: default sampler for the retro pixel look ([`pixel_art_sampler`]) and the
+//!   texel density shared with upstruct.
 //! - `zones`: box volumes from upstruct that override exposure, ambient light, distance fog and sky.
 //! - `ambient`: ambient light per zone, blended like the exposure.
 //! - `lights`: corrections for glTF lights, shadow candidates and the shadow budget.
@@ -15,6 +16,7 @@
 //! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
 //! - `sky`: procedural pixel sky per zone, or a painted skybox from upstruct.
 //! - `particles`: dust, embers, sparks, debris and smoke as lit pixel squares.
+//! - `decals`: projected stains, puddles, blood and bullet holes (runtime and from upstruct).
 //! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
@@ -23,6 +25,7 @@
 use bevy::prelude::*;
 
 mod ambient;
+mod decals;
 mod distance_fog;
 mod emissive;
 mod exposure;
@@ -36,6 +39,7 @@ mod textures;
 mod volumetric;
 mod zones;
 
+pub use decals::{DecalKind, SpawnDecal};
 pub use particles::{EffectKind, SpawnEffect};
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
@@ -48,6 +52,7 @@ pub use settings::{AntiAliasing, ShadowFiltering, SmaaQuality};
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
         settings::plugin,
+        textures::plugin,
         zones::plugin,
         exposure::plugin,
         ambient::plugin,
@@ -59,5 +64,6 @@ pub(super) fn plugin(app: &mut App) {
         volumetric::plugin,
         sky::plugin,
         particles::plugin,
+        decals::plugin,
     ));
 }

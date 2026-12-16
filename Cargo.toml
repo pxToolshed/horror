@@ -5,7 +5,8 @@ edition = "2024"
 
 [dependencies]
 avian3d = "0.8"
-bevy = "0.20.1"
+# pbr_clustered_decals: projected decals (src/atmosphere/decals.rs).
+bevy = { version = "0.20.1", features = ["pbr_clustered_decals"] }
 bevy-tnua = "0.33"
 bevy-tnua-avian3d = "0.13"
 bevy_mod_mipmap_generator = { version = "0.3", default-features = false }

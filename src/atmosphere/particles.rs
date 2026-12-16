@@ -20,10 +20,9 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 use super::RenderSettings;
+use super::textures::TexelDensity;
 use super::zones::{VolumeExtras, ZoneVolume, zone_at};
 
-/// Level texel size (32 texels per meter), so particles match the textures.
-const TEXEL: f32 = 1.0 / 32.0;
 /// Dust particles at density 1.0 inside the dust box around the camera.
 const DUST_AT_FULL_DENSITY: f32 = 400.0;
 /// Particles per burst when `SpawnEffect::count` is not given.
@@ -321,12 +320,14 @@ fn create_assets(
 }
 
 /// Spawns one particle if the budget allows. Returns whether it was spawned.
+#[allow(clippy::too_many_arguments)]
 fn spawn_particle(
     commands: &mut Commands,
     assets: &ParticleAssets,
     rng: &mut ParticleRng,
     count: &mut ParticleCount,
     max: usize,
+    texel: f32,
     kind: EffectKind,
     position: Vec3,
     direction: Vec3,
@@ -348,7 +349,8 @@ fn spawn_particle(
         .lerp(random, preset.spread)
         .normalize_or(direction)
         * rng.range(preset.speed);
-    let size = rng.range(preset.size_texels).round().max(1.0) * TEXEL;
+    // Sizes in level texels, so particles match the textures.
+    let size = rng.range(preset.size_texels).round().max(1.0) * texel;
     let shade = (rng.next() * SHADES as f32) as usize;
     let mesh = if preset.cube {
         assets.cube.clone()
@@ -379,6 +381,7 @@ fn spawn_particle(
     true
 }
 
+#[allow(clippy::too_many_arguments)]
 fn on_spawn_effect(
     effect: On<SpawnEffect>,
     mut commands: Commands,
@@ -386,6 +389,7 @@ fn on_spawn_effect(
     settings: Res<RenderSettings>,
     mut rng: ResMut<ParticleRng>,
     mut count: ResMut<ParticleCount>,
+    density: Res<TexelDensity>,
 ) {
     let Some(assets) = assets else {
         return;
@@ -400,6 +404,7 @@ fn on_spawn_effect(
             &mut rng,
             &mut count,
             settings.particles.max_particles,
+            density.texel(),
             effect.kind,
             effect.position,
             effect.direction,
@@ -475,6 +480,7 @@ fn run_emitters(
     mut emitters: Query<(&ZoneVolume, &GlobalTransform, &mut ParticleEmitter)>,
     mut rng: ResMut<ParticleRng>,
     mut count: ResMut<ParticleCount>,
+    density: Res<TexelDensity>,
 ) {
     let (Some(assets), Some(camera)) = (assets, cameras.iter().next()) else {
         return;
@@ -502,6 +508,7 @@ fn run_emitters(
                 &mut rng,
                 &mut count,
                 s.max_particles,
+                density.texel(),
                 emitter.kind,
                 position,
                 Vec3::Y,
@@ -521,6 +528,7 @@ fn refill_dust(
     dust: Query<(Entity, &Transform, &Particle)>,
     mut rng: ResMut<ParticleRng>,
     mut count: ResMut<ParticleCount>,
+    texel_density: Res<TexelDensity>,
 ) {
     let (Some(assets), Some(camera)) = (assets, cameras.iter().next()) else {
         return;
@@ -562,6 +570,7 @@ fn refill_dust(
             &mut rng,
             &mut count,
             budget,
+            texel_density.texel(),
             EffectKind::Dust,
             position,
             Vec3::Y,
@@ -663,6 +672,7 @@ mod tests {
             .init_asset::<Mesh>()
             .init_asset::<StandardMaterial>()
             .init_resource::<RenderSettings>()
+            .init_resource::<TexelDensity>()
             .add_plugins(plugin);
         app.update();
         app

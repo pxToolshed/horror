@@ -5,7 +5,7 @@
 //! - F4: inspector for the render settings (`inspector`)
 //! - F5: cycle tonemappers, F6: toggle SMAA/MSAA, F7: toggle shadow filtering,
 //!   F8: toggle bloom, F9: toggle SSAO, F10: toggle volumetric fog,
-//!   F11: spawn a test particle effect (`render_compare`)
+//!   F11: spawn a test particle effect, Shift+F11: place a test decal (`render_compare`)
 //! - F12: Screenshot nach `screenshots/` (`screenshot`)
 //! - BRP-Server für Claude/MCP auf Port 15702 (`remote`)
 

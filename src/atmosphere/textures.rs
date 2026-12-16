@@ -5,8 +5,85 @@
 //!   sampler, which Bevy uses on top of this default.
 //! - Mipmaps are generated at load time (`third_party/mipmaps.rs`), because upstruct embeds
 //!   plain PNGs without mip levels in the `.glb`.
+//! - [`TexelDensity`]: texels per meter of the level textures. upstruct decides it; the game
+//!   only needs it where it creates pixels itself (particle sizes, decal snapping). It comes
+//!   from `texel_density` in the render settings, overridden by a `texel_density` key in the
+//!   extras of any glTF node, so game and editor can't drift apart.
 
+use bevy::gltf::GltfExtras;
 use bevy::image::{ImageFilterMode, ImageSamplerDescriptor};
+use bevy::prelude::*;
+use serde::Deserialize;
+
+use super::RenderSettings;
+
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<TexelDensity>()
+        .add_systems(Update, update_texel_density);
+}
+
+/// Texels per meter of the level textures.
+#[derive(Resource, Reflect, Debug, Clone, Copy, PartialEq)]
+#[reflect(Resource)]
+pub struct TexelDensity {
+    pub texels_per_meter: f32,
+    /// Set once a glTF scene declared its density; the settings no longer apply then.
+    from_scene: bool,
+}
+
+impl Default for TexelDensity {
+    fn default() -> Self {
+        Self {
+            texels_per_meter: 32.0,
+            from_scene: false,
+        }
+    }
+}
+
+impl TexelDensity {
+    /// Size of one texel in meters.
+    pub fn texel(&self) -> f32 {
+        1.0 / self.texels_per_meter.max(1.0)
+    }
+
+    /// Rounds a position to the texel grid.
+    pub fn snap(&self, position: Vec3) -> Vec3 {
+        (position * self.texels_per_meter).round() / self.texels_per_meter.max(1.0)
+    }
+}
+
+#[derive(Deserialize)]
+struct DensityExtras {
+    texel_density: Option<f32>,
+}
+
+fn update_texel_density(
+    settings: Res<RenderSettings>,
+    nodes: Query<&GltfExtras, Added<GltfExtras>>,
+    mut density: ResMut<TexelDensity>,
+) {
+    for extras in &nodes {
+        if let Ok(DensityExtras {
+            texel_density: Some(value),
+        }) = serde_json::from_str(&extras.value)
+            && value > 0.0
+        {
+            let new = TexelDensity {
+                texels_per_meter: value,
+                from_scene: true,
+            };
+            if density.set_if_neq(new) {
+                info!("Texel density from the level: {value} texels per meter");
+            }
+        }
+    }
+    if !density.from_scene && settings.is_changed() {
+        density.set_if_neq(TexelDensity {
+            texels_per_meter: settings.texel_density,
+            from_scene: false,
+        });
+    }
+}
 
 /// Nearest filtering for magnification and minification (sharp texels), but a linear blend
 /// between mip levels so no hard lines appear where the mip level changes.
@@ -30,5 +107,36 @@ mod tests {
         assert_eq!(sampler.mipmap_filter, ImageFilterMode::Linear);
         // Anisotropic filtering requires linear filters in wgpu and must stay off.
         assert_eq!(sampler.anisotropy_clamp, 1);
+    }
+
+    #[test]
+    fn scene_density_wins_over_settings() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<RenderSettings>()
+            .add_plugins(plugin);
+        app.world_mut()
+            .resource_mut::<RenderSettings>()
+            .texel_density = 16.0;
+        app.update();
+        assert_eq!(
+            app.world().resource::<TexelDensity>().texels_per_meter,
+            16.0
+        );
+
+        app.world_mut().spawn(GltfExtras {
+            value: r#"{ "texel_density": 64 }"#.into(),
+        });
+        app.update();
+        app.world_mut()
+            .resource_mut::<RenderSettings>()
+            .texel_density = 8.0;
+        app.update();
+        let density = *app.world().resource::<TexelDensity>();
+        assert_eq!(density.texels_per_meter, 64.0);
+        assert_eq!(
+            density.snap(Vec3::new(0.007, 0.0, 0.02)),
+            Vec3::new(0.0, 0.0, 0.015625)
+        );
     }
 }

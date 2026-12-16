@@ -3,6 +3,7 @@
 //! Format (RON), all fields optional (defaults = values in `Default` below):
 //! ```ron
 //! (
+//!     texel_density: 32.0,          // texels per meter of the level textures
 //!     tonemapping: TonyMcMapface,   // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
 //!     anti_aliasing: Smaa(High),    // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
 //!     deband: true,
@@ -39,6 +40,7 @@
 //!     volumetric: (enabled: true, step_count: 32, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
+//!     decals: (max_runtime: 64),
 //! )
 //! ```
 //!
@@ -84,6 +86,9 @@ pub(super) fn plugin(app: &mut App) {
 #[reflect(Resource)]
 #[serde(default, deny_unknown_fields)]
 pub struct RenderSettings {
+    /// Texels per meter of the level textures (decided by upstruct). A `texel_density` key in
+    /// a glTF scene overrides it. Used for particle sizes and decal snapping.
+    pub texel_density: f32,
     pub tonemapping: ToneMapper,
     pub anti_aliasing: AntiAliasing,
     /// Fine noise against banding in dark gradients (fog, light cones).
@@ -98,11 +103,13 @@ pub struct RenderSettings {
     pub volumetric: VolumetricSettings,
     pub sky: SkySettings,
     pub particles: ParticleSettings,
+    pub decals: DecalSettings,
 }
 
 impl Default for RenderSettings {
     fn default() -> Self {
         Self {
+            texel_density: 32.0,
             tonemapping: ToneMapper::TonyMcMapface,
             anti_aliasing: AntiAliasing::Smaa(SmaaQuality::High),
             deband: true,
@@ -116,6 +123,7 @@ impl Default for RenderSettings {
             volumetric: VolumetricSettings::default(),
             sky: SkySettings::default(),
             particles: ParticleSettings::default(),
+            decals: DecalSettings::default(),
         }
     }
 }
@@ -346,6 +354,21 @@ impl Default for ParticleSettings {
             dust_density: 0.5,
             dust_radius: 6.0,
         }
+    }
+}
+
+/// Projected decals (see `decals.rs`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DecalSettings {
+    /// Most decals spawned at runtime (blood, bullet holes); the oldest disappears first.
+    /// Decals placed in the level don't count.
+    pub max_runtime: usize,
+}
+
+impl Default for DecalSettings {
+    fn default() -> Self {
+        Self { max_runtime: 64 }
     }
 }
 
