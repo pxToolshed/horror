@@ -33,6 +33,7 @@
 //!         scale: (1.0, 1.0),
 //!     ),
 //!     emissive: (exposure_weight: 1.0),
+//!     ssao: (enabled: true, quality: High, radius: 0.73, object_thickness: 0.25),
 //! )
 //! ```
 //!
@@ -46,7 +47,9 @@ use bevy::asset::{AssetLoader, LoadContext};
 use bevy::camera::{Exposure, Hdr};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod};
-use bevy::pbr::ContactShadows;
+use bevy::pbr::{
+    ContactShadows, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel,
+};
 use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -83,6 +86,7 @@ pub struct RenderSettings {
     pub shadows: ShadowSettings,
     pub bloom: BloomSettings,
     pub emissive: EmissiveSettings,
+    pub ssao: SsaoSettings,
 }
 
 impl Default for RenderSettings {
@@ -96,6 +100,7 @@ impl Default for RenderSettings {
             shadows: ShadowSettings::default(),
             bloom: BloomSettings::default(),
             emissive: EmissiveSettings::default(),
+            ssao: SsaoSettings::default(),
         }
     }
 }
@@ -270,6 +275,62 @@ impl Default for EmissiveSettings {
     }
 }
 
+/// Screen-space ambient occlusion: darker corners, gaps and contact areas.
+/// Needs anti-aliasing other than MSAA; with `Msaa4` it is skipped.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SsaoSettings {
+    pub enabled: bool,
+    pub quality: SsaoQuality,
+    /// Maximum sample distance in meters. Larger = broader occlusion, more halos and noise.
+    pub radius: f32,
+    /// Assumed thickness of objects in meters; light passes behind objects farther away.
+    pub object_thickness: f32,
+}
+
+impl Default for SsaoSettings {
+    fn default() -> Self {
+        let bevy = ScreenSpaceAmbientOcclusion::default();
+        Self {
+            enabled: true,
+            quality: SsaoQuality::High,
+            radius: bevy.radius,
+            object_thickness: bevy.constant_object_thickness,
+        }
+    }
+}
+
+impl SsaoSettings {
+    fn to_bevy(&self) -> ScreenSpaceAmbientOcclusion {
+        ScreenSpaceAmbientOcclusion {
+            quality_level: self.quality.to_bevy(),
+            radius: self.radius.max(0.01),
+            constant_object_thickness: self.object_thickness,
+        }
+    }
+}
+
+/// Samples per pixel: Low 4, Medium 8, High 18, Ultra 54.
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum SsaoQuality {
+    Low,
+    Medium,
+    #[default]
+    High,
+    Ultra,
+}
+
+impl SsaoQuality {
+    fn to_bevy(self) -> ScreenSpaceAmbientOcclusionQualityLevel {
+        match self {
+            Self::Low => ScreenSpaceAmbientOcclusionQualityLevel::Low,
+            Self::Medium => ScreenSpaceAmbientOcclusionQualityLevel::Medium,
+            Self::High => ScreenSpaceAmbientOcclusionQualityLevel::High,
+            Self::Ultra => ScreenSpaceAmbientOcclusionQualityLevel::Ultra,
+        }
+    }
+}
+
 /// Exposure outside of zones and how fast it adapts when switching zones.
 #[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -417,6 +478,13 @@ fn apply_to_cameras(
             camera.insert(settings.bloom.to_bevy());
         } else {
             camera.remove::<Bloom>();
+        }
+        // SSAO only works without MSAA (Bevy logs an error and skips it otherwise).
+        let msaa = matches!(settings.anti_aliasing, AntiAliasing::Msaa4);
+        if settings.ssao.enabled && !msaa {
+            camera.insert(settings.ssao.to_bevy());
+        } else {
+            camera.remove::<ScreenSpaceAmbientOcclusion>();
         }
         if settings.shadows.contact_shadows {
             camera.insert(ContactShadows::default());
