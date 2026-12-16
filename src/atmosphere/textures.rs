@@ -8,7 +8,8 @@
 //! - [`TexelDensity`]: texels per meter of the level textures. upstruct decides it; the game
 //!   only needs it where it creates pixels itself (particle sizes, decal snapping). It comes
 //!   from `texel_density` in the render settings, overridden by a `texel_density` key in the
-//!   extras of any glTF node, so game and editor can't drift apart.
+//!   level's scene extras (older levels: any node of the level), so game and editor can't
+//!   drift apart.
 
 use bevy::gltf::{GltfExtras, GltfSceneExtras};
 use bevy::image::{ImageFilterMode, ImageSamplerDescriptor};
@@ -16,6 +17,7 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 use super::RenderSettings;
+use crate::level::{LevelScene, in_level};
 
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<TexelDensity>()
@@ -59,15 +61,20 @@ struct DensityExtras {
 
 fn update_texel_density(
     settings: Res<RenderSettings>,
-    nodes: Query<&GltfExtras, Added<GltfExtras>>,
-    scenes: Query<&GltfSceneExtras, Added<GltfSceneExtras>>,
+    nodes: Query<(Entity, &GltfExtras), Added<GltfExtras>>,
+    scenes: Query<(Entity, &GltfSceneExtras), Added<GltfSceneExtras>>,
+    parents: Query<&ChildOf>,
+    levels: Query<(), With<LevelScene>>,
     mut density: ResMut<TexelDensity>,
 ) {
-    // upstruct writes it into the scene extras; older levels had it on any node.
+    // upstruct writes it into the scene extras; older levels had it on any node. Only the
+    // level counts: props and characters carry their own project's density.
     let values = scenes
         .iter()
-        .map(|extras| &extras.value)
-        .chain(nodes.iter().map(|extras| &extras.value));
+        .map(|(entity, extras)| (entity, &extras.value))
+        .chain(nodes.iter().map(|(entity, extras)| (entity, &extras.value)))
+        .filter(|(entity, _)| in_level(*entity, &parents, &levels))
+        .map(|(_, json)| json);
     for json in values {
         if let Ok(DensityExtras {
             texel_density: Some(value),
@@ -130,9 +137,17 @@ mod tests {
             16.0
         );
 
+        // Another model's density is ignored, the level's wins over the settings.
         app.world_mut().spawn(GltfSceneExtras {
-            value: r#"{ "lighting": { "exposure": 9.7 }, "texel_density": 64 }"#.into(),
+            value: r#"{ "texel_density": 128 }"#.into(),
         });
+        let level = app.world_mut().spawn(LevelScene).id();
+        app.world_mut().spawn((
+            ChildOf(level),
+            GltfSceneExtras {
+                value: r#"{ "lighting": { "exposure": 9.7 }, "texel_density": 64 }"#.into(),
+            },
+        ));
         app.update();
         app.world_mut()
             .resource_mut::<RenderSettings>()

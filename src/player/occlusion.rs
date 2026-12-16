@@ -14,7 +14,7 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
 use super::camera::PlayerCamera;
-use super::view::{IsoCameraSettings, PlayerBody, in_isometric};
+use super::view::{IsoCameraSettings, in_isometric};
 use super::{CAPSULE_HALF_LENGTH, Player};
 
 /// Points on the player the camera should see (relative to the capsule center).
@@ -65,7 +65,8 @@ fn fade_occluders(
         ),
         (With<Mesh3d>, Without<NotShadowCaster>),
     >,
-    body: Query<(), With<PlayerBody>>,
+    // The player's own body (character model or placeholder) never fades.
+    body: Query<(), With<Player>>,
     parents: Query<&ChildOf>,
     mut fade_materials: ResMut<FadeMaterials>,
     mut materials: ResMut<Assets<StandardMaterial>>,

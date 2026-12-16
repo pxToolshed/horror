@@ -4,7 +4,7 @@
 //! floor; its rotation about Y sets the view direction (the marker's -Z is forward).
 //!
 //! The level loads asynchronously, so the player waits frozen (no physics) until the first
-//! glTF scene is ready, then moves to the marker. Without a marker the player stays at
+//! glTF scene other than its own character model is ready, then moves to the marker. Without a marker the player stays at
 //! [`SPAWN_POINT`](super::SPAWN_POINT). If no scene becomes ready within
 //! [`MAX_WAIT_SECS`], the player is released anyway so the game never hangs.
 
@@ -70,7 +70,19 @@ fn is_player_spawn(json: &str) -> bool {
     )
 }
 
-fn on_scene_ready(_ready: On<WorldInstanceReady>, mut scene_ready: ResMut<SceneReady>) {
+fn on_scene_ready(
+    ready: On<WorldInstanceReady>,
+    parents: Query<&ChildOf>,
+    players: Query<(), With<Player>>,
+    mut scene_ready: ResMut<SceneReady>,
+) {
+    // The player's own character model is a scene too; it says nothing about the level.
+    if parents
+        .iter_ancestors(ready.entity)
+        .any(|ancestor| players.contains(ancestor))
+    {
+        return;
+    }
     scene_ready.0 = true;
 }
 

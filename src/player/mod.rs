@@ -4,6 +4,7 @@
 //! - `input`: actions and key bindings
 //! - `movement`: turns input into commands for the Tnua controller
 //! - `camera`: mouse look, eye height while crouching, cursor grab
+//! - `character`: the character model from upstruct (Idle/Walk animations, facing)
 //! - `view`: prototype toggle between first person and an isometric view (V), placeholder body
 //! - `iso_camera`: iso camera follow and mouse aim
 //! - `occlusion`: walls between iso camera and player turn see-through
@@ -15,6 +16,7 @@ use bevy_tnua::prelude::*;
 use bevy_tnua_avian3d::prelude::*;
 
 mod camera;
+mod character;
 mod input;
 mod iso_camera;
 mod movement;
@@ -51,6 +53,7 @@ pub(super) fn plugin(app: &mut App) {
         iso_camera::plugin,
         occlusion::plugin,
         spawn::plugin,
+        character::plugin,
     ))
     .add_systems(Startup, spawn_player);
 }

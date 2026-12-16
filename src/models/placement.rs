@@ -29,6 +29,7 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::{Collision, spawn_model};
+use crate::level::LevelScene;
 
 /// The level that is currently loaded.
 const LEVEL_FILE: &str = "levels/test_level.placements.ron";
@@ -93,10 +94,6 @@ pub(super) struct CurrentLevel(pub Handle<Placements>);
 /// Marks models that come from the placement file.
 #[derive(Component)]
 struct Placed;
-
-/// The level scene from the placement file.
-#[derive(Component)]
-struct LevelScene;
 
 /// The stand-in floor for a level that could not be loaded.
 #[derive(Component)]

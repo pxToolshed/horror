@@ -9,11 +9,14 @@
 //! `exposure` is EV100, `ambient_brightness` uses `AmbientLight::brightness` units and the
 //! colour is linear RGB. Every value is optional; a missing one (or a level without the key)
 //! falls back to `exposure.default_ev100` / `ambient` from the render settings. Zones still
-//! override these values inside their volume.
+//! override these values inside their volume. Only the level scene counts (see
+//! [`LevelScene`]); other models carry their own project's defaults.
 
 use bevy::gltf::GltfSceneExtras;
 use bevy::prelude::*;
 use serde::Deserialize;
+
+use crate::level::{LevelScene, in_level};
 
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<LevelLighting>()
@@ -56,10 +59,15 @@ fn parse(json: &str) -> Option<LevelLighting> {
 }
 
 fn read_level_lighting(
-    scenes: Query<&GltfSceneExtras, Added<GltfSceneExtras>>,
+    scenes: Query<(Entity, &GltfSceneExtras), Added<GltfSceneExtras>>,
+    parents: Query<&ChildOf>,
+    levels: Query<(), With<LevelScene>>,
     mut level: ResMut<LevelLighting>,
 ) {
-    for extras in &scenes {
+    for (entity, extras) in &scenes {
+        if !in_level(entity, &parents, &levels) {
+            continue;
+        }
         if let Some(lighting) = parse(&extras.value)
             && level.set_if_neq(lighting.clone())
         {
@@ -102,9 +110,20 @@ mod tests {
             *app.world().resource::<LevelLighting>(),
             LevelLighting::default()
         );
+        // A prop or character brings its own project's lighting: ignored.
         app.world_mut().spawn(GltfSceneExtras {
-            value: r#"{ "lighting": { "exposure": 5 } }"#.into(),
+            value: r#"{ "lighting": { "exposure": 9 } }"#.into(),
         });
+        app.update();
+        assert_eq!(app.world().resource::<LevelLighting>().ev100, None);
+
+        let level = app.world_mut().spawn(LevelScene).id();
+        app.world_mut().spawn((
+            ChildOf(level),
+            GltfSceneExtras {
+                value: r#"{ "lighting": { "exposure": 5 } }"#.into(),
+            },
+        ));
         app.update();
         assert_eq!(app.world().resource::<LevelLighting>().ev100, Some(5.0));
     }
