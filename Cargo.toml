@@ -9,6 +9,7 @@ bevy = "0.20.1"
 bevy-tnua = "0.33"
 bevy-tnua-avian3d = "0.13"
 bevy_brp_extras = { version = "0.24", optional = true }
+bevy-inspector-egui = { version = "0.38", optional = true }
 bevy_enhanced_input = "0.27"
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
@@ -21,7 +22,13 @@ thiserror = "2"
 # - file_watcher: geänderte Assets werden in der laufenden App neu geladen
 # - bevy_brp_extras: Bevy Remote Protocol (Port 15702), damit Claude per MCP das laufende Spiel
 #   abfragen und steuern kann
-dev = ["bevy/dynamic_linking", "bevy/file_watcher", "dep:bevy_brp_extras"]
+# - bevy-inspector-egui: Schieberegler für die Render-Einstellungen (F4)
+dev = [
+    "bevy/dynamic_linking",
+    "bevy/file_watcher",
+    "dep:bevy_brp_extras",
+    "dep:bevy-inspector-egui",
+]
 
 # Eigenen Code im Dev-Build leicht optimieren
 [profile.dev]

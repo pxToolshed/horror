@@ -13,6 +13,7 @@ use bevy::prelude::*;
 use bevy::time::common_conditions::on_timer;
 use bevy_tnua::prelude::*;
 
+use crate::atmosphere::{ExposureAdaptation, RenderSettings};
 use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, Player};
 
 /// Wie oft der Text aktualisiert wird; jedes Frame wäre unlesbar.
@@ -81,6 +82,8 @@ fn update_overlay(
         ),
         With<Player>,
     >,
+    render: Res<RenderSettings>,
+    exposure: Query<&ExposureAdaptation>,
     mut overlay: Single<&mut Text, With<StatsOverlay>>,
 ) {
     let (transform, velocity, look, controller) = *player;
@@ -132,9 +135,26 @@ fn update_overlay(
         look.yaw.to_degrees().rem_euclid(360.0),
         look.pitch.to_degrees()
     );
-    let _ = write!(
+    let _ = writeln!(
         text,
         "Zustand  {grounded}{}",
         if crouching { ", geduckt" } else { "" }
     );
+    let _ = write!(
+        text,
+        "Bild     {:?}, {:?}",
+        render.tonemapping, render.anti_aliasing
+    );
+    if let Some(adaptation) = exposure.iter().next() {
+        let _ = write!(
+            text,
+            "\nEV100    {:>6.2}{}",
+            adaptation.current_ev100,
+            if adaptation.is_settled() {
+                String::new()
+            } else {
+                format!(" -> {:.2}", adaptation.target_ev100)
+            }
+        );
+    }
 }
