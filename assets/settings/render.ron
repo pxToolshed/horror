@@ -158,4 +158,54 @@
     decals: (
         max_runtime: 64,
     ),
+
+    // Final image treatment. Zones from upstruct override grading, vignette and grain;
+    // switching zones blends over blend_secs. Every effect switches off on its own
+    // (intensity 0 or film_grain.enabled). In dev builds F2 toggles all of it, Shift+F2
+    // plays a camera shock.
+    post: (
+        enabled: true,
+        blend_secs: 2.0,
+        // Colour mood (neutral values change nothing).
+        grading: (
+            // + warmer / - colder, + magenta / - greener (about -0.3..0.3)
+            temperature: 0.0,
+            tint: 0.0,
+            // Hue rotation in radians.
+            hue: 0.0,
+            // 0 grey, 1 unchanged, above 1 more colourful.
+            saturation: 1.0,
+            // 1 unchanged, below 1 flatter, above 1 harder.
+            contrast: 1.0,
+            // + lifts, - crushes the darkest parts (about -0.05..0.05).
+            shadows_lift: 0.0,
+        ),
+        vignette: (
+            // 0 off, 1 black corners.
+            intensity: 0.3,
+            // Size of the untouched centre (0..2) and softness of the edge.
+            radius: 0.75,
+            smoothness: 5.0,
+            color: (0.0, 0.0, 0.0),
+        ),
+        // Colour fringes towards the edges as a fraction of the screen; 0 = off.
+        chromatic_aberration: 0.003,
+        film_grain: (
+            enabled: true,
+            // Strength in mid-grey.
+            intensity: 0.02,
+            // Grain block size in screen pixels.
+            block_size: 2.0,
+            // New grain pattern per second.
+            fps: 24.0,
+            // 0.5 = one and a half times as strong in the shadows as in the lights.
+            shadow_boost: 0.5,
+        ),
+        // Peak of a CameraShock with strength 1 (hits, scares). 0 = that part stays off.
+        shock: (
+            vignette: 0.5,
+            chromatic_aberration: 0.02,
+            lens_distortion: 0.3,
+        ),
+    ),
 )

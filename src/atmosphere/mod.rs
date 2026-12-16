@@ -17,6 +17,8 @@
 //! - `sky`: procedural pixel sky per zone, or a painted skybox from upstruct.
 //! - `particles`: dust, embers, sparks, debris and smoke as lit pixel squares.
 //! - `decals`: projected stains, puddles, blood and bullet holes (runtime and from upstruct).
+//! - `post_process`: colour grading, vignette, lens effects and film grain per zone, plus
+//!   camera shocks for gameplay ([`CameraShock`]).
 //! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
@@ -32,6 +34,7 @@ mod exposure;
 mod flicker;
 mod lights;
 mod particles;
+mod post_process;
 mod probes;
 mod settings;
 mod sky;
@@ -41,6 +44,7 @@ mod zones;
 
 pub use decals::{DecalKind, SpawnDecal};
 pub use particles::{EffectKind, SpawnEffect};
+pub use post_process::CameraShock;
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
 // Exposed only for the dev tools (overlay, comparison keys).
@@ -65,5 +69,6 @@ pub(super) fn plugin(app: &mut App) {
         sky::plugin,
         particles::plugin,
         decals::plugin,
+        post_process::plugin,
     ));
 }

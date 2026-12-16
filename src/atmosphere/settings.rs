@@ -41,6 +41,8 @@
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //!     decals: (max_runtime: 64),
+//!     post: (enabled: true, blend_secs: 2.0, grading: (...), vignette: (...),
+//!         chromatic_aberration: 0.003, film_grain: (...), shock: (...)), // see `PostSettings`
 //! )
 //! ```
 //!
@@ -104,6 +106,7 @@ pub struct RenderSettings {
     pub sky: SkySettings,
     pub particles: ParticleSettings,
     pub decals: DecalSettings,
+    pub post: PostSettings,
 }
 
 impl Default for RenderSettings {
@@ -124,6 +127,7 @@ impl Default for RenderSettings {
             sky: SkySettings::default(),
             particles: ParticleSettings::default(),
             decals: DecalSettings::default(),
+            post: PostSettings::default(),
         }
     }
 }
@@ -369,6 +373,141 @@ pub struct DecalSettings {
 impl Default for DecalSettings {
     fn default() -> Self {
         Self { max_runtime: 64 }
+    }
+}
+
+/// Final image treatment (see `post_process.rs`). Zones override grading, vignette and grain.
+/// Every effect can be switched off on its own (intensity 0, or `film_grain.enabled`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PostSettings {
+    /// Master switch for everything below.
+    pub enabled: bool,
+    /// Seconds until a zone switch is mostly blended (about 95 %).
+    pub blend_secs: f32,
+    pub grading: GradingSettings,
+    pub vignette: VignetteSettings,
+    /// Size of the colour fringes towards the screen edges, as a fraction of the screen.
+    /// The centre stays sharp. 0 = off.
+    pub chromatic_aberration: f32,
+    pub film_grain: FilmGrainSettings,
+    pub shock: ShockSettings,
+}
+
+impl Default for PostSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            blend_secs: 2.0,
+            grading: GradingSettings::default(),
+            vignette: VignetteSettings::default(),
+            chromatic_aberration: 0.003,
+            film_grain: FilmGrainSettings::default(),
+            shock: ShockSettings::default(),
+        }
+    }
+}
+
+/// Colour mood of the whole image (Bevy's `ColorGrading`). Neutral values change nothing.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GradingSettings {
+    /// Positive = warmer (redder), negative = colder (bluer). About -0.3..0.3.
+    pub temperature: f32,
+    /// Positive = more magenta, negative = greener. About -0.3..0.3.
+    pub tint: f32,
+    /// Hue rotation in radians.
+    pub hue: f32,
+    /// 0 = grey, 1 = unchanged, above 1 = more saturated (after tonemapping).
+    pub saturation: f32,
+    /// 1 = unchanged, below 1 = flatter, above 1 = harder.
+    pub contrast: f32,
+    /// Lifts (positive) or crushes (negative) the darkest parts. About -0.05..0.05.
+    pub shadows_lift: f32,
+}
+
+impl Default for GradingSettings {
+    fn default() -> Self {
+        Self {
+            temperature: 0.0,
+            tint: 0.0,
+            hue: 0.0,
+            saturation: 1.0,
+            contrast: 1.0,
+            shadows_lift: 0.0,
+        }
+    }
+}
+
+/// Darkened screen edges (Bevy's `Vignette`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VignetteSettings {
+    /// 0 = off, 1 = black corners.
+    pub intensity: f32,
+    /// Size of the untouched centre (0..2).
+    pub radius: f32,
+    /// Softness of the edge; higher = softer.
+    pub smoothness: f32,
+    /// Linear RGB.
+    pub color: [f32; 3],
+}
+
+impl Default for VignetteSettings {
+    fn default() -> Self {
+        Self {
+            intensity: 0.3,
+            radius: 0.75,
+            smoothness: 5.0,
+            color: [0.0; 3],
+        }
+    }
+}
+
+/// Animated grain after tonemapping (custom shader `assets/shaders/film_grain.wesl`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FilmGrainSettings {
+    pub enabled: bool,
+    /// Strength in mid-grey; 0.02 is subtle.
+    pub intensity: f32,
+    /// Grain block size in screen pixels (matches the chunky pixel look).
+    pub block_size: f32,
+    /// New grain pattern per second.
+    pub fps: f32,
+    /// Extra strength in dark areas: 1 = twice as strong in the shadows as in the lights.
+    pub shadow_boost: f32,
+}
+
+impl Default for FilmGrainSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            intensity: 0.02,
+            block_size: 2.0,
+            fps: 24.0,
+            shadow_boost: 0.5,
+        }
+    }
+}
+
+/// What a `CameraShock` of strength 1 adds at its peak. 0 = that part stays off.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ShockSettings {
+    pub vignette: f32,
+    pub chromatic_aberration: f32,
+    /// Barrel distortion (Bevy's `LensDistortion`); never on outside of shocks.
+    pub lens_distortion: f32,
+}
+
+impl Default for ShockSettings {
+    fn default() -> Self {
+        Self {
+            vignette: 0.5,
+            chromatic_aberration: 0.02,
+            lens_distortion: 0.3,
+        }
     }
 }
 

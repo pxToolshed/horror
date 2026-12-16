@@ -142,13 +142,14 @@ fn update_overlay(
     );
     let _ = write!(
         text,
-        "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}, volumetric {}",
+        "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}, volumetric {}, post {}",
         render.tonemapping,
         render.anti_aliasing,
         render.shadows.filtering,
         on_off(render.bloom.enabled),
         on_off(render.ssao.enabled),
-        on_off(render.volumetric.enabled)
+        on_off(render.volumetric.enabled),
+        on_off(render.post.enabled)
     );
     if let Some(adaptation) = exposure.iter().next() {
         let _ = write!(
