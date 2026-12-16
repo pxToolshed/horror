@@ -4,7 +4,8 @@
 //! - F2: toggle all post effects, Shift+F2: play a camera shock (`render_compare`)
 //! - F3: Stats-Overlay ein/aus (`stats_overlay`)
 //! - F4: inspector for the render settings and the iso camera (`inspector`)
-//! - F5: cycle tonemappers, F6: toggle SMAA/MSAA, F7: toggle shadow filtering,
+//! - F5: cycle tonemappers, Shift+F5: cycle quality presets (saved to the user settings),
+//!   F6: toggle SMAA/MSAA, F7: toggle shadow filtering,
 //!   F8: toggle bloom, F9: toggle SSAO, F10: toggle volumetric fog,
 //!   F11: spawn a test particle effect, Shift+F11: place a test decal (`render_compare`)
 //! - F12: Screenshot nach `screenshots/` (`screenshot`)

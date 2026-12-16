@@ -63,7 +63,13 @@ fn aim_at_cursor(
 
     let target = window
         .cursor_position()
-        .and_then(|cursor| camera.viewport_to_world(camera_transform, cursor).ok())
+        .and_then(|cursor| {
+            // With a render scale below 100 % the camera draws into a smaller image that is
+            // stretched over the window, so map window coordinates to the camera's viewport.
+            let viewport = camera.logical_viewport_size()?;
+            let position = cursor / window.size() * viewport;
+            camera.viewport_to_world(camera_transform, position).ok()
+        })
         .and_then(|ray| {
             // Floor below the player (approximate: ignores crouching).
             let floor = player_pos.y - FLOAT_HEIGHT;

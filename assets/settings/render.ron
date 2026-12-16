@@ -1,6 +1,17 @@
 // Render settings for all 3D cameras (src/atmosphere/settings.rs).
 // In dev builds every saved change is applied immediately.
 (
+    // Quality preset: Low | Medium | High | Ultra | Custom. A preset sets the values marked
+    // "(preset)" below and ignores them in this file; Custom uses this file exactly as written.
+    // The player's own choice (user settings file in the config folder) wins over this line.
+    // In dev builds Shift+F5 cycles the presets.
+    quality: High,
+    // Share of the window resolution the 3D scene renders at (0.5..1). (preset)
+    render_scale: 1.0,
+    vsync: true,
+    // Frames per second cap; 0 = no cap (with vsync: the monitor's refresh rate).
+    fps_limit: 0,
+
     // Texels per meter of the level textures (upstruct decides; a `texel_density` key in the
     // level's glTF overrides this). Used for particle sizes and decal snapping.
     texel_density: 32.0,
@@ -37,13 +48,13 @@
         // Gaussian | Hardware2x2 (cheaper, harder edge). In dev builds F7 toggles them.
         filtering: Gaussian,
         // Shadow map resolution. Spot lights use the directional size.
-        point_map_size: 1024,
-        directional_map_size: 2048,
+        point_map_size: 1024, // (preset)
+        directional_map_size: 2048, // (preset)
         // How many lights with `shadows: true` cast shadows at once (closest to the camera).
-        max_point_shadows: 4,
-        max_spot_shadows: 8,
+        max_point_shadows: 4, // (preset)
+        max_spot_shadows: 8, // (preset)
         // Screen-space contact shadows for lights that currently cast shadows.
-        contact_shadows: true,
+        contact_shadows: true, // (preset)
     ),
 
     // Glow around bright pixels. Defaults = Bevy's natural bloom. In dev builds F8 toggles it.
@@ -63,7 +74,7 @@
         // EnergyConserving | Additive
         composite: EnergyConserving,
         // Resolution of the largest blur level: 256 cheaper and softer, 1024 sharper.
-        max_mip_dimension: 512,
+        max_mip_dimension: 512, // (preset)
         // Stretch per axis, e.g. (4.0, 1.0) for anamorphic streaks.
         scale: (1.0, 1.0),
     ),
@@ -78,9 +89,9 @@
     // Screen-space ambient occlusion: darker corners and contact areas. Skipped with Msaa4.
     // In dev builds F9 toggles it.
     ssao: (
-        enabled: true,
+        enabled: true, // (preset)
         // Low | Medium | High | Ultra (4, 8, 18, 54 samples per pixel)
-        quality: High,
+        quality: High, // (preset)
         // Maximum sample distance in meters; larger = broader, more halos and noise.
         radius: 0.73,
         // Assumed object thickness in meters.
@@ -105,9 +116,9 @@
     // Light cones and shafts inside fog volumes from upstruct. Only lights with
     // `volumetric: true` scatter. In dev builds F10 toggles it.
     volumetric: (
-        enabled: true,
+        enabled: true, // (preset)
         // Raymarching steps per pixel: more = less banding, slower.
-        step_count: 32,
+        step_count: 32, // (preset)
         // Light that lights the fog everywhere (linear RGB), independent of lights.
         ambient_color: (1.0, 1.0, 1.0),
         ambient_intensity: 0.1,
@@ -144,7 +155,7 @@
     particles: (
         enabled: true,
         // Most particles alive at once.
-        max_particles: 2000,
+        max_particles: 2000, // (preset)
         // Emitters farther away than this (meters) pause.
         emitter_range: 30.0,
         // 0..1 outside of dust zones.
@@ -156,7 +167,7 @@
     // Projected decals. Runtime decals (blood, bullet holes) beyond this number replace the
     // oldest; decals placed in the level don't count.
     decals: (
-        max_runtime: 64,
+        max_runtime: 64, // (preset)
     ),
 
     // Final image treatment. Zones from upstruct override grading, vignette and grain;

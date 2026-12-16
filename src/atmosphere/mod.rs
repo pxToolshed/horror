@@ -19,6 +19,8 @@
 //! - `decals`: projected stains, puddles, blood and bullet holes (runtime and from upstruct).
 //! - `post_process`: colour grading, vignette, lens effects and film grain per zone, plus
 //!   camera shocks for gameplay ([`CameraShock`]).
+//! - `quality`: quality presets (Low to Ultra), the player's settings file, vsync and FPS cap.
+//! - `render_scale`: renders the 3D scene at a lower resolution and stretches it over the window.
 //! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
@@ -36,6 +38,8 @@ mod lights;
 mod particles;
 mod post_process;
 mod probes;
+mod quality;
+mod render_scale;
 mod settings;
 mod sky;
 mod textures;
@@ -45,6 +49,7 @@ mod zones;
 pub use decals::{DecalKind, SpawnDecal};
 pub use particles::{EffectKind, SpawnEffect};
 pub use post_process::CameraShock;
+pub use quality::{Quality, UserSettings};
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
 // Exposed only for the dev tools (overlay, comparison keys).
@@ -70,5 +75,6 @@ pub(super) fn plugin(app: &mut App) {
         particles::plugin,
         decals::plugin,
         post_process::plugin,
-    ));
+    ))
+    .add_plugins((quality::plugin, render_scale::plugin));
 }
