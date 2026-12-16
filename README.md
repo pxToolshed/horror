@@ -27,17 +27,23 @@ cargo run                  # without dev features
 - `src/main.rs`: only `DefaultPlugins` + `GamePlugin`
 - `src/lib.rs`: `GamePlugin` bundles the feature plugins
 - `src/third_party/`: Avian, Tnua backend, Enhanced Input
-- `src/player/`: player character (`input`, `movement`, `camera`)
-- `src/level.rs`: test room (ramp, stairs, low passage)
-- `src/models/`: models from upstruct: placement, collision, preview of new models (dev builds)
+- `src/player/`: player character (`input`, `movement`, `camera`, `spawn`)
+- `src/level.rs`: level-wide defaults
+- `src/models/`: the level and models from upstruct: placement, collision, preview of new models (dev builds)
 - `src/dev_tools/`: debugging aids (collision shapes, stats overlay), only with `--features dev`
 
 Conventions are described in `CLAUDE.md`.
 
+## The level
+
+`assets/levels/test_level.placements.ron` names the level scene (`level`, a `.glb` exported from
+upstruct) and any additional models. The player starts at the level's `"spawn": "player"`
+marker. If the level is missing, a plain floor stands in.
+
 ## Placing models
 
 1. Export the model from upstruct to `assets/models/`. In dev builds it shows up right away in a preview row.
-2. Add it to `assets/levels/test_room.placements.ron` (position in metres, rotation in degrees, scale, collision).
+2. Add it to `assets/levels/test_level.placements.ron` (position in metres, rotation in degrees, scale, collision).
    Saving the file rebuilds the level in dev builds.
 3. Collision: export from upstruct with "Extras (Bevy)" to set it per part (`mesh`, `hull`, `box`).
    Without those hints the placement file decides for the whole model: `Mesh` (exact, default),

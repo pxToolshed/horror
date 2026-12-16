@@ -1,8 +1,11 @@
-//! Placement files: which models stand where in the level.
+//! Placement files: the level and which models stand where in it.
 //!
 //! Format (RON); all fields except `model` are optional:
 //! ```ron
 //! (
+//!     // The level itself, exported from upstruct (relative to assets/). Collides as
+//!     // `mesh` unless its extras say otherwise.
+//!     level: Some("levels/test_level.glb"),
 //!     objects: [
 //!         (
 //!             model: "models/grave.glb",  // relative to assets/
@@ -14,7 +17,11 @@
 //!     ],
 //! )
 //! ```
+//!
+//! If the level file is missing or broken, a plain floor is spawned instead so the game still
+//! runs.
 
+use avian3d::prelude::*;
 use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::prelude::*;
@@ -24,18 +31,23 @@ use thiserror::Error;
 use super::{Collision, spawn_model};
 
 /// The level that is currently loaded.
-const LEVEL_FILE: &str = "levels/test_room.placements.ron";
+const LEVEL_FILE: &str = "levels/test_level.placements.ron";
+/// Size of the stand-in floor when the level can't be loaded (metres).
+const FALLBACK_FLOOR_SIZE: f32 = 40.0;
 
 pub(super) fn plugin(app: &mut App) {
     app.init_asset::<Placements>()
         .init_asset_loader::<PlacementsLoader>()
         .add_systems(Startup, load_level)
-        .add_systems(Update, apply_placements);
+        .add_systems(Update, (apply_placements, fallback_floor).chain());
 }
 
 /// Contents of a placement file.
 #[derive(Asset, TypePath, Debug, Deserialize)]
 pub(super) struct Placements {
+    /// The level scene (glTF), relative to `assets/`.
+    #[serde(default)]
+    pub level: Option<String>,
     #[serde(default)]
     pub objects: Vec<Placement>,
 }
@@ -82,6 +94,14 @@ pub(super) struct CurrentLevel(pub Handle<Placements>);
 #[derive(Component)]
 struct Placed;
 
+/// The level scene from the placement file.
+#[derive(Component)]
+struct LevelScene;
+
+/// The stand-in floor for a level that could not be loaded.
+#[derive(Component)]
+struct FallbackFloor;
+
 fn load_level(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(CurrentLevel(asset_server.load(LEVEL_FILE)));
 }
@@ -108,6 +128,16 @@ fn apply_placements(
     for entity in &placed {
         commands.entity(entity).despawn();
     }
+    if let Some(path) = &level_data.level {
+        let entity = spawn_model(
+            &mut commands,
+            &asset_server,
+            path,
+            Transform::IDENTITY,
+            Collision::Mesh,
+        );
+        commands.entity(entity).insert((Placed, LevelScene));
+    }
     for object in &level_data.objects {
         let entity = spawn_model(
             &mut commands,
@@ -118,7 +148,52 @@ fn apply_placements(
         );
         commands.entity(entity).insert(Placed);
     }
-    info!("{LEVEL_FILE}: {} objects placed", level_data.objects.len());
+    info!(
+        "{LEVEL_FILE}: level {:?}, {} objects placed",
+        level_data.level,
+        level_data.objects.len()
+    );
+}
+
+/// Spawns a plain floor while the level is missing or failed to load, removes it otherwise.
+fn fallback_floor(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    levels: Query<&WorldAssetRoot, With<LevelScene>>,
+    floors: Query<Entity, With<FallbackFloor>>,
+    placements: Res<Assets<Placements>>,
+    level: Res<CurrentLevel>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let level_failed = asset_server.load_state(&level.0).is_failed();
+    let no_level = placements
+        .get(&level.0)
+        .is_some_and(|data| data.level.is_none());
+    let scene_failed = levels
+        .iter()
+        .any(|root| asset_server.load_state(&root.0).is_failed());
+    let needed = level_failed || no_level || scene_failed;
+    match (needed, floors.is_empty()) {
+        (true, true) => {
+            warn!("No level could be loaded from {LEVEL_FILE}; spawning a plain floor");
+            commands.spawn((
+                Name::new("Fallback floor"),
+                FallbackFloor,
+                Mesh3d(meshes.add(Cuboid::new(FALLBACK_FLOOR_SIZE, 0.2, FALLBACK_FLOOR_SIZE))),
+                MeshMaterial3d(materials.add(Color::srgb(0.18, 0.18, 0.2))),
+                RigidBody::Static,
+                Collider::cuboid(FALLBACK_FLOOR_SIZE, 0.2, FALLBACK_FLOOR_SIZE),
+                Transform::from_xyz(0.0, -0.1, 0.0),
+            ));
+        }
+        (false, false) => {
+            for floor in &floors {
+                commands.entity(floor).despawn();
+            }
+        }
+        _ => {}
+    }
 }
 
 #[derive(Default, TypePath)]
@@ -156,6 +231,15 @@ impl AssetLoader for PlacementsLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn level_is_optional() {
+        let data: Placements = ron::from_str(r#"(level: Some("levels/a.glb"))"#).unwrap();
+        assert_eq!(data.level.as_deref(), Some("levels/a.glb"));
+        assert!(data.objects.is_empty());
+        let data: Placements = ron::from_str("()").unwrap();
+        assert_eq!(data.level, None);
+    }
 
     #[test]
     fn optional_fields_have_defaults() {
