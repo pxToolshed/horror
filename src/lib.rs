@@ -7,6 +7,8 @@
 use bevy::prelude::*;
 
 mod atmosphere;
+
+pub use atmosphere::pixel_art_sampler;
 #[cfg(feature = "dev")]
 mod dev_tools;
 mod level;
