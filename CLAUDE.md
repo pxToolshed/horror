@@ -3,9 +3,25 @@
 Langsames First-Person-Horrorspiel mit Bevy 0.20. Der Nutzer schreibt Deutsch; Code-Kommentare
 auf Deutsch, Bezeichner auf Englisch.
 
+## Workflow: interview first, then implement
+
+Before any significant implementation (new feature, new mechanic, noticeable change to gameplay,
+controls, perspective, look or structure), interview the user first and **change nothing** until
+they have approved. The interview covers:
+
+- Features and scope: what exactly, and what explicitly not
+- Impact on gameplay, atmosphere and game feel
+- Open design decisions, with options and a recommendation
+- Technical consequences (affected modules, risks, effort)
+
+The user makes all design decisions. Don't anticipate any of them, not even "for now". Small,
+unambiguous fixes without a design question (typos, obvious bugs, build problems) need no
+interview.
+
 ## Befehle
 
 - `cargo run --features dev`: Entwicklung (dynamisches Linken, Asset-Hot-Reload, Debug-Tools; F1 = Kollisionsformen, F3 = Stats-Overlay, F12 = Screenshot)
+- In game: V toggles between first-person and isometric view (prototype, `player/view.rs`)
 - `cargo run`: ohne Dev-Features
 - `cargo clippy` / `cargo test`
 

@@ -28,6 +28,11 @@ pub struct Look;
 #[action_output(bool)]
 pub struct Crouch;
 
+/// Switch between first-person and isometric view (prototype, see `view`).
+#[derive(InputAction)]
+#[action_output(bool)]
+pub struct ToggleView;
+
 /// Aktionen und Belegungen für die Spielfigur.
 pub(super) fn player_actions() -> impl Scene {
     bsn! {
@@ -53,6 +58,13 @@ pub(super) fn player_actions() -> impl Scene {
                 Binding(KeyCode::KeyC)
                 --
                 Binding(GamepadButton::East)
+            ]
+            --
+            Action::<ToggleView>::new()
+            Bindings [
+                Binding(KeyCode::KeyV)
+                --
+                Binding(GamepadButton::Select)
             ]
         ]
     }

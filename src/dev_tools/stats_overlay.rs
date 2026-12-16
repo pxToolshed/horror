@@ -14,7 +14,7 @@ use bevy::time::common_conditions::on_timer;
 use bevy_tnua::prelude::*;
 
 use crate::atmosphere::{ExposureAdaptation, RenderSettings};
-use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, Player};
+use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, Player, ViewMode};
 
 /// Wie oft der Text aktualisiert wird; jedes Frame wäre unlesbar.
 const REFRESH_INTERVAL: Duration = Duration::from_millis(100);
@@ -84,6 +84,7 @@ fn update_overlay(
     >,
     render: Res<RenderSettings>,
     exposure: Query<&ExposureAdaptation>,
+    view: Res<ViewMode>,
     mut overlay: Single<&mut Text, With<StatsOverlay>>,
 ) {
     let (transform, velocity, look, controller) = *player;
@@ -129,6 +130,7 @@ fn update_overlay(
         "Position {:>6.2} {:>6.2} {:>6.2}",
         pos.x, pos.y, pos.z
     );
+    let _ = writeln!(text, "View     {:?} (V)", *view);
     let _ = writeln!(
         text,
         "Blick    {:>6.0} / {:.0} Grad",
