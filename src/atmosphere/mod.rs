@@ -14,6 +14,7 @@
 //! - `distance_fog`: base haze per zone, blended like the exposure.
 //! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
 //! - `sky`: procedural pixel sky per zone, or a painted skybox from upstruct.
+//! - `particles`: dust, embers, sparks, debris and smoke as lit pixel squares.
 //! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
@@ -27,6 +28,7 @@ mod emissive;
 mod exposure;
 mod flicker;
 mod lights;
+mod particles;
 mod probes;
 mod settings;
 mod sky;
@@ -34,6 +36,7 @@ mod textures;
 mod volumetric;
 mod zones;
 
+pub use particles::{EffectKind, SpawnEffect};
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
 // Exposed only for the dev tools (overlay, comparison keys).
@@ -55,5 +58,6 @@ pub(super) fn plugin(app: &mut App) {
         distance_fog::plugin,
         volumetric::plugin,
         sky::plugin,
+        particles::plugin,
     ));
 }

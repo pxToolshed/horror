@@ -38,6 +38,7 @@
 //!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
 //!     volumetric: (enabled: true, step_count: 32, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
+//!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //! )
 //! ```
 //!
@@ -96,6 +97,7 @@ pub struct RenderSettings {
     pub distance_fog: DistanceFogSettings,
     pub volumetric: VolumetricSettings,
     pub sky: SkySettings,
+    pub particles: ParticleSettings,
 }
 
 impl Default for RenderSettings {
@@ -113,6 +115,7 @@ impl Default for RenderSettings {
             distance_fog: DistanceFogSettings::default(),
             volumetric: VolumetricSettings::default(),
             sky: SkySettings::default(),
+            particles: ParticleSettings::default(),
         }
     }
 }
@@ -315,6 +318,33 @@ impl Default for DistanceFogSettings {
             sun_scattering: 0.3,
             sun_scattering_exponent: 8.0,
             blend_secs: 2.0,
+        }
+    }
+}
+
+/// Particle budget and the dust around the camera (see `particles.rs`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ParticleSettings {
+    pub enabled: bool,
+    /// Most particles alive at once; new ones are skipped beyond that.
+    pub max_particles: usize,
+    /// Emitters from upstruct farther away than this (meters) pause.
+    pub emitter_range: f32,
+    /// 0..1, dust outside of dust zones.
+    pub dust_density: f32,
+    /// Half size (meters) of the box around the camera that holds the dust.
+    pub dust_radius: f32,
+}
+
+impl Default for ParticleSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            max_particles: 2000,
+            emitter_range: 30.0,
+            dust_density: 0.5,
+            dust_radius: 6.0,
         }
     }
 }

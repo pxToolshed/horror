@@ -9,6 +9,8 @@ use bevy::prelude::*;
 mod atmosphere;
 
 pub use atmosphere::pixel_art_sampler;
+/// Particle effects for gameplay code: `commands.trigger(SpawnEffect { .. })`.
+pub use atmosphere::{EffectKind, SpawnEffect};
 #[cfg(feature = "dev")]
 mod dev_tools;
 mod level;

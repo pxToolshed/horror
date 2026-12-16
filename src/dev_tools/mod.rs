@@ -4,7 +4,8 @@
 //! - F3: Stats-Overlay ein/aus (`stats_overlay`)
 //! - F4: inspector for the render settings (`inspector`)
 //! - F5: cycle tonemappers, F6: toggle SMAA/MSAA, F7: toggle shadow filtering,
-//!   F8: toggle bloom, F9: toggle SSAO, F10: toggle volumetric fog (`render_compare`)
+//!   F8: toggle bloom, F9: toggle SSAO, F10: toggle volumetric fog,
+//!   F11: spawn a test particle effect (`render_compare`)
 //! - F12: Screenshot nach `screenshots/` (`screenshot`)
 //! - BRP-Server für Claude/MCP auf Port 15702 (`remote`)
 

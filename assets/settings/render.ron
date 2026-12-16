@@ -134,4 +134,18 @@
         star_brightness: 0.25,
         blend_secs: 4.0,
     ),
+
+    // Particles: budget and the dust around the camera (only visible where light hits it).
+    // Zones override the dust with `particles_dust`; upstruct emitters add embers, sparks, ...
+    particles: (
+        enabled: true,
+        // Most particles alive at once.
+        max_particles: 2000,
+        // Emitters farther away than this (meters) pause.
+        emitter_range: 30.0,
+        // 0..1 outside of dust zones.
+        dust_density: 0.5,
+        // Half size of the dust box around the camera (meters).
+        dust_radius: 6.0,
+    ),
 )
