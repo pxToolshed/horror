@@ -1,0 +1,191 @@
+//! Prototype: switch between the first-person view and an isometric view from above at an
+//! angle (V / gamepad Select), to compare both before deciding on one.
+//!
+//! [`ViewMode`] is the single source of truth. Systems of the other player modules use the run
+//! conditions [`in_first_person`] / [`in_isometric`]. Switching adjusts the camera projection,
+//! the cursor and the placeholder body that is only visible from the outside.
+//!
+//! The iso camera itself (follow, aim, walls in the way) lives in `iso_camera`.
+
+use std::f32::consts::FRAC_PI_4;
+
+use bevy::prelude::*;
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use bevy_enhanced_input::prelude::*;
+
+use super::camera::{EYE_OFFSET_STANDING, PlayerCamera};
+use super::input::ToggleView;
+use super::{CAPSULE_HALF_LENGTH, CAPSULE_RADIUS, LookAngles, Player};
+
+/// View at startup. Change to `ViewMode::Isometric` to start in the iso view.
+const DEFAULT_VIEW_MODE: ViewMode = ViewMode::FirstPerson;
+/// Vertical field of view in first person (Bevy's default).
+const FIRST_PERSON_FOV: f32 = FRAC_PI_4;
+
+/// Placeholder body: a capsule like the collider plus a "nose" that shows the facing.
+const BODY_COLOR: Color = Color::srgb(0.55, 0.5, 0.45);
+const NOSE_SIZE: Vec3 = Vec3::new(0.12, 0.08, 0.2);
+const NOSE_HEIGHT: f32 = 0.45;
+
+pub(super) fn plugin(app: &mut App) {
+    app.insert_resource(DEFAULT_VIEW_MODE)
+        .init_resource::<IsoCameraSettings>()
+        .add_observer(toggle_view)
+        .add_observer(spawn_body)
+        .add_systems(Update, (apply_view_mode, face_body.run_if(in_isometric)));
+}
+
+/// Which camera perspective the game uses right now.
+#[derive(Resource, Reflect, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[reflect(Resource)]
+pub enum ViewMode {
+    #[default]
+    FirstPerson,
+    Isometric,
+}
+
+impl ViewMode {
+    fn toggled(self) -> Self {
+        match self {
+            Self::FirstPerson => Self::Isometric,
+            Self::Isometric => Self::FirstPerson,
+        }
+    }
+}
+
+/// Iso camera tuning; tweakable live in the inspector (F4) or over BRP.
+#[derive(Resource, Reflect, Clone, Debug)]
+#[reflect(Resource)]
+pub struct IsoCameraSettings {
+    /// Rotation around the vertical axis (radians). 45° looks along the room diagonal.
+    pub yaw: f32,
+    /// Downward tilt (radians). 90° would be straight top-down.
+    pub pitch: f32,
+    /// Distance from the focus point (meters).
+    pub distance: f32,
+    /// Vertical field of view (radians). Narrow = flatter, closer to a true isometric look.
+    pub fov: f32,
+    /// Focus point above the capsule center (meters).
+    pub focus_height: f32,
+    /// Walls between camera and player become this transparent (0 = invisible).
+    pub occluder_alpha: f32,
+}
+
+impl Default for IsoCameraSettings {
+    fn default() -> Self {
+        Self {
+            yaw: FRAC_PI_4,
+            pitch: 55f32.to_radians(),
+            distance: 16.0,
+            fov: 30f32.to_radians(),
+            focus_height: 0.0,
+            occluder_alpha: 0.2,
+        }
+    }
+}
+
+pub fn in_first_person(mode: Res<ViewMode>) -> bool {
+    *mode == ViewMode::FirstPerson
+}
+
+pub fn in_isometric(mode: Res<ViewMode>) -> bool {
+    *mode == ViewMode::Isometric
+}
+
+/// Visual stand-in for the player, only shown in the iso view. Rotated to the look direction.
+#[derive(Component, Reflect, Default, Clone)]
+#[reflect(Component)]
+pub struct PlayerBody;
+
+fn toggle_view(_: On<Start<ToggleView>>, mut mode: ResMut<ViewMode>) {
+    *mode = mode.toggled();
+}
+
+fn spawn_body(
+    add: On<Add<Player>>,
+    mode: Res<ViewMode>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let material = materials.add(BODY_COLOR);
+    let visibility = body_visibility(*mode);
+    commands.spawn((
+        Name::new("Player body (placeholder)"),
+        PlayerBody,
+        ChildOf(add.entity),
+        Transform::default(),
+        visibility,
+        children![
+            (
+                Mesh3d(meshes.add(Capsule3d::new(CAPSULE_RADIUS, CAPSULE_HALF_LENGTH * 2.0))),
+                MeshMaterial3d(material.clone()),
+            ),
+            (
+                Mesh3d(meshes.add(Cuboid::from_size(NOSE_SIZE))),
+                MeshMaterial3d(material),
+                Transform::from_xyz(0.0, NOSE_HEIGHT, -CAPSULE_RADIUS),
+            ),
+        ],
+    ));
+}
+
+fn body_visibility(mode: ViewMode) -> Visibility {
+    match mode {
+        ViewMode::FirstPerson => Visibility::Hidden,
+        ViewMode::Isometric => Visibility::Inherited,
+    }
+}
+
+/// Everything that changes once per switch: projection, camera pose, cursor, body.
+/// Remembers what it applied last instead of relying on change detection, so a switch is not
+/// lost if the camera does not exist yet.
+fn apply_view_mode(
+    mut applied: Local<Option<ViewMode>>,
+    mode: Res<ViewMode>,
+    iso: Res<IsoCameraSettings>,
+    camera: Single<(&mut Projection, &mut Transform), With<PlayerCamera>>,
+    mut body: Query<&mut Visibility, With<PlayerBody>>,
+    mut angles: Single<&mut LookAngles, With<Player>>,
+    mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
+) {
+    if *applied == Some(*mode) {
+        return;
+    }
+    *applied = Some(*mode);
+
+    let (mut projection, mut transform) = camera.into_inner();
+    if let Projection::Perspective(perspective) = projection.as_mut() {
+        perspective.fov = match *mode {
+            ViewMode::FirstPerson => FIRST_PERSON_FOV,
+            ViewMode::Isometric => iso.fov,
+        };
+    }
+    for mut visibility in &mut body {
+        *visibility = body_visibility(*mode);
+    }
+
+    match *mode {
+        ViewMode::FirstPerson => {
+            // Back to eye height; keep the yaw the player was aiming at, look straight ahead.
+            *transform = Transform::from_xyz(0.0, EYE_OFFSET_STANDING, 0.0);
+            angles.pitch = 0.0;
+            // A click grabs the cursor again for mouse look.
+            cursor.grab_mode = CursorGrabMode::None;
+            cursor.visible = true;
+        }
+        ViewMode::Isometric => {
+            // The mouse aims with a visible cursor; it stays inside the window.
+            cursor.grab_mode = CursorGrabMode::Confined;
+            cursor.visible = true;
+        }
+    }
+}
+
+/// Turns the placeholder body towards the look direction.
+fn face_body(
+    angles: Single<&LookAngles, With<Player>>,
+    mut body: Single<&mut Transform, With<PlayerBody>>,
+) {
+    body.rotation = Quat::from_rotation_y(angles.yaw);
+}

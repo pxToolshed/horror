@@ -4,6 +4,9 @@
 //! - `input`: Aktionen und Tastenbelegung
 //! - `movement`: übersetzt Eingaben in Befehle für den Tnua-Controller
 //! - `camera`: Mausblick, Augenhöhe beim Ducken, Mauszeiger fangen
+//! - `view`: prototype toggle between first person and an isometric view (V), placeholder body
+//! - `iso_camera`: iso camera follow and mouse aim
+//! - `occlusion`: walls between iso camera and player turn see-through
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -13,10 +16,14 @@ use bevy_tnua_avian3d::prelude::*;
 
 mod camera;
 mod input;
+mod iso_camera;
 mod movement;
+mod occlusion;
+mod view;
 
 use camera::PlayerCamera;
 use input::player_actions;
+pub use view::{IsoCameraSettings, ViewMode};
 
 // Körpermaße in Metern. Die Kapsel schwebt über dem Boden (Tnua-Prinzip), dadurch
 // werden kleine Stufen automatisch überwunden.
@@ -36,6 +43,9 @@ pub(super) fn plugin(app: &mut App) {
         input::plugin,
         movement::plugin,
         camera::plugin,
+        view::plugin,
+        iso_camera::plugin,
+        occlusion::plugin,
     ))
     .add_systems(Startup, spawn_player);
 }

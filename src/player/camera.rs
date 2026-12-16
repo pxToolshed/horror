@@ -1,25 +1,32 @@
 //! Ich-Perspektive: Mausblick, Augenhöhe (beim Ducken abgesenkt) und Mauszeiger.
+//! Only active in first person (see `view`); the iso view is handled in `iso_camera`.
 
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_enhanced_input::prelude::*;
 
 use super::input::{Crouch, Look};
+use super::view::in_first_person;
 use super::{LookAngles, Player};
 
 /// Augenhöhe relativ zur Kapselmitte.
-const EYE_OFFSET_STANDING: f32 = 0.6;
+pub(super) const EYE_OFFSET_STANDING: f32 = 0.6;
 const EYE_OFFSET_CROUCHED: f32 = 0.35;
 /// Wie schnell die Kamera der Augenhöhe folgt (höher = schneller).
 const EYE_HEIGHT_SMOOTHING: f32 = 10.0;
 const MAX_PITCH: f32 = 1.5;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Update, (update_look_angles, apply_camera_transform).chain())
-        .add_systems(Update, grab_cursor);
+    app.add_systems(
+        Update,
+        (update_look_angles, apply_camera_transform)
+            .chain()
+            .run_if(in_first_person),
+    )
+    .add_systems(Update, grab_cursor.run_if(in_first_person));
 }
 
-/// Kamera der Spielfigur; als Kind der Spielfigur gespawnt.
+/// Kamera der Spielfigur; als Kind der Spielfigur gespawnt. Used by both views.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 #[require(Camera3d, Transform::from_xyz(0.0, EYE_OFFSET_STANDING, 0.0))]

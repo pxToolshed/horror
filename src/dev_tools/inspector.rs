@@ -1,4 +1,5 @@
-//! F4 toggles an inspector for the render settings (sliders instead of typing numbers).
+//! F4 toggles an inspector for the render settings (sliders instead of typing numbers), plus
+//! the view mode and iso camera values.
 //! Changes last until restart or until `render.ron` is saved; whatever works belongs in the
 //! file.
 //!
@@ -15,6 +16,7 @@ use bevy_inspector_egui::bevy_egui::{
 use bevy_inspector_egui::bevy_inspector;
 
 use crate::atmosphere::RenderSettings;
+use crate::player::{IsoCameraSettings, ViewMode};
 
 /// Window size when first opened (logical pixels); freely resizable afterwards.
 const WINDOW_SIZE: [f32; 2] = [420.0, 520.0];
@@ -79,6 +81,10 @@ fn inspector_window(world: &mut World) {
         .show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 bevy_inspector::ui_for_resource::<RenderSettings>(world, ui);
+                ui.collapsing("View (V)", |ui| {
+                    bevy_inspector::ui_for_resource::<ViewMode>(world, ui);
+                    bevy_inspector::ui_for_resource::<IsoCameraSettings>(world, ui);
+                });
             });
         });
 }
