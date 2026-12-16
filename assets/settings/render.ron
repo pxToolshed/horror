@@ -91,6 +91,10 @@
         color: (0.012, 0.014, 0.018),
         // Meters until objects are barely visible.
         visibility: 60.0,
+        // Glow of the haze around the directional light (sunset backlight). 0 = off.
+        sun_scattering: 0.3,
+        // Higher = tighter glow around the sun.
+        sun_scattering_exponent: 8.0,
         blend_secs: 2.0,
     ),
 
@@ -103,5 +107,31 @@
         // Light that lights the fog everywhere (linear RGB), independent of lights.
         ambient_color: (1.0, 1.0, 1.0),
         ambient_intensity: 0.1,
+    ),
+
+    // Procedural pixel sky. Colours are linear on-screen values like the fog colour.
+    // Zones override colours, clouds and stars; a `sky_texture` from upstruct replaces it.
+    sky: (
+        enabled: true,
+        // Sky texels per full turn; about 512 matches the level textures.
+        pixels_per_turn: 512,
+        zenith_color: (0.002, 0.003, 0.006),
+        // None = follow the distance fog colour, Some((r, g, b)) = fixed.
+        horizon_color: None,
+        ground_color: (0.004, 0.004, 0.005),
+        // Sun or moon disc; points towards the first directional light.
+        sun_size_deg: 1.5,
+        sun_color: (0.5, 0.55, 0.6),
+        sun_glow: 0.15,
+        // Used when the level has no directional light.
+        sun_direction: (0.3, 0.35, -0.9),
+        cloud_color: (0.008, 0.009, 0.011),
+        // 0 = clear, 1 = overcast. Higher scale = smaller clouds.
+        cloud_coverage: 0.55,
+        cloud_scale: 1.5,
+        cloud_wind: (0.02, 0.005),
+        star_density: 0.4,
+        star_brightness: 0.25,
+        blend_secs: 4.0,
     ),
 )

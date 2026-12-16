@@ -35,6 +35,8 @@ pub struct DistanceFogZone {
     pub color: Option<Vec3>,
     /// Distance in meters at which objects are barely visible any more.
     pub visibility: Option<f32>,
+    /// Glow of the haze around the directional light (0 = off, e.g. indoors).
+    pub sun_scattering: Option<f32>,
 }
 
 /// Current state of a camera's fog blend.
@@ -45,6 +47,8 @@ pub struct DistanceFogAdaptation {
     pub current_visibility: f32,
     pub target_color: Vec3,
     pub target_visibility: f32,
+    pub current_sun_scattering: f32,
+    pub target_sun_scattering: f32,
     initialized: bool,
 }
 
@@ -62,6 +66,9 @@ fn pick_target_fog(
         adaptation.target_visibility = zone
             .and_then(|zone| zone.visibility)
             .unwrap_or(defaults.visibility);
+        adaptation.target_sun_scattering = zone
+            .and_then(|zone| zone.sun_scattering)
+            .unwrap_or(defaults.sun_scattering);
     }
 }
 
@@ -88,24 +95,38 @@ fn adapt_fog(
                 approach(a.current_color.z, a.target_color.z, secs, delta),
             );
             a.current_visibility = approach(a.current_visibility, a.target_visibility, secs, delta);
+            a.current_sun_scattering = approach(
+                a.current_sun_scattering,
+                a.target_sun_scattering,
+                secs,
+                delta,
+            );
         } else {
             a.current_color = a.target_color;
             a.current_visibility = a.target_visibility;
+            a.current_sun_scattering = a.target_sun_scattering;
             a.initialized = true;
         }
         let wanted = DistanceFog {
             color: Color::linear_rgb(a.current_color.x, a.current_color.y, a.current_color.z),
             falloff: FogFalloff::from_visibility(a.current_visibility.max(0.1)),
-            ..default()
+            // Bevy tints this with the directional light's colour and illuminance.
+            directional_light_color: Color::linear_rgb(
+                a.current_sun_scattering,
+                a.current_sun_scattering,
+                a.current_sun_scattering,
+            ),
+            directional_light_exponent: settings.distance_fog.sun_scattering_exponent,
         };
         match fog {
             Some(mut fog) => {
                 // `FogFalloff` has no `PartialEq`; compare the exponential density instead.
                 if fog.color != wanted.color
                     || exponential_density(&fog.falloff) != exponential_density(&wanted.falloff)
+                    || fog.directional_light_color != wanted.directional_light_color
+                    || fog.directional_light_exponent != wanted.directional_light_exponent
                 {
-                    fog.color = wanted.color;
-                    fog.falloff = wanted.falloff;
+                    *fog = wanted;
                 }
             }
             None => {
@@ -146,8 +167,8 @@ mod tests {
         // Zone with shorter visibility only; the colour stays the default.
         app.world_mut().spawn((
             DistanceFogZone {
-                color: None,
                 visibility: Some(defaults.visibility / 4.0),
+                ..default()
             },
             ZoneVolume {
                 half_extents: Vec3::splat(5.0),
