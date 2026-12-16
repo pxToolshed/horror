@@ -2,8 +2,9 @@
 //! angle (V / gamepad Select), to compare both before deciding on one.
 //!
 //! [`ViewMode`] is the single source of truth. Systems of the other player modules use the run
-//! conditions [`in_first_person`] / [`in_isometric`]. Switching adjusts the camera projection,
-//! the cursor and the placeholder body that is only visible from the outside.
+//! conditions [`in_first_person`] / [`in_isometric`]. Switching adjusts the camera projection
+//! and the cursor. The placeholder body stands in for the character model (`character`) in the
+//! iso view while the model is not there (still loading, or the file is missing).
 //!
 //! The iso camera itself (follow, aim, walls in the way) lives in `iso_camera`.
 
@@ -14,6 +15,7 @@ use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_enhanced_input::prelude::*;
 
 use super::camera::{EYE_OFFSET_STANDING, PlayerCamera};
+use super::character::ModelReady;
 use super::input::ToggleView;
 use super::{CAPSULE_HALF_LENGTH, CAPSULE_RADIUS, LookAngles, Player};
 
@@ -32,7 +34,14 @@ pub(super) fn plugin(app: &mut App) {
         .init_resource::<IsoCameraSettings>()
         .add_observer(toggle_view)
         .add_observer(spawn_body)
-        .add_systems(Update, (apply_view_mode, face_body.run_if(in_isometric)));
+        .add_systems(
+            Update,
+            (
+                apply_view_mode,
+                show_placeholder,
+                face_body.run_if(in_isometric),
+            ),
+        );
 }
 
 /// Which camera perspective the game uses right now.
@@ -92,7 +101,8 @@ pub fn in_isometric(mode: Res<ViewMode>) -> bool {
     *mode == ViewMode::Isometric
 }
 
-/// Visual stand-in for the player, only shown in the iso view. Rotated to the look direction.
+/// Visual stand-in for the player while there is no character model, only shown in the iso
+/// view. Rotated to the look direction.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 pub struct PlayerBody;
@@ -103,19 +113,18 @@ fn toggle_view(_: On<Start<ToggleView>>, mut mode: ResMut<ViewMode>) {
 
 fn spawn_body(
     add: On<Add<Player>>,
-    mode: Res<ViewMode>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let material = materials.add(BODY_COLOR);
-    let visibility = body_visibility(*mode);
     commands.spawn((
         Name::new("Player body (placeholder)"),
         PlayerBody,
         ChildOf(add.entity),
         Transform::default(),
-        visibility,
+        // `show_placeholder` decides.
+        Visibility::Hidden,
         children![
             (
                 Mesh3d(meshes.add(Capsule3d::new(CAPSULE_RADIUS, CAPSULE_HALF_LENGTH * 2.0))),
@@ -130,14 +139,23 @@ fn spawn_body(
     ));
 }
 
-fn body_visibility(mode: ViewMode) -> Visibility {
-    match mode {
-        ViewMode::FirstPerson => Visibility::Hidden,
-        ViewMode::Isometric => Visibility::Inherited,
+/// The placeholder shows only in the iso view and only while the character model is missing.
+fn show_placeholder(
+    mode: Res<ViewMode>,
+    models: Query<(), With<ModelReady>>,
+    mut body: Query<&mut Visibility, With<PlayerBody>>,
+) {
+    let visibility = if *mode == ViewMode::Isometric && models.is_empty() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut body in &mut body {
+        body.set_if_neq(visibility);
     }
 }
 
-/// Everything that changes once per switch: projection, camera pose, cursor, body.
+/// Everything that changes once per switch: projection, camera pose, cursor.
 /// Remembers what it applied last instead of relying on change detection, so a switch is not
 /// lost if the camera does not exist yet.
 fn apply_view_mode(
@@ -145,7 +163,6 @@ fn apply_view_mode(
     mode: Res<ViewMode>,
     iso: Res<IsoCameraSettings>,
     camera: Single<(&mut Projection, &mut Transform), With<PlayerCamera>>,
-    mut body: Query<&mut Visibility, With<PlayerBody>>,
     mut angles: Single<&mut LookAngles, With<Player>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
@@ -161,10 +178,6 @@ fn apply_view_mode(
             ViewMode::Isometric => iso.fov,
         };
     }
-    for mut visibility in &mut body {
-        *visibility = body_visibility(*mode);
-    }
-
     match *mode {
         ViewMode::FirstPerson => {
             // Back to eye height; keep the yaw the player was aiming at, look straight ahead.

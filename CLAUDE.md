@@ -52,7 +52,8 @@ interview.
 - Physics: Avian 3D; the player is a dynamic body driven by Tnua (floating controller).
 - Units: metres, seconds, radians. Y is up, forward is -Z.
 - Tuning values as constants at the top of the module.
-- Assets live in `assets/`; models from the upstruct project go to `assets/models/`. Where they
+- Assets live in `assets/`; models from the upstruct project go to `assets/models/`, the player
+  character to `assets/characters/` (not shown in the dev preview row). Where they
   stand is set by `assets/levels/*.placements.ron` (data, not code), which also names the level
   `.glb` (`level`). The player starts at the level's `"spawn": "player"` marker. `models/collision.rs` builds
   collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`, export mode

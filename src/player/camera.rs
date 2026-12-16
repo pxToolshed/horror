@@ -5,13 +5,16 @@ use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_enhanced_input::prelude::*;
 
+use super::character::{CROUCH_MODEL_DROP, MODEL_EYE_HEIGHT};
 use super::input::{Crouch, Look};
 use super::view::in_first_person;
-use super::{LookAngles, Player};
+use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
 
-/// Eye height relative to the capsule centre.
-pub(super) const EYE_OFFSET_STANDING: f32 = 0.6;
-const EYE_OFFSET_CROUCHED: f32 = 0.35;
+/// Eye height relative to the capsule centre: at the character model's eyes (see `character`).
+pub(super) const EYE_OFFSET_STANDING: f32 = MODEL_EYE_HEIGHT - FLOAT_HEIGHT;
+/// While crouching the capsule sinks by `CROUCH_OFFSET` and the model a little more.
+const EYE_OFFSET_CROUCHED: f32 =
+    MODEL_EYE_HEIGHT - (FLOAT_HEIGHT + CROUCH_OFFSET + CROUCH_MODEL_DROP);
 /// How quickly the camera follows the eye height (higher = faster).
 const EYE_HEIGHT_SMOOTHING: f32 = 10.0;
 const MAX_PITCH: f32 = 1.5;
