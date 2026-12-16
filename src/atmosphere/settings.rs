@@ -258,6 +258,7 @@ pub struct EmissiveSettings {
     /// How much the camera exposure affects emissive surfaces of glTF materials.
     /// 1.0 = emissive is real luminance in nits and follows the exposure zones;
     /// 0.0 = emissive is a fixed on-screen value (Bevy's default).
+    /// Materials without an exported emissive strength always use 0.0 (see `emissive.rs`).
     pub exposure_weight: f32,
 }
 

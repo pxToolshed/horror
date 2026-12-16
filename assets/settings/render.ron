@@ -67,6 +67,7 @@
     emissive: (
         // 1.0 = emissive surfaces from upstruct are in nits and follow the exposure zones.
         // 0.0 = fixed on-screen brightness (Bevy's default).
+        // Materials exported without an emissive strength (emissive <= 1.0) always use 0.0.
         exposure_weight: 1.0,
     ),
 )
