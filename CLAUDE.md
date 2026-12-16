@@ -62,6 +62,11 @@ interview.
 `.claude/skills/` holds Bevy reference skills from nolantait/bevy-starter (MIT). They were written
 for Bevy 0.19; where they differ, the source in `~/.cargo/registry` wins.
 
+`.claude/skills/upstruct*` are the skills for driving the UpStruct editor through its MCP server
+(`upstruct`, `upstruct-game-level`, `upstruct-model-from-reference`, `upstruct-game-asset`).
+Any work through the UpStruct MCP tools must follow the matching skill: load it before the first
+UpStruct call. Where a skill and the server's `guide`/`help` disagree, the server wins.
+
 ## Running game (MCP)
 
 With `--features dev` a BRP server runs on port 15702 (`dev_tools/remote.rs`). The MCP server
