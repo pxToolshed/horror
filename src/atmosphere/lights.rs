@@ -7,6 +7,11 @@
 //! { "shadows": true, "flicker": "fluorescent" }
 //! ```
 //!
+//! Each key may also sit on an ancestor of the light node: the value on the light node wins,
+//! else the nearest ancestor that has the key. upstruct writes an instance's own properties on
+//! the instance node, so levels put e.g. `flicker` on a lamp component's root and override it
+//! per instance.
+//!
 //! - `shadows`: whether the light may cast shadows at all. Whether it currently does is decided
 //!   by the shadow budget: only the `max_point_shadows` / `max_spot_shadows` candidates closest
 //!   to the camera get shadows (and contact shadows). Directional lights are not budgeted.
@@ -59,13 +64,52 @@ pub(super) fn plugin(app: &mut App) {
 #[reflect(Component)]
 pub struct ShadowCandidate;
 
-/// Settings from the `extras` of a light's glTF node.
+/// Settings from the `extras` of a light's glTF node (or its ancestors).
 #[derive(Deserialize, Debug, Default, PartialEq)]
 struct LightExtras {
     shadows: Option<bool>,
     flicker: Option<FlickerValue>,
-    #[serde(default)]
-    volumetric: bool,
+    volumetric: Option<bool>,
+}
+
+impl LightExtras {
+    /// Takes every key that is still unset from `farther` (a node higher up).
+    fn inherit(&mut self, farther: Self) {
+        self.shadows = self.shadows.or(farther.shadows);
+        self.flicker = self.flicker.take().or(farther.flicker);
+        self.volumetric = self.volumetric.or(farther.volumetric);
+    }
+}
+
+/// Light settings resolved over the light node and its ancestors (nearest value wins).
+#[derive(Debug, Default)]
+struct ResolvedLight {
+    extras: LightExtras,
+    /// Node that carries the `flicker` value.
+    flicker_node: Option<Entity>,
+}
+
+fn resolve_light_extras(
+    light: Entity,
+    parents: &Query<&ChildOf>,
+    extras: &Query<&GltfExtras>,
+    asset_roots: &Query<(), With<WorldAssetRoot>>,
+) -> ResolvedLight {
+    let mut resolved = ResolvedLight::default();
+    for node in parents.iter_ancestors(light) {
+        if asset_roots.contains(node) {
+            break;
+        }
+        let Ok(node_extras) = extras.get(node) else {
+            continue;
+        };
+        let found = parse_extras(&node_extras.value);
+        if resolved.extras.flicker.is_none() && found.flicker.is_some() {
+            resolved.flicker_node = Some(node);
+        }
+        resolved.extras.inherit(found);
+    }
+    resolved
 }
 
 /// `"flicker": "candle"`, or the older `"flicker": true` (= candle).
@@ -114,12 +158,10 @@ fn configure_new_lights(
         let from_gltf = parents
             .iter_ancestors(entity)
             .any(|ancestor| asset_roots.contains(ancestor));
-        let hints = parents
-            .get(entity)
-            .ok()
-            .and_then(|child_of| extras.get(child_of.parent()).ok())
-            .map(|extras| parse_extras(&extras.value))
-            .unwrap_or_default();
+        let ResolvedLight {
+            extras: hints,
+            flicker_node,
+        } = resolve_light_extras(entity, &parents, &extras, &asset_roots);
 
         // Shadow setting when the extras don't say: type default for glTF, else as spawned.
         let default_shadows = if let Some(light) = point.as_deref_mut() {
@@ -152,11 +194,14 @@ fn configure_new_lights(
         if hints.shadows.unwrap_or(default_shadows) {
             light.insert(ShadowCandidate);
         }
-        if hints.volumetric {
+        if hints.volumetric.unwrap_or(false) {
             light.insert(VolumetricLight);
         }
         if let Some(pattern) = hints.flicker.as_ref().and_then(FlickerValue::pattern) {
-            light.insert(Flicker::new(pattern, entity));
+            // Key above the light node: that node is the lamp whose glow flickers along.
+            let light_node = parents.get(entity).ok().map(ChildOf::parent);
+            let lamp = flicker_node.filter(|node| Some(*node) != light_node);
+            light.insert(Flicker::new(pattern, entity).with_lamp(lamp));
         }
     }
 }
@@ -240,7 +285,7 @@ mod tests {
             r#"{ "shadows": false, "flicker": "fluorescent", "volumetric": true, "x": 1 }"#,
         );
         assert_eq!(hints.shadows, Some(false));
-        assert!(hints.volumetric);
+        assert_eq!(hints.volumetric, Some(true));
         assert_eq!(
             hints.flicker.and_then(|f| f.pattern()),
             Some(FlickerPattern::Fluorescent)
@@ -321,5 +366,51 @@ mod tests {
         assert!(!candidate(point));
         assert!(candidate(opted_in_point));
         assert!(!candidate(code_spot));
+    }
+
+    #[test]
+    fn light_keys_come_from_the_nearest_ancestor() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_systems(Update, configure_new_lights);
+        let world = app.world_mut();
+        let extras = |json: &str| GltfExtras { value: json.into() };
+        let root = world.spawn(WorldAssetRoot::default()).id();
+        // Lamp component used twice: root key on the component, override on instance B.
+        let spawn_lamp = |world: &mut World, lamp_extras: Option<&str>, light_extras: &str| {
+            let mut lamp = world.spawn(ChildOf(root));
+            if let Some(json) = lamp_extras {
+                lamp.insert(extras(json));
+            }
+            let lamp = lamp.id();
+            let node = world.spawn((ChildOf(lamp), extras(light_extras))).id();
+            let light = world.spawn((PointLight::default(), ChildOf(node))).id();
+            (lamp, light)
+        };
+        let (lamp_a, light_a) = spawn_lamp(world, Some(r#"{ "flicker": "candle" }"#), "{}");
+        let (lamp_b, light_b) = spawn_lamp(
+            world,
+            Some(r#"{ "flicker": "off_on", "volumetric": true }"#),
+            r#"{ "shadows": true }"#,
+        );
+        // A key on the light node itself wins over the instance.
+        let (_, light_c) = spawn_lamp(
+            world,
+            Some(r#"{ "flicker": "off_on" }"#),
+            r#"{ "flicker": "pulse" }"#,
+        );
+        app.update();
+
+        let world = app.world();
+        let flicker = |light: Entity| world.entity(light).get::<Flicker>().cloned().unwrap();
+        assert_eq!(flicker(light_a).pattern, FlickerPattern::Candle);
+        assert_eq!(flicker(light_a).lamp, Some(lamp_a));
+        assert_eq!(flicker(light_b).pattern, FlickerPattern::OffOn);
+        assert_eq!(flicker(light_b).lamp, Some(lamp_b));
+        assert_eq!(flicker(light_c).pattern, FlickerPattern::Pulse);
+        assert_eq!(flicker(light_c).lamp, None);
+        assert!(world.entity(light_b).contains::<VolumetricLight>());
+        assert!(world.entity(light_b).contains::<ShadowCandidate>());
+        assert!(!world.entity(light_a).contains::<VolumetricLight>());
     }
 }

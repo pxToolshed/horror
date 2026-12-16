@@ -34,6 +34,7 @@ mod distance_fog;
 mod emissive;
 mod exposure;
 mod flicker;
+mod level_lighting;
 mod lights;
 mod particles;
 mod post_process;
@@ -76,5 +77,9 @@ pub(super) fn plugin(app: &mut App) {
         decals::plugin,
         post_process::plugin,
     ))
-    .add_plugins((quality::plugin, render_scale::plugin));
+    .add_plugins((
+        level_lighting::plugin,
+        quality::plugin,
+        render_scale::plugin,
+    ));
 }

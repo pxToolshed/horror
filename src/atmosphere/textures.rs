@@ -10,7 +10,7 @@
 //!   from `texel_density` in the render settings, overridden by a `texel_density` key in the
 //!   extras of any glTF node, so game and editor can't drift apart.
 
-use bevy::gltf::GltfExtras;
+use bevy::gltf::{GltfExtras, GltfSceneExtras};
 use bevy::image::{ImageFilterMode, ImageSamplerDescriptor};
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -60,12 +60,18 @@ struct DensityExtras {
 fn update_texel_density(
     settings: Res<RenderSettings>,
     nodes: Query<&GltfExtras, Added<GltfExtras>>,
+    scenes: Query<&GltfSceneExtras, Added<GltfSceneExtras>>,
     mut density: ResMut<TexelDensity>,
 ) {
-    for extras in &nodes {
+    // upstruct writes it into the scene extras; older levels had it on any node.
+    let values = scenes
+        .iter()
+        .map(|extras| &extras.value)
+        .chain(nodes.iter().map(|extras| &extras.value));
+    for json in values {
         if let Ok(DensityExtras {
             texel_density: Some(value),
-        }) = serde_json::from_str(&extras.value)
+        }) = serde_json::from_str(json)
             && value > 0.0
         {
             let new = TexelDensity {
@@ -124,8 +130,8 @@ mod tests {
             16.0
         );
 
-        app.world_mut().spawn(GltfExtras {
-            value: r#"{ "texel_density": 64 }"#.into(),
+        app.world_mut().spawn(GltfSceneExtras {
+            value: r#"{ "lighting": { "exposure": 9.7 }, "texel_density": 64 }"#.into(),
         });
         app.update();
         app.world_mut()
