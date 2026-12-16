@@ -20,6 +20,19 @@
 //!         max_spot_shadows: 8,
 //!         contact_shadows: true,
 //!     ),
+//!     bloom: (
+//!         enabled: true,
+//!         intensity: 0.15,
+//!         low_frequency_boost: 0.7,
+//!         low_frequency_boost_curvature: 0.95,
+//!         high_pass_frequency: 1.0,
+//!         threshold: 0.0,
+//!         threshold_softness: 0.0,
+//!         composite: EnergyConserving, // EnergyConserving | Additive
+//!         max_mip_dimension: 512,
+//!         scale: (1.0, 1.0),
+//!     ),
+//!     emissive: (exposure_weight: 1.0),
 //! )
 //! ```
 //!
@@ -34,6 +47,7 @@ use bevy::camera::{Exposure, Hdr};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod};
 use bevy::pbr::ContactShadows;
+use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::prelude::*;
 use serde::Deserialize;
 use thiserror::Error;
@@ -67,6 +81,8 @@ pub struct RenderSettings {
     pub exposure: ExposureSettings,
     pub ambient: AmbientSettings,
     pub shadows: ShadowSettings,
+    pub bloom: BloomSettings,
+    pub emissive: EmissiveSettings,
 }
 
 impl Default for RenderSettings {
@@ -78,6 +94,8 @@ impl Default for RenderSettings {
             exposure: ExposureSettings::default(),
             ambient: AmbientSettings::default(),
             shadows: ShadowSettings::default(),
+            bloom: BloomSettings::default(),
+            emissive: EmissiveSettings::default(),
         }
     }
 }
@@ -150,6 +168,103 @@ impl ShadowFiltering {
         match self {
             Self::Gaussian => ShadowFilteringMethod::Gaussian,
             Self::Hardware2x2 => ShadowFilteringMethod::Hardware2x2,
+        }
+    }
+}
+
+/// Glow around bright pixels (Bevy's `Bloom`). Defaults = Bevy's `Bloom::NATURAL`.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BloomSettings {
+    pub enabled: bool,
+    /// Overall strength. To make a single surface glow more, raise its emissive value instead.
+    pub intensity: f32,
+    /// Extra weight of the widest, softest blur level (0..1).
+    pub low_frequency_boost: f32,
+    /// How many of the wider blur levels get that boost (0..1).
+    pub low_frequency_boost_curvature: f32,
+    /// How far light scatters: 1.0 = up to 90 degrees, smaller = tighter halo.
+    pub high_pass_frequency: f32,
+    /// Only pixels brighter than this bloom; 0.0 = all pixels scatter a little (physical).
+    /// A threshold above 0 gives the 2000s look and needs `composite: Additive`.
+    pub threshold: f32,
+    /// Softness of the threshold edge (0..1).
+    pub threshold_softness: f32,
+    pub composite: BloomComposite,
+    /// Resolution of the largest blur level. Lower is cheaper and softer.
+    pub max_mip_dimension: u32,
+    /// Stretch per axis, e.g. (4.0, 1.0) for anamorphic streaks (then raise max_mip_dimension).
+    pub scale: [f32; 2],
+}
+
+impl Default for BloomSettings {
+    fn default() -> Self {
+        let natural = Bloom::NATURAL;
+        Self {
+            enabled: true,
+            intensity: natural.intensity,
+            low_frequency_boost: natural.low_frequency_boost,
+            low_frequency_boost_curvature: natural.low_frequency_boost_curvature,
+            high_pass_frequency: natural.high_pass_frequency,
+            threshold: natural.prefilter.threshold,
+            threshold_softness: natural.prefilter.threshold_softness,
+            composite: BloomComposite::EnergyConserving,
+            max_mip_dimension: natural.max_mip_dimension,
+            scale: natural.scale.to_array(),
+        }
+    }
+}
+
+impl BloomSettings {
+    fn to_bevy(&self) -> Bloom {
+        Bloom {
+            intensity: self.intensity,
+            low_frequency_boost: self.low_frequency_boost,
+            low_frequency_boost_curvature: self.low_frequency_boost_curvature,
+            high_pass_frequency: self.high_pass_frequency,
+            prefilter: BloomPrefilter {
+                threshold: self.threshold,
+                threshold_softness: self.threshold_softness,
+            },
+            composite_mode: self.composite.to_bevy(),
+            max_mip_dimension: self.max_mip_dimension,
+            scale: Vec2::from_array(self.scale),
+        }
+    }
+}
+
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum BloomComposite {
+    /// Light is redistributed, not added; the image does not get brighter overall.
+    #[default]
+    EnergyConserving,
+    /// Glow is added on top; use together with a threshold.
+    Additive,
+}
+
+impl BloomComposite {
+    fn to_bevy(self) -> BloomCompositeMode {
+        match self {
+            Self::EnergyConserving => BloomCompositeMode::EnergyConserving,
+            Self::Additive => BloomCompositeMode::Additive,
+        }
+    }
+}
+
+/// How emissive glTF materials are treated (see `emissive.rs`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EmissiveSettings {
+    /// How much the camera exposure affects emissive surfaces of glTF materials.
+    /// 1.0 = emissive is real luminance in nits and follows the exposure zones;
+    /// 0.0 = emissive is a fixed on-screen value (Bevy's default).
+    pub exposure_weight: f32,
+}
+
+impl Default for EmissiveSettings {
+    fn default() -> Self {
+        Self {
+            exposure_weight: 1.0,
         }
     }
 }
@@ -297,6 +412,11 @@ fn apply_to_cameras(
             },
             settings.shadows.filtering.to_bevy(),
         ));
+        if settings.bloom.enabled {
+            camera.insert(settings.bloom.to_bevy());
+        } else {
+            camera.remove::<Bloom>();
+        }
         if settings.shadows.contact_shadows {
             camera.insert(ContactShadows::default());
         } else {
@@ -383,6 +503,16 @@ mod tests {
             settings.anti_aliasing,
             AntiAliasing::Smaa(SmaaQuality::High)
         );
+    }
+
+    #[test]
+    fn default_bloom_matches_bevy_natural() {
+        let bloom = BloomSettings::default().to_bevy();
+        let natural = Bloom::NATURAL;
+        assert_eq!(bloom.intensity, natural.intensity);
+        assert_eq!(bloom.composite_mode, natural.composite_mode);
+        assert_eq!(bloom.max_mip_dimension, natural.max_mip_dimension);
+        assert_eq!(bloom.scale, natural.scale);
     }
 
     #[test]

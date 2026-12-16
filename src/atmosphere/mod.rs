@@ -1,6 +1,6 @@
 //! Image pipeline and mood (milestone plan "Atmosphere").
 //!
-//! - `settings`: HDR, tonemapping, anti-aliasing, debanding and shadow quality for every 3D camera. The values
+//! - `settings`: HDR, tonemapping, anti-aliasing, debanding, shadow quality and bloom for every 3D camera. The values
 //!   live in `assets/settings/render.ron` and are picked up immediately in dev builds whenever
 //!   the file changes.
 //! - `exposure`: fixed exposure per zone (`ExposureZone`) with a smooth blend when switching
@@ -10,6 +10,7 @@
 //! - `ambient`: ambient light per zone, blended like the exposure.
 //! - `lights`: corrections for glTF lights, shadow candidates and the shadow budget.
 //! - `flicker`: flickering lights whose lamp glow flickers along.
+//! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
 //! modules of other features.
@@ -17,6 +18,7 @@
 use bevy::prelude::*;
 
 mod ambient;
+mod emissive;
 mod exposure;
 mod flicker;
 mod lights;
@@ -40,5 +42,6 @@ pub(super) fn plugin(app: &mut App) {
         ambient::plugin,
         lights::plugin,
         flicker::plugin,
+        emissive::plugin,
     ));
 }

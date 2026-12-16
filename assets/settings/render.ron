@@ -41,4 +41,32 @@
         // Screen-space contact shadows for lights that currently cast shadows.
         contact_shadows: true,
     ),
+
+    // Glow around bright pixels. Defaults = Bevy's natural bloom. In dev builds F8 toggles it.
+    bloom: (
+        enabled: true,
+        // Overall strength. To make one surface glow more, raise its emissive value instead.
+        intensity: 0.15,
+        // Weight of the widest, softest blur level and how many levels share it (0..1).
+        low_frequency_boost: 0.7,
+        low_frequency_boost_curvature: 0.95,
+        // How far light scatters: 1.0 = wide, smaller = tighter halo.
+        high_pass_frequency: 1.0,
+        // 0.0 = every pixel scatters a little (physical). Above 0 only bright pixels bloom
+        // (2000s look); then set composite to Additive.
+        threshold: 0.0,
+        threshold_softness: 0.0,
+        // EnergyConserving | Additive
+        composite: EnergyConserving,
+        // Resolution of the largest blur level: 256 cheaper and softer, 1024 sharper.
+        max_mip_dimension: 512,
+        // Stretch per axis, e.g. (4.0, 1.0) for anamorphic streaks.
+        scale: (1.0, 1.0),
+    ),
+
+    emissive: (
+        // 1.0 = emissive surfaces from upstruct are in nits and follow the exposure zones.
+        // 0.0 = fixed on-screen brightness (Bevy's default).
+        exposure_weight: 1.0,
+    ),
 )
