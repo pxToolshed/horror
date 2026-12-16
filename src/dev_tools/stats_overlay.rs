@@ -1,4 +1,7 @@
-//! Stats overlay in the top left: performance and player state. F3 hides it.
+//! Stats overlay in the top left: performance and player state.
+//!
+//! F3 cycles compact (FPS and GPU time only) -> full -> hidden. It starts compact so it
+//! covers as little of the view as possible.
 //!
 //! New values: add a line in `update_overlay`.
 
@@ -40,6 +43,7 @@ pub(super) fn plugin(app: &mut App) {
         app.add_plugins(RenderDiagnosticsPlugin);
     }
     app.init_resource::<FrameTimes>()
+        .init_resource::<OverlayMode>()
         .add_systems(Startup, spawn_overlay)
         .add_systems(
             Update,
@@ -53,6 +57,27 @@ pub(super) fn plugin(app: &mut App) {
 
 #[derive(Component)]
 struct StatsOverlay;
+
+/// How much the overlay shows; F3 moves to the next mode.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+enum OverlayMode {
+    /// One or two lines: FPS, 1 % low, GPU total.
+    #[default]
+    Compact,
+    /// Everything.
+    Full,
+    Hidden,
+}
+
+impl OverlayMode {
+    fn next(self) -> Self {
+        match self {
+            Self::Compact => Self::Full,
+            Self::Full => Self::Hidden,
+            Self::Hidden => Self::Compact,
+        }
+    }
+}
 
 /// Recent frame times in milliseconds, for the "1 % low" value.
 #[derive(Resource, Default)]
@@ -101,10 +126,16 @@ fn spawn_overlay(mut commands: Commands) {
 
 fn toggle_overlay(
     keys: Res<ButtonInput<KeyCode>>,
+    mut mode: ResMut<OverlayMode>,
     mut overlay: Single<&mut Visibility, With<StatsOverlay>>,
 ) {
     if keys.just_pressed(KeyCode::F3) {
-        overlay.toggle_visible_hidden();
+        *mode = mode.next();
+        **overlay = if *mode == OverlayMode::Hidden {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
     }
 }
 
@@ -123,8 +154,12 @@ fn update_overlay(
     frame_times: Res<FrameTimes>,
     exposure: Query<&ExposureAdaptation>,
     view: Res<ViewMode>,
+    mode: Res<OverlayMode>,
     mut overlay: Single<&mut Text, With<StatsOverlay>>,
 ) {
+    if *mode == OverlayMode::Hidden {
+        return;
+    }
     let (transform, velocity, look, controller) = *player;
     let smoothed = |path: &DiagnosticPath| {
         diagnostics
@@ -168,10 +203,19 @@ fn update_overlay(
             Some((name, d.smoothed()?))
         })
         .collect();
+    if passes.is_empty() && *mode == OverlayMode::Compact {
+        // Drop the trailing newline of the FPS line.
+        text.pop();
+        return;
+    }
     if !passes.is_empty() {
         passes.sort_by(|a, b| b.1.total_cmp(&a.1));
         let total: f64 = passes.iter().map(|p| p.1).sum();
-        let _ = writeln!(text, "GPU      {total:>6.2} ms total");
+        let _ = write!(text, "GPU      {total:>6.2} ms total");
+        if *mode == OverlayMode::Compact {
+            return;
+        }
+        text.push('\n');
         for (name, ms) in passes.iter().take(GPU_PASSES_SHOWN) {
             let _ = writeln!(text, "  {ms:>6.2} ms  {name}");
         }
@@ -242,4 +286,18 @@ fn update_overlay(
 
 fn on_off(enabled: bool) -> &'static str {
     if enabled { "on" } else { "off" }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn f3_cycles_compact_full_hidden() {
+        let start = OverlayMode::default();
+        assert_eq!(start, OverlayMode::Compact);
+        assert_eq!(start.next(), OverlayMode::Full);
+        assert_eq!(start.next().next(), OverlayMode::Hidden);
+        assert_eq!(start.next().next().next(), OverlayMode::Compact);
+    }
 }

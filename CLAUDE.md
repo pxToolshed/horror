@@ -24,7 +24,7 @@ interview.
 
 ## Commands
 
-- `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes, F3 = stats overlay, F12 = screenshot; render tools on F2 and F4–F11, see `dev_tools/mod.rs`)
+- `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes, F3 = stats overlay (compact/full/off), F12 = screenshot; render tools on F2 and F4–F11, see `dev_tools/mod.rs`)
 - In game: V toggles between first-person and isometric view (prototype, `player/view.rs`)
 - `cargo run`: without dev features
 - `cargo clippy` / `cargo test`

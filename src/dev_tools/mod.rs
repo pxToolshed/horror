@@ -2,7 +2,7 @@
 //!
 //! - F1: show collision shapes (`physics_debug`)
 //! - F2: toggle all post effects, Shift+F2: play a camera shock (`render_compare`)
-//! - F3: toggle the stats overlay (`stats_overlay`)
+//! - F3: stats overlay, cycles compact -> full -> hidden (`stats_overlay`)
 //! - F4: inspector for the render settings and the iso camera (`inspector`)
 //! - F5: cycle tonemappers, Shift+F5: cycle quality presets (saved to the user settings),
 //!   F6: toggle SMAA/MSAA, F7: toggle shadow filtering,
