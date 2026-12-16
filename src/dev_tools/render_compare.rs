@@ -7,10 +7,13 @@
 //! - F8: toggle bloom on and off
 //! - F9: toggle SSAO on and off
 //! - F10: toggle volumetric fog on and off
+//! - F11: spawn the next particle effect 2 m in front of the camera
 
 use bevy::prelude::*;
 
-use crate::atmosphere::{AntiAliasing, RenderSettings, ShadowFiltering, SmaaQuality};
+use crate::atmosphere::{
+    AntiAliasing, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality, SpawnEffect,
+};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
@@ -22,6 +25,7 @@ pub(super) fn plugin(app: &mut App) {
             toggle_bloom,
             toggle_ssao,
             toggle_volumetric,
+            spawn_test_effect,
         ),
     );
 }
@@ -81,4 +85,33 @@ fn toggle_volumetric(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<Rende
         };
         info!("Volumetric fog: {state}");
     }
+}
+
+fn spawn_test_effect(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    mut next: Local<usize>,
+) {
+    const EFFECTS: [EffectKind; 4] = [
+        EffectKind::Sparks,
+        EffectKind::Debris,
+        EffectKind::Embers,
+        EffectKind::Smoke,
+    ];
+    if !keys.just_pressed(KeyCode::F11) {
+        return;
+    }
+    let Some(camera) = cameras.iter().next() else {
+        return;
+    };
+    let kind = EFFECTS[*next % EFFECTS.len()];
+    *next += 1;
+    commands.trigger(SpawnEffect {
+        kind,
+        position: camera.translation() + camera.forward() * 2.0,
+        direction: Vec3::Y,
+        count: Some(30),
+    });
+    info!("Particle effect: {kind:?}");
 }

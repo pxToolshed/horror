@@ -11,7 +11,8 @@
 //!   "distance_fog_color": [0.02, 0.025, 0.03], "distance_fog_visibility": 25.0,
 //!   "distance_fog_sun_scattering": 0.0,
 //!   "sky_zenith_color": [0.01, 0.02, 0.01], "sky_horizon_color": [0.05, 0.08, 0.04],
-//!   "sky_cloud_color": [0.02, 0.03, 0.02], "sky_cloud_coverage": 0.9, "sky_stars": 0.0 }
+//!   "sky_cloud_color": [0.02, 0.03, 0.02], "sky_cloud_coverage": 0.9, "sky_stars": 0.0,
+//!   "particles_dust": 0.8 }
 //! ```
 //!
 //! Each key adds its own component ([`ExposureZone`](super::ExposureZone),
@@ -25,6 +26,7 @@ use serde::Deserialize;
 use super::ambient::AmbientZone;
 use super::distance_fog::DistanceFogZone;
 use super::exposure::ExposureZone;
+use super::particles::DustZone;
 use super::sky::SkyZone;
 
 pub(super) fn plugin(app: &mut App) {
@@ -90,6 +92,7 @@ struct ZoneExtras {
     sky_cloud_color: Option<[f32; 3]>,
     sky_cloud_coverage: Option<f32>,
     sky_stars: Option<f32>,
+    particles_dust: Option<f32>,
 }
 
 /// The `volume` key shared by all volume nodes (zones, light probes).
@@ -111,6 +114,7 @@ struct ParsedZone {
     ambient: Option<(Color, f32)>,
     distance_fog: Option<DistanceFogZone>,
     sky: Option<SkyZone>,
+    dust: Option<DustZone>,
 }
 
 fn parse(json: &str) -> Option<ParsedZone> {
@@ -140,6 +144,7 @@ fn parse(json: &str) -> Option<ParsedZone> {
         && ambient.is_none()
         && distance_fog.is_none()
         && sky.is_none()
+        && extras.particles_dust.is_none()
     {
         return None;
     }
@@ -160,6 +165,7 @@ fn parse(json: &str) -> Option<ParsedZone> {
         ambient,
         distance_fog,
         sky,
+        dust: extras.particles_dust.map(|density| DustZone { density }),
     })
 }
 
@@ -184,6 +190,9 @@ fn zones_from_extras(
         }
         if let Some(sky) = zone.sky {
             entity.insert(sky);
+        }
+        if let Some(dust) = zone.dust {
+            entity.insert(dust);
         }
     }
 }
