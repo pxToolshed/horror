@@ -24,7 +24,7 @@ use bevy::shader::ShaderRef;
 use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
-use super::zones::{ZoneVolume, approach, zone_at};
+use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 const FILM_GRAIN_SHADER: &str = "shaders/film_grain.wesl";
 /// Lens distortion also zooms in a little so the stretched edges stay off screen.
@@ -194,11 +194,11 @@ impl FullscreenMaterial for FilmGrain {
 fn pick_target_post(
     settings: Res<RenderSettings>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &PostZone)>,
-    mut cameras: Query<(&GlobalTransform, &mut PostAdaptation)>,
+    mut cameras: Query<(&GlobalTransform, Option<&ZoneProbe>, &mut PostAdaptation)>,
 ) {
     let defaults = PostValues::from_settings(&settings);
-    for (camera_transform, mut adaptation) in &mut cameras {
-        let target = match zone_at(zones.iter(), camera_transform.translation()) {
+    for (camera_transform, probe, mut adaptation) in &mut cameras {
+        let target = match zone_at(zones.iter(), probe_point(camera_transform, probe)) {
             Some(zone) => defaults.with_zone(zone),
             None => defaults,
         };

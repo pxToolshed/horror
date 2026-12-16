@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
-use super::zones::{ZoneVolume, approach, zone_at};
+use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 pub(super) fn plugin(app: &mut App) {
     app.register_required_components::<Camera3d, DistanceFogAdaptation>()
@@ -55,11 +55,15 @@ pub struct DistanceFogAdaptation {
 fn pick_target_fog(
     settings: Res<RenderSettings>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &DistanceFogZone)>,
-    mut cameras: Query<(&GlobalTransform, &mut DistanceFogAdaptation)>,
+    mut cameras: Query<(
+        &GlobalTransform,
+        Option<&ZoneProbe>,
+        &mut DistanceFogAdaptation,
+    )>,
 ) {
     let defaults = &settings.distance_fog;
-    for (camera_transform, mut adaptation) in &mut cameras {
-        let zone = zone_at(zones.iter(), camera_transform.translation());
+    for (camera_transform, probe, mut adaptation) in &mut cameras {
+        let zone = zone_at(zones.iter(), probe_point(camera_transform, probe));
         adaptation.target_color = zone
             .and_then(|zone| zone.color)
             .unwrap_or(Vec3::from(defaults.color));

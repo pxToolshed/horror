@@ -31,7 +31,7 @@ use serde::Deserialize;
 
 use super::RenderSettings;
 use super::distance_fog::DistanceFogAdaptation;
-use super::zones::{ZoneVolume, approach, zone_at};
+use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 const SHADER_PATH: &str = "shaders/sky.wesl";
 
@@ -160,14 +160,14 @@ fn mood_from_settings(settings: &RenderSettings) -> SkyMood {
 fn pick_target_sky(
     settings: Res<RenderSettings>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &SkyZone)>,
-    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    cameras: Query<(&GlobalTransform, Option<&ZoneProbe>), With<Camera3d>>,
     mut blend: ResMut<SkyBlend>,
 ) {
     let mut mood = mood_from_settings(&settings);
     if let Some(zone) = cameras
         .iter()
         .next()
-        .and_then(|camera| zone_at(zones.iter(), camera.translation()))
+        .and_then(|(camera, probe)| zone_at(zones.iter(), probe_point(camera, probe)))
     {
         mood.zenith = zone.zenith_color.unwrap_or(mood.zenith);
         mood.horizon = zone.horizon_color.or(mood.horizon);

@@ -14,7 +14,7 @@ use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
 use super::level_lighting::LevelLighting;
-use super::zones::{ZoneVolume, approach, zone_at};
+use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 /// Below this distance (in EV) adaptation counts as finished.
 const SETTLED_EV: f32 = 0.01;
@@ -61,11 +61,15 @@ fn pick_target_exposure(
     settings: Res<RenderSettings>,
     level: Res<LevelLighting>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &ExposureZone)>,
-    mut cameras: Query<(&GlobalTransform, &mut ExposureAdaptation)>,
+    mut cameras: Query<(
+        &GlobalTransform,
+        Option<&ZoneProbe>,
+        &mut ExposureAdaptation,
+    )>,
 ) {
     let default_ev100 = level.ev100.unwrap_or(settings.exposure.default_ev100);
-    for (camera_transform, mut adaptation) in &mut cameras {
-        let zone = zone_at(zones.iter(), camera_transform.translation());
+    for (camera_transform, probe, mut adaptation) in &mut cameras {
+        let zone = zone_at(zones.iter(), probe_point(camera_transform, probe));
         adaptation.target_ev100 = zone.map_or(default_ev100, |zone| zone.ev100);
     }
 }
@@ -131,5 +135,43 @@ mod tests {
         let adaptation = app.world().get::<ExposureAdaptation>(camera).unwrap();
         assert_eq!(adaptation.target_ev100, 5.0);
         assert!(adaptation.current_ev100 > 5.0, "should blend, not jump");
+    }
+
+    #[test]
+    fn zone_probe_samples_away_from_the_camera() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin))
+            .init_resource::<RenderSettings>()
+            .init_resource::<LevelLighting>()
+            .add_plugins(plugin);
+        app.world_mut().spawn((
+            ExposureZone { ev100: 5.0 },
+            ZoneVolume {
+                half_extents: Vec3::splat(2.0),
+                ..default()
+            },
+        ));
+        // High above the zone, like the iso camera, but probing at the player inside it.
+        let camera = app
+            .world_mut()
+            .spawn((
+                Camera3d::default(),
+                Transform::from_xyz(0.0, 15.0, 10.0),
+                ZoneProbe(Vec3::new(0.0, 1.5, 0.0)),
+            ))
+            .id();
+        app.update();
+        app.update();
+        let target = |app: &App| {
+            app.world()
+                .get::<ExposureAdaptation>(camera)
+                .unwrap()
+                .target_ev100
+        };
+        assert_eq!(target(&app), 5.0);
+
+        app.world_mut().entity_mut(camera).remove::<ZoneProbe>();
+        app.update();
+        assert_ne!(target(&app), 5.0);
     }
 }

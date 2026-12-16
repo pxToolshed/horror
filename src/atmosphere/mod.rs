@@ -53,6 +53,7 @@ pub use post_process::CameraShock;
 pub use quality::{Quality, UserSettings};
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
+pub use zones::ZoneProbe;
 // Exposed only for the dev tools (overlay, comparison keys).
 #[cfg(feature = "dev")]
 pub use exposure::ExposureAdaptation;
