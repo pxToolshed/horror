@@ -2,9 +2,11 @@
 //!
 //! - Gameplay code: `commands.trigger(SpawnDecal { .. })`. At most `decals.max_runtime`
 //!   runtime decals exist; the oldest disappears first.
-//! - upstruct: a node with `"decal": "<kind>"` (or `"decal_texture": "<file>.png"`, relative to
-//!   the glTF) projects along its local -Z. Optional `decal_size: [w, h]` and `decal_depth` in
-//!   meters. Level decals don't count towards the budget.
+//! - upstruct: a box marker with `"decal": "<kind>"` (or `"decal_texture": "<file>.png"`,
+//!   relative to the glTF) projects along its local -Z. Width, height and depth come from the
+//!   marker's `volume.size` (x, y, z); `decal_size: [w, h]` and `decal_depth` (meters) override
+//!   it. Without either, the kind's default size and [`LEVEL_DEPTH`] apply. The node's scale
+//!   scales the box. Level decals don't count towards the budget.
 //!
 //! Pixel alignment: positions are snapped to the texel grid ([`TexelDensity`]); level decals
 //! additionally snap their roll to 90° steps, so their pixels line up with the textures.
@@ -21,6 +23,7 @@ use serde::Deserialize;
 
 use super::RenderSettings;
 use super::textures::TexelDensity;
+use super::zones::VolumeExtras;
 
 /// Thickness of the projection box for runtime decals (meters), centred on the surface.
 const RUNTIME_DEPTH: f32 = 0.2;
@@ -240,14 +243,36 @@ struct DecalExtras {
     decal_texture: Option<String>,
     decal_size: Option<[f32; 2]>,
     decal_depth: Option<f32>,
+    volume: Option<VolumeExtras>,
+}
+
+impl DecalExtras {
+    /// Projection box in the node's local space: `decal_size` / `decal_depth`, else the
+    /// marker's box, else the defaults.
+    fn local_box(&self, default_size: f32) -> (Vec3, Vec3) {
+        let volume = self.volume.as_ref().filter(|volume| volume.shape == "box");
+        let center = volume.map_or(Vec3::ZERO, |volume| Vec3::from(volume.center));
+        let size = self
+            .decal_size
+            .map(Vec2::from)
+            .or(volume.map(|volume| Vec2::new(volume.size[0], volume.size[1])))
+            .unwrap_or(Vec2::splat(default_size));
+        let depth = self
+            .decal_depth
+            .or(volume.map(|volume| volume.size[2]))
+            .unwrap_or(LEVEL_DEPTH);
+        (center, size.extend(depth))
+    }
 }
 
 /// A level decal waiting for its node's world transform.
 #[derive(Component, Debug, Clone)]
 struct PendingDecal {
     decal: ClusteredDecal,
-    size: Vec2,
-    depth: f32,
+    /// Box centre in the node's local space.
+    center: Vec3,
+    /// Width, height, depth in the node's local space (meters before the node's scale).
+    size: Vec3,
 }
 
 fn decals_from_extras(
@@ -285,13 +310,11 @@ fn decals_from_extras(
         } else {
             continue;
         };
+        let (center, size) = extras.local_box(default_size);
         commands.entity(entity).insert(PendingDecal {
             decal,
-            size: extras
-                .decal_size
-                .map(Vec2::from)
-                .unwrap_or(Vec2::splat(default_size)),
-            depth: extras.decal_depth.unwrap_or(LEVEL_DEPTH),
+            center,
+            size,
         });
     }
 }
@@ -310,7 +333,8 @@ fn place_level_decals(
         if !usable {
             continue;
         }
-        let (_, rotation, translation) = transform.to_scale_rotation_translation();
+        let (scale, rotation, _) = transform.to_scale_rotation_translation();
+        let translation = transform.transform_point(pending.center);
         let normal = rotation * Vec3::Z;
         let up = rotation * Vec3::Y;
         // Roll of the node's up against the reference used by `decal_rotation`.
@@ -322,7 +346,7 @@ fn place_level_decals(
             pending.decal.clone(),
             Transform::from_translation(density.snap(translation))
                 .with_rotation(decal_rotation(normal, roll, true))
-                .with_scale(pending.size.extend(pending.depth)),
+                .with_scale(pending.size * scale.abs()),
         ));
     }
 }
@@ -398,5 +422,49 @@ mod tests {
             .iter(app.world())
             .count();
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn level_decal_box_comes_from_the_marker_volume() {
+        let parse = |json: &str| serde_json::from_str::<DecalExtras>(json).unwrap();
+        let marker = parse(
+            r#"{ "decal": "blood", "volume": { "shape": "box", "center": [0, 0, 0], "size": [2, 1.5, 0.3] } }"#,
+        );
+        assert_eq!(
+            marker.local_box(1.0),
+            (Vec3::ZERO, Vec3::new(2.0, 1.5, 0.3))
+        );
+        let overridden = parse(
+            r#"{ "decal": "blood", "decal_size": [0.5, 0.5], "decal_depth": 0.1,
+                 "volume": { "shape": "box", "size": [2, 1.5, 0.3] } }"#,
+        );
+        assert_eq!(overridden.local_box(1.0).1, Vec3::new(0.5, 0.5, 0.1));
+        let bare = parse(r#"{ "decal": "puddle" }"#);
+        assert_eq!(bare.local_box(1.5).1, Vec3::new(1.5, 1.5, LEVEL_DEPTH));
+    }
+
+    #[test]
+    fn level_decal_follows_node_scale_and_box_center() {
+        let mut app = app();
+        // Floor decal: rotated -90° about X, scaled x2 in width.
+        app.world_mut().spawn((
+            Transform::from_xyz(4.0, 0.0, 0.0)
+                .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2))
+                .with_scale(Vec3::new(2.0, 1.0, 1.0)),
+            GltfExtras {
+                value: r#"{ "decal": "blood", "volume": { "shape": "box", "center": [0, 0, -0.125], "size": [1, 1, 0.25] } }"#.into(),
+            },
+        ));
+        for _ in 0..3 {
+            app.update();
+        }
+        let mut decals = app
+            .world_mut()
+            .query_filtered::<&Transform, With<ClusteredDecal>>();
+        let decal = decals.single(app.world()).unwrap();
+        assert!((decal.scale - Vec3::new(2.0, 1.0, 0.25)).length() < 1e-5);
+        // Centre 0.125 m along local -Z, which points down on the floor (on the 1/32 m grid).
+        assert!((decal.translation - Vec3::new(4.0, -0.125, 0.0)).length() < 1e-5);
+        assert!((decal.rotation * Vec3::NEG_Z).distance(Vec3::NEG_Y) < 1e-5);
     }
 }

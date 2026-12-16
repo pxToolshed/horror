@@ -2,13 +2,15 @@
 //!
 //! Every 3D camera gets its own [`AmbientLight`] (which overrides Bevy's `GlobalAmbientLight`)
 //! plus an [`AmbientAdaptation`]. Inside an [`AmbientZone`] the zone's colour and brightness
-//! apply, otherwise the `ambient` defaults from the render settings. Switching zones blends over
+//! apply, otherwise the level's default ambient light (see `level_lighting`), else the
+//! `ambient` defaults from the render settings. Switching zones blends over
 //! `ambient.blend_secs`.
 
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
+use super::level_lighting::LevelLighting;
 use super::zones::{ZoneVolume, approach, zone_at};
 
 pub(super) fn plugin(app: &mut App) {
@@ -46,14 +48,18 @@ pub struct AmbientAdaptation {
 
 fn pick_target_ambient(
     settings: Res<RenderSettings>,
+    level: Res<LevelLighting>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &AmbientZone)>,
     mut cameras: Query<(&GlobalTransform, &mut AmbientAdaptation)>,
 ) {
-    let default_color = Vec3::from(settings.ambient.color);
+    let default_color = Vec3::from(level.ambient_color.unwrap_or(settings.ambient.color));
+    let default_brightness = level
+        .ambient_brightness
+        .unwrap_or(settings.ambient.brightness);
     for (camera_transform, mut adaptation) in &mut cameras {
         let (color, brightness) = match zone_at(zones.iter(), camera_transform.translation()) {
             Some(zone) => (linear_vec(zone.color), zone.brightness),
-            None => (default_color, settings.ambient.brightness),
+            None => (default_color, default_brightness),
         };
         adaptation.target_color = color;
         adaptation.target_brightness = brightness;
@@ -103,6 +109,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, TransformPlugin))
             .init_resource::<RenderSettings>()
+            .init_resource::<LevelLighting>()
             .add_plugins(plugin);
 
         let camera = app.world_mut().spawn(Camera3d::default()).id();

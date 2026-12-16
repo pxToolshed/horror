@@ -1,11 +1,14 @@
 //! Flickering lights, with the lamp's glowing surface flickering along.
 //!
-//! A light gets a [`Flicker`] from `"flicker": "<pattern>"` in its node's extras (see `lights`).
+//! A light gets a [`Flicker`] from `"flicker": "<pattern>"` in its node's or an ancestor's
+//! extras (see `lights`).
 //! The light's intensity is multiplied by the pattern every frame.
 //!
-//! The lamp's glow: every mesh with an emissive material below the light node's parent (the
-//! lamp component instance in upstruct, e.g. holder + tube + light) gets its own copy of the
-//! material, whose emission is multiplied by the same pattern. Copying keeps other lamps
+//! The lamp's glow: every mesh with an emissive material below the lamp node gets its own copy of
+//! the material. The lamp node is the ancestor that carries the `flicker` key, or, when the key
+//! sits on the light node itself, the light node's parent (the lamp component instance in
+//! upstruct, e.g. holder + tube + light). The copy's emission is multiplied by the same
+//! pattern. Copying keeps other lamps
 //! sharing the material (or the texture atlas) steady. If the light node sits directly at the
 //! scene root there is no lamp group, and only the light flickers.
 
@@ -70,6 +73,8 @@ pub struct Flicker {
     pub pattern: FlickerPattern,
     /// Time offset so lamps with the same pattern don't flicker in sync.
     pub phase: f32,
+    /// Lamp node whose glowing meshes flicker along; `None` = the light node's parent.
+    pub lamp: Option<Entity>,
     base_intensity: f32,
     #[reflect(ignore)]
     glow: Vec<(Handle<StandardMaterial>, LinearRgba)>,
@@ -80,9 +85,16 @@ impl Flicker {
         Self {
             pattern,
             phase: 1000.0 * hash(light.to_bits() as u32 ^ (light.to_bits() >> 32) as u32),
+            lamp: None,
             base_intensity: 0.0,
             glow: Vec::new(),
         }
+    }
+
+    /// Lamp node whose glowing meshes flicker along (see the module docs).
+    pub fn with_lamp(mut self, lamp: Option<Entity>) -> Self {
+        self.lamp = lamp;
+        self
     }
 }
 
@@ -110,12 +122,16 @@ fn init_flicker(
             .or(directional.map(|l| l.illuminance))
             .unwrap_or_default();
 
-        // light entity -> light node -> lamp group
-        let group = parents
-            .get(entity)
-            .ok()
-            .and_then(|node| parents.get(node.parent()).ok())
-            .map(ChildOf::parent)
+        // The lamp node from the extras, else: light entity -> light node -> lamp group.
+        let group = flicker
+            .lamp
+            .or_else(|| {
+                parents
+                    .get(entity)
+                    .ok()
+                    .and_then(|node| parents.get(node.parent()).ok())
+                    .map(ChildOf::parent)
+            })
             .filter(|group| !asset_roots.contains(*group) && parents.get(*group).is_ok());
         let Some(group) = group else {
             continue;

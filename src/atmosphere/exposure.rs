@@ -1,8 +1,8 @@
 //! Per-zone exposure with smooth blending.
 //!
 //! Every 3D camera gets an [`ExposureAdaptation`]. If the camera is inside an
-//! [`ExposureZone`], that zone's exposure applies, otherwise `exposure.default_ev100` from the
-//! render settings. On a switch the exposure blends over a few seconds, faster towards bright
+//! [`ExposureZone`], that zone's exposure applies, otherwise the level's default exposure
+//! (see `level_lighting`), else `exposure.default_ev100` from the render settings. On a switch the exposure blends over a few seconds, faster towards bright
 //! than towards dark. This feels like eye adaptation but is fully driven by zones and settings
 //! (no automatic luminance metering).
 //!
@@ -13,6 +13,7 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
+use super::level_lighting::LevelLighting;
 use super::zones::{ZoneVolume, approach, zone_at};
 
 /// Below this distance (in EV) adaptation counts as finished.
@@ -58,12 +59,14 @@ impl ExposureAdaptation {
 
 fn pick_target_exposure(
     settings: Res<RenderSettings>,
+    level: Res<LevelLighting>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &ExposureZone)>,
     mut cameras: Query<(&GlobalTransform, &mut ExposureAdaptation)>,
 ) {
+    let default_ev100 = level.ev100.unwrap_or(settings.exposure.default_ev100);
     for (camera_transform, mut adaptation) in &mut cameras {
         let zone = zone_at(zones.iter(), camera_transform.translation());
-        adaptation.target_ev100 = zone.map_or(settings.exposure.default_ev100, |zone| zone.ev100);
+        adaptation.target_ev100 = zone.map_or(default_ev100, |zone| zone.ev100);
     }
 }
 
@@ -106,6 +109,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, TransformPlugin))
             .init_resource::<RenderSettings>()
+            .init_resource::<LevelLighting>()
             .add_plugins(plugin);
 
         let camera = app.world_mut().spawn(Camera3d::default()).id();
