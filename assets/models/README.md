@@ -1,8 +1,7 @@
 # models
 
-Jede `.glb`/`.gltf`-Datei in diesem Ordner wird beim Start automatisch geladen
-(erste Szene der Datei) und nebeneinander bei z = -2 aufgestellt.
+glTF models exported from upstruct. `assets/levels/*.placements.ron` decides where they stand.
+In dev builds, models that are not placed yet are lined up in a preview row.
 
-Mit `cargo run --features dev` ist Hot Reload aktiv: Wird eine Datei hier
-überschrieben (z. B. neuer Export aus upstruct), aktualisiert sich das Modell
-in der laufenden App. Neue Dateien erscheinen nach einem Neustart.
+With `cargo run --features dev` hot reload is on: when a file here is overwritten (e.g. a new
+export from upstruct), the model and its collision update in the running app.

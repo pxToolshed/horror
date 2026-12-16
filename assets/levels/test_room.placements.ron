@@ -1,14 +1,15 @@
-// Platzierung der Modelle im Testraum.
-// Im Dev-Build (`cargo run --features dev`) wird jede Änderung beim Speichern übernommen.
+// Placement of the models in the test room.
+// In dev builds (`cargo run --features dev`) every change is applied on save.
 //
-// model:     Pfad relativ zu assets/, z. B. "models/grab.glb"
-// position:  (x, y, z) in Metern. y = 0 ist der Boden. Vorne ist -z.
-//            Der Raum reicht von -10 bis 10 auf x und z. Spieler startet bei (0, 0, 6).
-// rotation:  (x, y, z) in Grad, optional
-// scale:     Faktor, optional (Standard 1.0)
-// collision: Mesh (exakt, Standard) | Hull (vereinfacht) | None, optional
+// model:     path relative to assets/, e.g. "models/grave.glb"
+// position:  (x, y, z) in metres. y = 0 is the floor. Forward is -z.
+//            The room spans -10 to 10 on x and z. The player starts at (0, 0, 6).
+// rotation:  (x, y, z) in degrees, optional
+// scale:     factor, optional (default 1.0)
+// collision: Mesh (exact, default) | Hull (simplified) | None, optional;
+//            collision hints exported from upstruct ("Extras (Bevy)") take precedence
 //
-// Modelle in assets/models/, die hier nicht stehen, zeigt der Dev-Build zur Vorschau in einer Reihe.
+// Dev builds show models in assets/models/ that are not listed here in a preview row.
 (
     objects: [
         (
@@ -20,6 +21,6 @@
             model: "models/Kollisionstest.glb",
             position: (0.0, 0.0, 1.0),
         ),
-        // (model: "models/beispiel.glb", position: (0.0, 0.0, -2.0), rotation: (0.0, 45.0, 0.0), collision: Hull),
+        // (model: "models/example.glb", position: (0.0, 0.0, -2.0), rotation: (0.0, 45.0, 0.0), collision: Hull),
     ],
 )

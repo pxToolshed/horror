@@ -1,13 +1,13 @@
-//! Platzierungsdateien: welche Modelle wo im Level stehen.
+//! Placement files: which models stand where in the level.
 //!
-//! Format (RON), alle Felder außer `model` sind optional:
+//! Format (RON); all fields except `model` are optional:
 //! ```ron
 //! (
 //!     objects: [
 //!         (
-//!             model: "models/grab.glb", // relativ zu assets/
-//!             position: (2.0, 0.0, -3.0), // Meter; y = 0 ist der Boden
-//!             rotation: (0.0, 45.0, 0.0), // Grad um x, y, z
+//!             model: "models/grave.glb",  // relative to assets/
+//!             position: (2.0, 0.0, -3.0), // metres; y = 0 is the floor
+//!             rotation: (0.0, 45.0, 0.0), // degrees around x, y, z
 //!             scale: 1.0,
 //!             collision: Mesh,            // Mesh | Hull | None
 //!         ),
@@ -23,7 +23,7 @@ use thiserror::Error;
 
 use super::{Collision, spawn_model};
 
-/// Das aktuell geladene Level.
+/// The level that is currently loaded.
 const LEVEL_FILE: &str = "levels/test_room.placements.ron";
 
 pub(super) fn plugin(app: &mut App) {
@@ -33,7 +33,7 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, apply_placements);
 }
 
-/// Inhalt einer Platzierungsdatei.
+/// Contents of a placement file.
 #[derive(Asset, TypePath, Debug, Deserialize)]
 pub(super) struct Placements {
     #[serde(default)]
@@ -45,7 +45,7 @@ pub(super) struct Placement {
     pub model: String,
     #[serde(default)]
     pub position: Vec3,
-    /// Grad um x, y, z.
+    /// Degrees around x, y, z.
     #[serde(default)]
     pub rotation: Vec3,
     #[serde(default = "one")]
@@ -74,11 +74,11 @@ impl Placement {
     }
 }
 
-/// Handle auf die Platzierungsdatei des aktuellen Levels.
+/// Handle to the placement file of the current level.
 #[derive(Resource)]
 pub(super) struct CurrentLevel(pub Handle<Placements>);
 
-/// Markiert Modelle, die aus der Platzierungsdatei stammen.
+/// Marks models that come from the placement file.
 #[derive(Component)]
 struct Placed;
 
@@ -86,7 +86,7 @@ fn load_level(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(CurrentLevel(asset_server.load(LEVEL_FILE)));
 }
 
-/// Stellt alle Modelle neu auf, sobald die Datei geladen oder geändert wurde.
+/// Places all models again once the file has been loaded or changed.
 fn apply_placements(
     mut commands: Commands,
     mut events: MessageReader<AssetEvent<Placements>>,
@@ -118,10 +118,7 @@ fn apply_placements(
         );
         commands.entity(entity).insert(Placed);
     }
-    info!(
-        "{LEVEL_FILE}: {} Objekte platziert",
-        level_data.objects.len()
-    );
+    info!("{LEVEL_FILE}: {} objects placed", level_data.objects.len());
 }
 
 #[derive(Default, TypePath)]
@@ -129,9 +126,9 @@ struct PlacementsLoader;
 
 #[derive(Debug, Error)]
 enum PlacementsLoaderError {
-    #[error("Datei konnte nicht gelesen werden: {0}")]
+    #[error("could not read the file: {0}")]
     Io(#[from] std::io::Error),
-    #[error("Fehler in der Platzierungsdatei: {0}")]
+    #[error("error in the placement file: {0}")]
     Ron(#[from] ron::error::SpannedError),
 }
 

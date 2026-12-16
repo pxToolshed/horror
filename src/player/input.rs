@@ -1,29 +1,29 @@
-//! Aktionen der Spielfigur und ihre Belegung. Andere Module lesen nur die Aktionen
-//! (`Action<Move>` usw.), nie Tasten direkt; so bleibt die Belegung an einer Stelle.
+//! Player actions and their bindings. Other modules only read the actions
+//! (`Action<Move>` etc.), never keys directly, so bindings stay in one place.
 
 use bevy::prelude::*;
 use bevy_enhanced_input::prelude::*;
 
 use super::Player;
 
-/// Mausempfindlichkeit (Radiant pro Pixel).
+/// Mouse sensitivity (radians per pixel).
 const MOUSE_SENSITIVITY: f32 = 0.002;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_input_context::<Player>();
 }
 
-/// Laufen (WASD / linker Stick). x = rechts, y = vorwärts.
+/// Walk (WASD / left stick). x = right, y = forward.
 #[derive(InputAction)]
 #[action_output(Vec2)]
 pub struct Move;
 
-/// Umschauen (Maus). x = horizontal, y = vertikal.
+/// Look around (mouse). x = horizontal, y = vertical.
 #[derive(InputAction)]
 #[action_output(Vec2)]
 pub struct Look;
 
-/// Ducken, solange gehalten.
+/// Crouch while held.
 #[derive(InputAction)]
 #[action_output(bool)]
 pub struct Crouch;
@@ -33,7 +33,7 @@ pub struct Crouch;
 #[action_output(bool)]
 pub struct ToggleView;
 
-/// Aktionen und Belegungen für die Spielfigur.
+/// Actions and bindings for the player.
 pub(super) fn player_actions() -> impl Scene {
     bsn! {
         Actions<Player> [

@@ -1,12 +1,12 @@
-//! Kollision für Modelle: erzeugt aus den Meshes einer geladenen glTF-Szene Avian-Collider.
+//! Collision for models: builds Avian colliders from the meshes of a loaded glTF scene.
 //!
-//! Exportiert upstruct mit „Extras (Bevy)“, steht die Kollisionsart pro Knoten im glTF
-//! (`mesh`, `hull`, `box`, siehe `hints`). Sonst gilt [`MeshCollision`] für das ganze Modell
-//! (ältere Exporte, Angabe aus der Platzierungsdatei).
+//! When upstruct exports with "Extras (Bevy)", the glTF holds the collision kind per node
+//! (`mesh`, `hull`, `box`, see `hints`). Otherwise [`MeshCollision`] applies to the whole model
+//! (older exports, setting from the placement file).
 //!
-//! Eigene Umsetzung statt Avians `ColliderConstructorHierarchy`, weil ältere upstruct-Exporte
-//! Meshes ohne Index-Puffer enthalten (jedes Dreieck hat eigene Eckpunkte); Avian lehnt
-//! solche Meshes ab.
+//! Our own implementation instead of Avian's `ColliderConstructorHierarchy`, because older
+//! upstruct exports contain meshes without an index buffer (every triangle has its own
+//! vertices); Avian rejects such meshes.
 
 use avian3d::prelude::*;
 use bevy::gltf::GltfExtras;
@@ -23,16 +23,16 @@ pub(super) fn plugin(app: &mut App) {
         .add_observer(add_colliders);
 }
 
-/// Auf der Wurzel eines Modells: welche Kollision die Meshes darunter bekommen sollen.
+/// On the root of a model: which collision the meshes below it get.
 #[derive(Component, Reflect, Clone, Copy, Default)]
 #[reflect(Component, Default)]
 #[require(RigidBody::Static)]
 pub(super) struct MeshCollision(pub Collision);
 
-/// Läuft, sobald die Szene eines Modells gespawnt ist (auch nach Hot Reload der Datei).
+/// Runs once a model's scene has spawned (also after a hot reload of the file).
 ///
-/// Hat das Modell Kollisionsangaben aus upstruct (`extras`), gelten nur diese. Sonst
-/// bekommen alle Meshes die Kollision aus [`MeshCollision`] (ältere Exporte).
+/// If the model has collision hints from upstruct (`extras`), only those apply. Otherwise
+/// every mesh gets the collision from [`MeshCollision`] (older exports).
 fn add_colliders(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
@@ -88,8 +88,8 @@ fn add_colliders(
 
     for (node, hint) in hinted {
         match hint {
-            // Die Dreiecke liegen auf dem Knoten selbst oder auf seinen direkten Kindern
-            // (je Material ein Primitive, z. B. `Fundament.opaque`).
+            // The triangles sit on the node itself or on its direct children
+            // (one primitive per material, e.g. `Fundament.opaque`).
             CollisionHint::Mesh => {
                 let own =
                     std::iter::once(node).chain(children.get(node).into_iter().flatten().copied());
@@ -123,7 +123,7 @@ fn add_colliders(
                     continue;
                 };
                 commands.spawn((
-                    Name::new("Kollisionsbox"),
+                    Name::new("Collision box"),
                     collider,
                     Transform::from_translation(center),
                     ChildOf(node),
@@ -132,14 +132,14 @@ fn add_colliders(
         }
     }
 
-    debug!("{added} Collider erzeugt");
+    debug!("{added} colliders created");
     if failed > 0 {
-        warn!("{failed} Meshes ohne Collider (keine gültigen Dreiecke)");
+        warn!("{failed} meshes without a collider (no valid triangles)");
     }
 }
 
-/// Transformation von `entity` in die Koordinaten seines Vorfahren `ancestor`, aus den lokalen
-/// Transforms (die globalen sind direkt nach dem Spawnen noch nicht berechnet).
+/// Transform from `entity` into the coordinates of its ancestor `ancestor`, built from the local
+/// transforms (the global ones are not computed yet right after spawning).
 fn relative_transform(
     entity: Entity,
     ancestor: Entity,
@@ -180,8 +180,8 @@ fn collider_for_mesh(mesh: &Mesh, collision: Collision) -> Option<Collider> {
             if indices.is_empty() {
                 return None;
             }
-            // Doppelte Eckpunkte zusammenführen: macht aus losen Dreiecken ein
-            // zusammenhängendes Mesh, an dessen Kanten man nicht hängen bleibt.
+            // Merge duplicate vertices: turns loose triangles into a connected
+            // mesh whose edges the player does not snag on.
             Collider::try_trimesh_with_config(
                 vertices,
                 indices,
@@ -194,7 +194,7 @@ fn collider_for_mesh(mesh: &Mesh, collision: Collision) -> Option<Collider> {
     }
 }
 
-/// Dreiecks-Indizes; ohne Index-Puffer bilden je drei aufeinanderfolgende Eckpunkte ein Dreieck.
+/// Triangle indices; without an index buffer every three consecutive vertices form a triangle.
 fn triangle_indices(indices: Option<&Indices>, vertex_count: usize) -> Vec<[u32; 3]> {
     let flat: Vec<u32> = match indices {
         Some(Indices::U16(i)) => i.iter().map(|&i| i as u32).collect(),

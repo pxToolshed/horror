@@ -1,6 +1,6 @@
-//! Bevy Remote Protocol (BRP) auf Port 15702: Schnittstelle für den MCP-Server
-//! `bevy_brp_mcp`, über den Claude das laufende Spiel abfragen, Werte ändern,
-//! Screenshots machen und Eingaben schicken kann. Nur im Dev-Build.
+//! Bevy Remote Protocol (BRP) on port 15702: the interface for the MCP server
+//! `bevy_brp_mcp`, through which Claude can query the running game, change values,
+//! take screenshots and send input. Dev builds only.
 
 use bevy::prelude::*;
 use bevy_brp_extras::BrpExtrasPlugin;

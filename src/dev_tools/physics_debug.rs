@@ -1,4 +1,4 @@
-//! F1 schaltet die Kollisionsformen von Avian ein und aus.
+//! F1 toggles Avian's collision shapes.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;

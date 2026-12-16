@@ -1,15 +1,15 @@
-//! Nur mit `--features dev`: Debug-Hilfen.
+//! Only with `--features dev`: debugging aids.
 //!
-//! - F1: Kollisionsformen anzeigen (`physics_debug`)
+//! - F1: show collision shapes (`physics_debug`)
 //! - F2: toggle all post effects, Shift+F2: play a camera shock (`render_compare`)
-//! - F3: Stats-Overlay ein/aus (`stats_overlay`)
+//! - F3: toggle the stats overlay (`stats_overlay`)
 //! - F4: inspector for the render settings and the iso camera (`inspector`)
 //! - F5: cycle tonemappers, Shift+F5: cycle quality presets (saved to the user settings),
 //!   F6: toggle SMAA/MSAA, F7: toggle shadow filtering,
 //!   F8: toggle bloom, F9: toggle SSAO, F10: toggle volumetric fog,
 //!   F11: spawn a test particle effect, Shift+F11: place a test decal (`render_compare`)
-//! - F12: Screenshot nach `screenshots/` (`screenshot`)
-//! - BRP-Server für Claude/MCP auf Port 15702 (`remote`)
+//! - F12: screenshot to `screenshots/` (`screenshot`)
+//! - BRP server for Claude/MCP on port 15702 (`remote`)
 
 use bevy::prelude::*;
 
