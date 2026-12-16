@@ -1,20 +1,28 @@
 //! Image pipeline and mood (milestone plan "Atmosphere").
 //!
-//! - `settings`: HDR, tonemapping, anti-aliasing and debanding for every 3D camera. The values
+//! - `settings`: HDR, tonemapping, anti-aliasing, debanding and shadow quality for every 3D camera. The values
 //!   live in `assets/settings/render.ron` and are picked up immediately in dev builds whenever
 //!   the file changes.
-//! - `exposure`: fixed exposure per zone ([`ExposureZone`]) with a smooth blend when switching
+//! - `exposure`: fixed exposure per zone (`ExposureZone`) with a smooth blend when switching
 //!   zones (feels like eye adaptation but stays fully controllable).
 //! - `textures`: default sampler for the retro pixel look ([`pixel_art_sampler`]).
+//! - `zones`: box volumes from upstruct that override exposure and ambient light.
+//! - `ambient`: ambient light per zone, blended like the exposure.
+//! - `lights`: corrections for glTF lights, shadow candidates and the shadow budget.
+//! - `flicker`: flickering lights whose lamp glow flickers along.
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
 //! modules of other features.
 
 use bevy::prelude::*;
 
+mod ambient;
 mod exposure;
+mod flicker;
+mod lights;
 mod settings;
 mod textures;
+mod zones;
 
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
@@ -22,8 +30,15 @@ pub use textures::pixel_art_sampler;
 #[cfg(feature = "dev")]
 pub use exposure::ExposureAdaptation;
 #[cfg(feature = "dev")]
-pub use settings::{AntiAliasing, SmaaQuality};
+pub use settings::{AntiAliasing, ShadowFiltering, SmaaQuality};
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_plugins((settings::plugin, exposure::plugin));
+    app.add_plugins((
+        settings::plugin,
+        zones::plugin,
+        exposure::plugin,
+        ambient::plugin,
+        lights::plugin,
+        flicker::plugin,
+    ));
 }

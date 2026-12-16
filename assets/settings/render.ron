@@ -20,4 +20,25 @@
         adapt_to_brighter_secs: 1.5,
         adapt_to_darker_secs: 4.0,
     ),
+
+    // Ambient light outside of ambient zones (linear RGB tint, brightness as in Bevy's
+    // AmbientLight). Zones from upstruct override it; switching blends over blend_secs.
+    ambient: (
+        color: (1.0, 1.0, 1.0),
+        brightness: 80.0,
+        blend_secs: 2.0,
+    ),
+
+    shadows: (
+        // Gaussian | Hardware2x2 (cheaper, harder edge). In dev builds F7 toggles them.
+        filtering: Gaussian,
+        // Shadow map resolution. Spot lights use the directional size.
+        point_map_size: 1024,
+        directional_map_size: 2048,
+        // How many lights with `shadows: true` cast shadows at once (closest to the camera).
+        max_point_shadows: 4,
+        max_spot_shadows: 8,
+        // Screen-space contact shadows for lights that currently cast shadows.
+        contact_shadows: true,
+    ),
 )

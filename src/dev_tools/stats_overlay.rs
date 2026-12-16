@@ -142,8 +142,8 @@ fn update_overlay(
     );
     let _ = write!(
         text,
-        "Render   {:?}, {:?}",
-        render.tonemapping, render.anti_aliasing
+        "Render   {:?}, {:?}, shadows {:?}",
+        render.tonemapping, render.anti_aliasing, render.shadows.filtering
     );
     if let Some(adaptation) = exposure.iter().next() {
         let _ = write!(
