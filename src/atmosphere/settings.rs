@@ -34,6 +34,8 @@
 //!     ),
 //!     emissive: (exposure_weight: 1.0),
 //!     ssao: (enabled: true, quality: High, radius: 0.73, object_thickness: 0.25),
+//!     distance_fog: (enabled: true, color: (0.012, 0.014, 0.018), visibility: 60.0, blend_secs: 2.0),
+//!     volumetric: (enabled: true, step_count: 32, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
 //! )
 //! ```
 //!
@@ -46,7 +48,9 @@ use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::camera::{Exposure, Hdr};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
-use bevy::light::{DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod};
+use bevy::light::{
+    DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod, VolumetricFog,
+};
 use bevy::pbr::{
     ContactShadows, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel,
 };
@@ -87,6 +91,8 @@ pub struct RenderSettings {
     pub bloom: BloomSettings,
     pub emissive: EmissiveSettings,
     pub ssao: SsaoSettings,
+    pub distance_fog: DistanceFogSettings,
+    pub volumetric: VolumetricSettings,
 }
 
 impl Default for RenderSettings {
@@ -101,6 +107,8 @@ impl Default for RenderSettings {
             bloom: BloomSettings::default(),
             emissive: EmissiveSettings::default(),
             ssao: SsaoSettings::default(),
+            distance_fog: DistanceFogSettings::default(),
+            volumetric: VolumetricSettings::default(),
         }
     }
 }
@@ -271,6 +279,67 @@ impl Default for EmissiveSettings {
     fn default() -> Self {
         Self {
             exposure_weight: 1.0,
+        }
+    }
+}
+
+/// Distance fog outside of fog zones and how fast it blends when switching zones.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DistanceFogSettings {
+    pub enabled: bool,
+    /// Linear RGB on-screen colour (fog is applied after exposure).
+    pub color: [f32; 3],
+    /// Distance in meters at which objects are barely visible any more.
+    pub visibility: f32,
+    /// Seconds until a zone switch is mostly blended (about 95 %).
+    pub blend_secs: f32,
+}
+
+impl Default for DistanceFogSettings {
+    fn default() -> Self {
+        // A faint dark haze: rooms stay clear, long corridors fade out.
+        Self {
+            enabled: true,
+            color: [0.012, 0.014, 0.018],
+            visibility: 60.0,
+            blend_secs: 2.0,
+        }
+    }
+}
+
+/// Volumetric fog (light cones and shafts inside fog volumes from upstruct).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VolumetricSettings {
+    pub enabled: bool,
+    /// Raymarching steps per pixel: more = less banding, slower.
+    pub step_count: u32,
+    /// Light that lights the fog everywhere, independent of volumetric lights (linear RGB).
+    pub ambient_color: [f32; 3],
+    pub ambient_intensity: f32,
+}
+
+impl Default for VolumetricSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            step_count: 32,
+            ambient_color: [1.0; 3],
+            ambient_intensity: 0.1,
+        }
+    }
+}
+
+impl VolumetricSettings {
+    fn to_bevy(&self) -> VolumetricFog {
+        let [r, g, b] = self.ambient_color;
+        VolumetricFog {
+            ambient_color: Color::linear_rgb(r, g, b),
+            ambient_intensity: self.ambient_intensity,
+            // Jitter only helps together with TAA, which we don't use.
+            jitter: 0.0,
+            step_count: self.step_count.max(1),
         }
     }
 }
@@ -485,6 +554,11 @@ fn apply_to_cameras(
             camera.insert(settings.ssao.to_bevy());
         } else {
             camera.remove::<ScreenSpaceAmbientOcclusion>();
+        }
+        if settings.volumetric.enabled {
+            camera.insert(settings.volumetric.to_bevy());
+        } else {
+            camera.remove::<VolumetricFog>();
         }
         if settings.shadows.contact_shadows {
             camera.insert(ContactShadows::default());

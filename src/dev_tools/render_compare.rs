@@ -6,6 +6,7 @@
 //! - F7: toggle shadow filtering between Gaussian and Hardware2x2
 //! - F8: toggle bloom on and off
 //! - F9: toggle SSAO on and off
+//! - F10: toggle volumetric fog on and off
 
 use bevy::prelude::*;
 
@@ -20,6 +21,7 @@ pub(super) fn plugin(app: &mut App) {
             toggle_shadow_filtering,
             toggle_bloom,
             toggle_ssao,
+            toggle_volumetric,
         ),
     );
 }
@@ -66,5 +68,17 @@ fn toggle_ssao(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSetti
     if keys.just_pressed(KeyCode::F9) {
         settings.ssao.enabled = !settings.ssao.enabled;
         info!("SSAO: {}", if settings.ssao.enabled { "on" } else { "off" });
+    }
+}
+
+fn toggle_volumetric(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSettings>) {
+    if keys.just_pressed(KeyCode::F10) {
+        settings.volumetric.enabled = !settings.volumetric.enabled;
+        let state = if settings.volumetric.enabled {
+            "on"
+        } else {
+            "off"
+        };
+        info!("Volumetric fog: {state}");
     }
 }

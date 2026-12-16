@@ -7,17 +7,20 @@
 //! { "volume": { "shape": "box", "center": [0, 1, 0], "size": [8, 3, 6] },
 //!   "zone_priority": 1,
 //!   "exposure_ev100": 7.0,
-//!   "ambient_color": [0.4, 0.6, 0.5], "ambient_brightness": 15.0 }
+//!   "ambient_color": [0.4, 0.6, 0.5], "ambient_brightness": 15.0,
+//!   "distance_fog_color": [0.02, 0.025, 0.03], "distance_fog_visibility": 25.0 }
 //! ```
 //!
 //! Each key adds its own component ([`ExposureZone`](super::ExposureZone),
-//! [`AmbientZone`](super::AmbientZone)) next to the shared [`ZoneVolume`].
+//! [`AmbientZone`](super::AmbientZone), [`DistanceFogZone`](super::DistanceFogZone)) next to
+//! the shared [`ZoneVolume`].
 
 use bevy::gltf::GltfExtras;
 use bevy::prelude::*;
 use serde::Deserialize;
 
 use super::ambient::AmbientZone;
+use super::distance_fog::DistanceFogZone;
 use super::exposure::ExposureZone;
 
 pub(super) fn plugin(app: &mut App) {
@@ -75,6 +78,8 @@ struct ZoneExtras {
     exposure_ev100: Option<f32>,
     ambient_color: Option<[f32; 3]>,
     ambient_brightness: Option<f32>,
+    distance_fog_color: Option<[f32; 3]>,
+    distance_fog_visibility: Option<f32>,
 }
 
 /// The `volume` key shared by all volume nodes (zones, light probes).
@@ -94,6 +99,7 @@ struct ParsedZone {
     volume: ZoneVolume,
     exposure: Option<f32>,
     ambient: Option<(Color, f32)>,
+    distance_fog: Option<DistanceFogZone>,
 }
 
 fn parse(json: &str) -> Option<ParsedZone> {
@@ -104,7 +110,14 @@ fn parse(json: &str) -> Option<ParsedZone> {
         let [r, g, b] = extras.ambient_color.unwrap_or([1.0; 3]);
         (Color::linear_rgb(r, g, b), brightness)
     });
-    if extras.exposure_ev100.is_none() && ambient.is_none() {
+    // Fog colour is an on-screen colour (fog is applied after exposure).
+    let distance_fog = (extras.distance_fog_color.is_some()
+        || extras.distance_fog_visibility.is_some())
+    .then(|| DistanceFogZone {
+        color: extras.distance_fog_color.map(Vec3::from),
+        visibility: extras.distance_fog_visibility,
+    });
+    if extras.exposure_ev100.is_none() && ambient.is_none() && distance_fog.is_none() {
         return None;
     }
     if volume.shape != "box" {
@@ -122,6 +135,7 @@ fn parse(json: &str) -> Option<ParsedZone> {
         },
         exposure: extras.exposure_ev100,
         ambient,
+        distance_fog,
     })
 }
 
@@ -140,6 +154,9 @@ fn zones_from_extras(
         }
         if let Some((color, brightness)) = zone.ambient {
             entity.insert(AmbientZone { color, brightness });
+        }
+        if let Some(fog) = zone.distance_fog {
+            entity.insert(fog);
         }
     }
 }
