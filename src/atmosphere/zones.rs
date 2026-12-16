@@ -77,12 +77,15 @@ struct ZoneExtras {
     ambient_brightness: Option<f32>,
 }
 
+/// The `volume` key shared by all volume nodes (zones, light probes).
 #[derive(Deserialize)]
-struct VolumeExtras {
-    shape: String,
+pub(super) struct VolumeExtras {
+    pub shape: String,
+    /// Center in the node's local space (meters).
     #[serde(default)]
-    center: [f32; 3],
-    size: [f32; 3],
+    pub center: [f32; 3],
+    /// Full size in meters.
+    pub size: [f32; 3],
 }
 
 /// What a node's extras describe, if it is a zone.

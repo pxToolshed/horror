@@ -70,4 +70,16 @@
         // Materials exported without an emissive strength (emissive <= 1.0) always use 0.0.
         exposure_weight: 1.0,
     ),
+
+    // Screen-space ambient occlusion: darker corners and contact areas. Skipped with Msaa4.
+    // In dev builds F9 toggles it.
+    ssao: (
+        enabled: true,
+        // Low | Medium | High | Ultra (4, 8, 18, 54 samples per pixel)
+        quality: High,
+        // Maximum sample distance in meters; larger = broader, more halos and noise.
+        radius: 0.73,
+        // Assumed object thickness in meters.
+        object_thickness: 0.25,
+    ),
 )

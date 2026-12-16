@@ -5,6 +5,7 @@
 //! - F6: toggle anti-aliasing between SMAA and MSAA 4x
 //! - F7: toggle shadow filtering between Gaussian and Hardware2x2
 //! - F8: toggle bloom on and off
+//! - F9: toggle SSAO on and off
 
 use bevy::prelude::*;
 
@@ -18,6 +19,7 @@ pub(super) fn plugin(app: &mut App) {
             toggle_anti_aliasing,
             toggle_shadow_filtering,
             toggle_bloom,
+            toggle_ssao,
         ),
     );
 }
@@ -57,5 +59,12 @@ fn toggle_bloom(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSett
             "Bloom: {}",
             if settings.bloom.enabled { "on" } else { "off" }
         );
+    }
+}
+
+fn toggle_ssao(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSettings>) {
+    if keys.just_pressed(KeyCode::F9) {
+        settings.ssao.enabled = !settings.ssao.enabled;
+        info!("SSAO: {}", if settings.ssao.enabled { "on" } else { "off" });
     }
 }
