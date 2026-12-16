@@ -202,7 +202,8 @@
         // Colour fringes towards the edges as a fraction of the screen; 0 = off.
         chromatic_aberration: 0.003,
         film_grain: (
-            enabled: true,
+            // Off for now. With true, zones can also set their own strength (`film_grain`).
+            enabled: false,
             // Strength in mid-grey.
             intensity: 0.02,
             // Grain block size in screen pixels.
