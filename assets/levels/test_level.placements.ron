@@ -1,0 +1,22 @@
+// The test level and additional models placed in it.
+// In dev builds (`cargo run --features dev`) every change is applied on save.
+//
+// level:     the level scene exported from upstruct, relative to assets/. Its collision
+//            comes from the exported extras ("Extras (Bevy)"), otherwise exact mesh collision.
+//            The player starts at the node with `"spawn": "player"`.
+//
+// objects:   additional models
+//   model:     path relative to assets/, e.g. "models/grave.glb"
+//   position:  (x, y, z) in metres. Forward is -z.
+//   rotation:  (x, y, z) in degrees, optional
+//   scale:     factor, optional (default 1.0)
+//   collision: Mesh (exact, default) | Hull (simplified) | None, optional;
+//              collision hints exported from upstruct ("Extras (Bevy)") take precedence
+//
+// Dev builds show models in assets/models/ that are not listed here in a preview row.
+(
+    level: Some("levels/test_level.glb"),
+    objects: [
+        // (model: "models/example.glb", position: (0.0, 0.0, -2.0), rotation: (0.0, 45.0, 0.0), collision: Hull),
+    ],
+)

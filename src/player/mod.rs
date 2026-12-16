@@ -19,6 +19,7 @@ mod input;
 mod iso_camera;
 mod movement;
 mod occlusion;
+mod spawn;
 mod view;
 
 use camera::PlayerCamera;
@@ -32,11 +33,12 @@ pub use view::{IsoCameraSettings, ViewMode};
 const CAPSULE_RADIUS: f32 = 0.3;
 const CAPSULE_HALF_LENGTH: f32 = 0.35;
 /// Distance from capsule centre to ground when standing. Must exceed radius + half length.
-const FLOAT_HEIGHT: f32 = 1.0;
+pub(super) const FLOAT_HEIGHT: f32 = 1.0;
 /// How far the capsule sinks when crouching.
 const CROUCH_OFFSET: f32 = -0.3;
 const WALK_SPEED: f32 = 2.5;
 const CROUCH_SPEED: f32 = 1.2;
+/// Start position when the level has no spawn marker (see `spawn`).
 const SPAWN_POINT: Vec3 = Vec3::new(0.0, 1.5, 6.0);
 
 pub(super) fn plugin(app: &mut App) {
@@ -48,6 +50,7 @@ pub(super) fn plugin(app: &mut App) {
         view::plugin,
         iso_camera::plugin,
         occlusion::plugin,
+        spawn::plugin,
     ))
     .add_systems(Startup, spawn_player);
 }
@@ -80,6 +83,7 @@ fn spawn_player(mut commands: Commands) {
         LookAngles
         Visibility
         Transform::from_translation(SPAWN_POINT)
+        spawn::AwaitingSpawn
         // Physics: a dynamic body that cannot tip over
         RigidBody::Dynamic
         Collider::capsule(CAPSULE_RADIUS, CAPSULE_HALF_LENGTH * 2.0)
