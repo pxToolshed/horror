@@ -1,11 +1,13 @@
 //! Player character: physics-based controller (Tnua + Avian), input through
-//! bevy_enhanced_input, a first-person camera at eye height and a prototype iso view.
+//! bevy_enhanced_input, a first-person camera at eye height and prototype shoulder and iso views.
 //!
 //! - `input`: actions and key bindings
 //! - `movement`: turns input into commands for the Tnua controller
 //! - `camera`: mouse look, eye height while crouching, cursor grab
 //! - `character`: the character model from upstruct (Idle/Walk animations, facing)
-//! - `view`: prototype toggle between first person and an isometric view (V), placeholder body
+//! - `view`: prototype cycle between first person, shoulder and isometric views (V), placeholder
+//!   body
+//! - `shoulder_camera`: over-the-shoulder camera, pulled in front of walls
 //! - `iso_camera`: iso camera follow and mouse aim
 //! - `occlusion`: walls between iso camera and player turn see-through
 
@@ -21,6 +23,7 @@ mod input;
 mod iso_camera;
 mod movement;
 mod occlusion;
+mod shoulder_camera;
 mod spawn;
 mod view;
 
@@ -28,7 +31,7 @@ use camera::PlayerCamera;
 use input::player_actions;
 // Only the dev tools (overlay, inspector) read these from outside the player module.
 #[cfg(feature = "dev")]
-pub use view::{IsoCameraSettings, ViewMode};
+pub use view::{IsoCameraSettings, ShoulderCameraSettings, ViewMode};
 
 // Body dimensions in metres. The capsule floats above the ground (Tnua's approach), so
 // small steps are climbed automatically.
@@ -50,6 +53,7 @@ pub(super) fn plugin(app: &mut App) {
         movement::plugin,
         camera::plugin,
         view::plugin,
+        shoulder_camera::plugin,
         iso_camera::plugin,
         occlusion::plugin,
         spawn::plugin,

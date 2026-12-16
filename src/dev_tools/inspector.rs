@@ -16,7 +16,7 @@ use bevy_inspector_egui::bevy_egui::{
 use bevy_inspector_egui::bevy_inspector;
 
 use crate::atmosphere::RenderSettings;
-use crate::player::{IsoCameraSettings, ViewMode};
+use crate::player::{IsoCameraSettings, ShoulderCameraSettings, ViewMode};
 
 /// Window size when first opened (logical pixels); freely resizable afterwards.
 const WINDOW_SIZE: [f32; 2] = [420.0, 520.0];
@@ -83,6 +83,7 @@ fn inspector_window(world: &mut World) {
                 bevy_inspector::ui_for_resource::<RenderSettings>(world, ui);
                 ui.collapsing("View (V)", |ui| {
                     bevy_inspector::ui_for_resource::<ViewMode>(world, ui);
+                    bevy_inspector::ui_for_resource::<ShoulderCameraSettings>(world, ui);
                     bevy_inspector::ui_for_resource::<IsoCameraSettings>(world, ui);
                 });
             });

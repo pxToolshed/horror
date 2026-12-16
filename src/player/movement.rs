@@ -25,10 +25,11 @@ fn feed_controller(
     let crouching = ***crouch;
     let input = movement.clamp_length_max(1.0);
     // Input relative to the view direction: y is forward (-Z in Bevy).
-    // In the iso view relative to the camera instead (W = up on screen), aiming is separate.
+    // The shoulder camera looks the same way. In the iso view relative to the camera instead
+    // (W = up on screen), aiming is separate.
     let local = Vec3::new(input.x, 0.0, -input.y);
     let yaw = match *view {
-        ViewMode::FirstPerson => look.yaw,
+        ViewMode::FirstPerson | ViewMode::Shoulder => look.yaw,
         ViewMode::Isometric => iso.yaw,
     };
     let speed_factor = if crouching {

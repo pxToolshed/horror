@@ -1,5 +1,6 @@
 //! First-person view: mouse look, eye height (lowered while crouching) and cursor.
-//! Only active in first person (see `view`); the iso view is handled in `iso_camera`.
+//! Mouse look and cursor grab also drive the shoulder view, which places the camera itself
+//! (`shoulder_camera`); the iso view is handled in `iso_camera`.
 
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
@@ -7,29 +8,38 @@ use bevy_enhanced_input::prelude::*;
 
 use super::character::{CROUCH_MODEL_DROP, MODEL_EYE_HEIGHT};
 use super::input::{Crouch, Look};
-use super::view::in_first_person;
+use super::view::{in_first_person, in_isometric};
 use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
 
 /// Eye height relative to the capsule centre: at the character model's eyes (see `character`).
 pub(super) const EYE_OFFSET_STANDING: f32 = MODEL_EYE_HEIGHT - FLOAT_HEIGHT;
 /// While crouching the capsule sinks by `CROUCH_OFFSET` and the model a little more.
-const EYE_OFFSET_CROUCHED: f32 =
+pub(super) const EYE_OFFSET_CROUCHED: f32 =
     MODEL_EYE_HEIGHT - (FLOAT_HEIGHT + CROUCH_OFFSET + CROUCH_MODEL_DROP);
 /// How quickly the camera follows the eye height (higher = faster).
-const EYE_HEIGHT_SMOOTHING: f32 = 10.0;
+pub(super) const EYE_HEIGHT_SMOOTHING: f32 = 10.0;
 const MAX_PITCH: f32 = 1.5;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
         Update,
-        (update_look_angles, apply_camera_transform)
-            .chain()
-            .run_if(in_first_person),
-    )
-    .add_systems(Update, grab_cursor.run_if(in_first_person));
+        (
+            update_look_angles.in_set(MouseLook),
+            grab_cursor,
+            apply_camera_transform
+                .after(MouseLook)
+                .run_if(in_first_person),
+        )
+            // Mouse look drives first person and the shoulder view.
+            .run_if(not(in_isometric)),
+    );
 }
 
-/// The player's camera; spawned as a child of the player. Used by both views.
+/// Mouse look updates [`LookAngles`]; cameras that follow them run after it.
+#[derive(SystemSet, Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(super) struct MouseLook;
+
+/// The player's camera; spawned as a child of the player. Used by all views.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 #[require(Camera3d, Transform::from_xyz(0.0, EYE_OFFSET_STANDING, 0.0))]

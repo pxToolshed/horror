@@ -1,12 +1,14 @@
-//! Prototype: switch between the first-person view and an isometric view from above at an
-//! angle (V / gamepad Select), to compare both before deciding on one.
+//! Prototype: cycle between the first-person view, an over-the-shoulder view and an isometric
+//! view from above at an angle (V / gamepad Select), to compare them before deciding on one.
 //!
 //! [`ViewMode`] is the single source of truth. Systems of the other player modules use the run
-//! conditions [`in_first_person`] / [`in_isometric`]. Switching adjusts the camera projection
-//! and the cursor. The placeholder body stands in for the character model (`character`) in the
-//! iso view while the model is not there (still loading, or the file is missing).
+//! conditions [`in_first_person`] / [`in_shoulder`] / [`in_isometric`]. Switching adjusts the
+//! camera projection and the cursor. The placeholder body stands in for the character model
+//! (`character`) in the third-person views while the model is not there (still loading, or the
+//! file is missing).
 //!
-//! The iso camera itself (follow, aim, walls in the way) lives in `iso_camera`.
+//! The iso camera itself (follow, aim, walls in the way) lives in `iso_camera`, the shoulder
+//! camera in `shoulder_camera`.
 
 use std::f32::consts::FRAC_PI_4;
 
@@ -32,6 +34,7 @@ const NOSE_HEIGHT: f32 = 0.45;
 pub(super) fn plugin(app: &mut App) {
     app.insert_resource(DEFAULT_VIEW_MODE)
         .init_resource::<IsoCameraSettings>()
+        .init_resource::<ShoulderCameraSettings>()
         .add_observer(toggle_view)
         .add_observer(spawn_body)
         .add_systems(
@@ -39,7 +42,7 @@ pub(super) fn plugin(app: &mut App) {
             (
                 apply_view_mode,
                 show_placeholder,
-                face_body.run_if(in_isometric),
+                face_body.run_if(not(in_first_person)),
             ),
         );
 }
@@ -50,14 +53,50 @@ pub(super) fn plugin(app: &mut App) {
 pub enum ViewMode {
     #[default]
     FirstPerson,
+    /// Third person, close behind and to the right of the character.
+    Shoulder,
     Isometric,
 }
 
 impl ViewMode {
-    fn toggled(self) -> Self {
+    /// V cycles: first person, shoulder, iso, first person.
+    fn next(self) -> Self {
         match self {
-            Self::FirstPerson => Self::Isometric,
+            Self::FirstPerson => Self::Shoulder,
+            Self::Shoulder => Self::Isometric,
             Self::Isometric => Self::FirstPerson,
+        }
+    }
+}
+
+/// Shoulder camera tuning; tweakable live in the inspector (F4) or over BRP.
+#[derive(Resource, Reflect, Clone, Debug)]
+#[reflect(Resource)]
+pub struct ShoulderCameraSettings {
+    /// Distance behind the eyes (meters).
+    pub distance: f32,
+    /// Sideways offset; positive = over the right shoulder (meters).
+    pub side: f32,
+    /// Height above the eyes (meters).
+    pub height: f32,
+    /// Vertical field of view (radians).
+    pub fov: f32,
+    /// Radius of the sphere swept from the head to the camera; keeps the near plane out of walls.
+    pub collision_radius: f32,
+    /// How quickly the camera moves back out after a wall pushed it in (higher = faster).
+    /// Pushing in is immediate.
+    pub recover_smoothing: f32,
+}
+
+impl Default for ShoulderCameraSettings {
+    fn default() -> Self {
+        Self {
+            distance: 1.2,
+            side: 0.5,
+            height: 0.1,
+            fov: 55f32.to_radians(),
+            collision_radius: 0.2,
+            recover_smoothing: 6.0,
         }
     }
 }
@@ -97,18 +136,22 @@ pub fn in_first_person(mode: Res<ViewMode>) -> bool {
     *mode == ViewMode::FirstPerson
 }
 
+pub fn in_shoulder(mode: Res<ViewMode>) -> bool {
+    *mode == ViewMode::Shoulder
+}
+
 pub fn in_isometric(mode: Res<ViewMode>) -> bool {
     *mode == ViewMode::Isometric
 }
 
-/// Visual stand-in for the player while there is no character model, only shown in the iso
-/// view. Rotated to the look direction.
+/// Visual stand-in for the player while there is no character model, only shown in the
+/// third-person views. Rotated to the look direction.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 pub struct PlayerBody;
 
 fn toggle_view(_: On<Start<ToggleView>>, mut mode: ResMut<ViewMode>) {
-    *mode = mode.toggled();
+    *mode = mode.next();
 }
 
 fn spawn_body(
@@ -139,13 +182,13 @@ fn spawn_body(
     ));
 }
 
-/// The placeholder shows only in the iso view and only while the character model is missing.
+/// The placeholder shows only in the third-person views and only while the character model is missing.
 fn show_placeholder(
     mode: Res<ViewMode>,
     models: Query<(), With<ModelReady>>,
     mut body: Query<&mut Visibility, With<PlayerBody>>,
 ) {
-    let visibility = if *mode == ViewMode::Isometric && models.is_empty() {
+    let visibility = if *mode != ViewMode::FirstPerson && models.is_empty() {
         Visibility::Inherited
     } else {
         Visibility::Hidden
@@ -162,6 +205,7 @@ fn apply_view_mode(
     mut applied: Local<Option<ViewMode>>,
     mode: Res<ViewMode>,
     iso: Res<IsoCameraSettings>,
+    shoulder: Res<ShoulderCameraSettings>,
     camera: Single<(&mut Projection, &mut Transform), With<PlayerCamera>>,
     mut angles: Single<&mut LookAngles, With<Player>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
@@ -175,6 +219,7 @@ fn apply_view_mode(
     if let Projection::Perspective(perspective) = projection.as_mut() {
         perspective.fov = match *mode {
             ViewMode::FirstPerson => FIRST_PERSON_FOV,
+            ViewMode::Shoulder => shoulder.fov,
             ViewMode::Isometric => iso.fov,
         };
     }
@@ -183,9 +228,12 @@ fn apply_view_mode(
             // Back to eye height; keep the yaw the player was aiming at, look straight ahead.
             *transform = Transform::from_xyz(0.0, EYE_OFFSET_STANDING, 0.0);
             angles.pitch = 0.0;
-            // A click grabs the cursor again for mouse look.
-            cursor.grab_mode = CursorGrabMode::None;
-            cursor.visible = true;
+            release_confined_cursor(&mut cursor);
+        }
+        ViewMode::Shoulder => {
+            // `shoulder_camera` places the camera every frame; look straight ahead to start.
+            angles.pitch = 0.0;
+            release_confined_cursor(&mut cursor);
         }
         ViewMode::Isometric => {
             // The mouse aims with a visible cursor; it stays inside the window.
@@ -195,10 +243,42 @@ fn apply_view_mode(
     }
 }
 
+/// Coming from the iso view the cursor is confined and visible; free it, a click grabs it again
+/// for mouse look. Switching between first person and shoulder keeps a grabbed cursor grabbed.
+fn release_confined_cursor(cursor: &mut CursorOptions) {
+    if cursor.grab_mode == CursorGrabMode::Confined {
+        cursor.grab_mode = CursorGrabMode::None;
+        cursor.visible = true;
+    }
+}
+
 /// Turns the placeholder body towards the look direction.
 fn face_body(
     angles: Single<&LookAngles, With<Player>>,
     mut body: Single<&mut Transform, With<PlayerBody>>,
 ) {
     body.rotation = Quat::from_rotation_y(angles.yaw);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v_cycles_through_all_views() {
+        let mut mode = ViewMode::FirstPerson;
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            mode = mode.next();
+            seen.push(mode);
+        }
+        assert_eq!(
+            seen,
+            [
+                ViewMode::Shoulder,
+                ViewMode::Isometric,
+                ViewMode::FirstPerson
+            ]
+        );
+    }
 }

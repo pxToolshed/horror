@@ -6,6 +6,8 @@
 //!   just in front of the chest (the body is shifted back a little; the camera itself stays
 //!   above the capsule centre, so it never pokes into walls). Head and neck are hidden, so the
 //!   camera does not look out through them; looking down shows belly, legs and slippers.
+//! - Shoulder: the body always faces the camera's look direction, like in first person; walking
+//!   sideways or backwards slides the Walk clip until there are strafe animations.
 //! - Isometric: the body turns smoothly towards the walking direction and keeps facing that way
 //!   when standing still.
 //! - Crouching has no animation yet: the body sinks a little and walks slower.
@@ -204,7 +206,7 @@ fn pose_model(
     let dt = time.delta_secs();
 
     match *mode {
-        ViewMode::FirstPerson => model.yaw = look.yaw,
+        ViewMode::FirstPerson | ViewMode::Shoulder => model.yaw = look.yaw,
         ViewMode::Isometric => {
             let horizontal = Vec2::new(velocity.x, velocity.z);
             if horizontal.length() > WALK_START_SPEED {
@@ -227,7 +229,7 @@ fn pose_model(
     let shift = match *mode {
         // Backwards is +Z of the pivot (the model faces -Z).
         ViewMode::FirstPerson => rotation * Vec3::new(0.0, 0.0, FIRST_PERSON_BODY_SHIFT),
-        ViewMode::Isometric => Vec3::ZERO,
+        ViewMode::Shoulder | ViewMode::Isometric => Vec3::ZERO,
     };
     transform.rotation = rotation;
     transform.translation = shift - Vec3::Y * model.feet_below_centre;
@@ -245,7 +247,7 @@ fn hide_head_in_first_person(
 ) {
     let visibility = match *mode {
         ViewMode::FirstPerson => Visibility::Hidden,
-        ViewMode::Isometric => Visibility::Inherited,
+        ViewMode::Shoulder | ViewMode::Isometric => Visibility::Inherited,
     };
     for mut head in &mut heads {
         head.set_if_neq(visibility);
