@@ -142,12 +142,13 @@ fn update_overlay(
     );
     let _ = write!(
         text,
-        "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}",
+        "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}, volumetric {}",
         render.tonemapping,
         render.anti_aliasing,
         render.shadows.filtering,
-        if render.bloom.enabled { "on" } else { "off" },
-        if render.ssao.enabled { "on" } else { "off" }
+        on_off(render.bloom.enabled),
+        on_off(render.ssao.enabled),
+        on_off(render.volumetric.enabled)
     );
     if let Some(adaptation) = exposure.iter().next() {
         let _ = write!(
@@ -161,4 +162,8 @@ fn update_overlay(
             }
         );
     }
+}
+
+fn on_off(enabled: bool) -> &'static str {
+    if enabled { "on" } else { "off" }
 }

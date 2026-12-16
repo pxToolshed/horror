@@ -82,4 +82,26 @@
         // Assumed object thickness in meters.
         object_thickness: 0.25,
     ),
+
+    // Base haze that swallows the distance. Fog zones from upstruct override colour and
+    // visibility; switching zones blends over blend_secs.
+    distance_fog: (
+        enabled: true,
+        // Linear RGB on-screen colour (not affected by exposure).
+        color: (0.012, 0.014, 0.018),
+        // Meters until objects are barely visible.
+        visibility: 60.0,
+        blend_secs: 2.0,
+    ),
+
+    // Light cones and shafts inside fog volumes from upstruct. Only lights with
+    // `volumetric: true` scatter. In dev builds F10 toggles it.
+    volumetric: (
+        enabled: true,
+        // Raymarching steps per pixel: more = less banding, slower.
+        step_count: 32,
+        // Light that lights the fog everywhere (linear RGB), independent of lights.
+        ambient_color: (1.0, 1.0, 1.0),
+        ambient_intensity: 0.1,
+    ),
 )

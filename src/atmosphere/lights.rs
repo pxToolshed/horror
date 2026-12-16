@@ -13,6 +13,8 @@
 //!   Without the key, glTF lights use the defaults below (glTF itself has no shadow field and
 //!   Bevy imports every light without shadows); lights spawned in code keep their own setting.
 //! - `flicker`: see `flicker`.
+//! - `volumetric`: the light scatters in volumetric fog (light cones; shafts while it casts
+//!   shadows). Off by default because every volumetric light costs per fog pixel.
 //!
 //! Corrections to Bevy's glTF light import (checked in `bevy_gltf` 0.20.1):
 //! - The glTF spec defines light colours as linear, Bevy reads them as sRGB. The colour is
@@ -21,6 +23,7 @@
 //!   specular highlights. The radius is reset to 0 (punctual, as the spec says).
 
 use bevy::gltf::GltfExtras;
+use bevy::light::VolumetricLight;
 use bevy::prelude::*;
 use serde::Deserialize;
 
@@ -61,6 +64,8 @@ pub struct ShadowCandidate;
 struct LightExtras {
     shadows: Option<bool>,
     flicker: Option<FlickerValue>,
+    #[serde(default)]
+    volumetric: bool,
 }
 
 /// `"flicker": "candle"`, or the older `"flicker": true` (= candle).
@@ -147,6 +152,9 @@ fn configure_new_lights(
         if hints.shadows.unwrap_or(default_shadows) {
             light.insert(ShadowCandidate);
         }
+        if hints.volumetric {
+            light.insert(VolumetricLight);
+        }
         if let Some(pattern) = hints.flicker.as_ref().and_then(FlickerValue::pattern) {
             light.insert(Flicker::new(pattern, entity));
         }
@@ -228,8 +236,11 @@ mod tests {
 
     #[test]
     fn parses_shadow_and_flicker_extras() {
-        let hints = parse_extras(r#"{ "shadows": false, "flicker": "fluorescent", "x": 1 }"#);
+        let hints = parse_extras(
+            r#"{ "shadows": false, "flicker": "fluorescent", "volumetric": true, "x": 1 }"#,
+        );
         assert_eq!(hints.shadows, Some(false));
+        assert!(hints.volumetric);
         assert_eq!(
             hints.flicker.and_then(|f| f.pattern()),
             Some(FlickerPattern::Fluorescent)

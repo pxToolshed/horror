@@ -1,16 +1,18 @@
 //! Image pipeline and mood (milestone plan "Atmosphere").
 //!
-//! - `settings`: HDR, tonemapping, anti-aliasing, debanding, shadow quality, bloom and SSAO for every 3D camera. The values
+//! - `settings`: HDR, tonemapping, anti-aliasing, debanding, shadow quality, bloom, SSAO and volumetric fog for every 3D camera. The values
 //!   live in `assets/settings/render.ron` and are picked up immediately in dev builds whenever
 //!   the file changes.
 //! - `exposure`: fixed exposure per zone (`ExposureZone`) with a smooth blend when switching
 //!   zones (feels like eye adaptation but stays fully controllable).
 //! - `textures`: default sampler for the retro pixel look ([`pixel_art_sampler`]).
-//! - `zones`: box volumes from upstruct that override exposure and ambient light.
+//! - `zones`: box volumes from upstruct that override exposure, ambient light and distance fog.
 //! - `ambient`: ambient light per zone, blended like the exposure.
 //! - `lights`: corrections for glTF lights, shadow candidates and the shadow budget.
 //! - `flicker`: flickering lights whose lamp glow flickers along.
 //! - `probes`: baked indirect light (irradiance volumes, reflection probes) from upstruct.
+//! - `distance_fog`: base haze per zone, blended like the exposure.
+//! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
 //! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
@@ -19,6 +21,7 @@
 use bevy::prelude::*;
 
 mod ambient;
+mod distance_fog;
 mod emissive;
 mod exposure;
 mod flicker;
@@ -26,6 +29,7 @@ mod lights;
 mod probes;
 mod settings;
 mod textures;
+mod volumetric;
 mod zones;
 
 pub use settings::RenderSettings;
@@ -46,5 +50,7 @@ pub(super) fn plugin(app: &mut App) {
         flicker::plugin,
         emissive::plugin,
         probes::plugin,
+        distance_fog::plugin,
+        volumetric::plugin,
     ));
 }
