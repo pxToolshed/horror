@@ -2,13 +2,17 @@
 //!
 //! - F1: Kollisionsformen anzeigen (`physics_debug`)
 //! - F3: Stats-Overlay ein/aus (`stats_overlay`)
+//! - F4: inspector for the render settings (`inspector`)
+//! - F5: cycle tonemappers, F6: toggle SMAA/MSAA (`render_compare`)
 //! - F12: Screenshot nach `screenshots/` (`screenshot`)
 //! - BRP-Server für Claude/MCP auf Port 15702 (`remote`)
 
 use bevy::prelude::*;
 
+mod inspector;
 mod physics_debug;
 mod remote;
+mod render_compare;
 mod screenshot;
 mod stats_overlay;
 
@@ -18,5 +22,7 @@ pub(super) fn plugin(app: &mut App) {
         physics_debug::plugin,
         screenshot::plugin,
         stats_overlay::plugin,
+        inspector::plugin,
+        render_compare::plugin,
     ));
 }

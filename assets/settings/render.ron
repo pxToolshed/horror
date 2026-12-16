@@ -1,0 +1,23 @@
+// Render settings for all 3D cameras (src/atmosphere/settings.rs).
+// In dev builds every saved change is applied immediately.
+(
+    // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
+    // In dev builds F5 cycles through them live.
+    tonemapping: TonyMcMapface,
+
+    // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
+    // Msaa4 rules out SSAO (coming in M5). In dev builds F6 toggles SMAA and MSAA.
+    anti_aliasing: Smaa(High),
+
+    // Fine noise against banding in dark gradients.
+    deband: true,
+
+    exposure: (
+        // Exposure outside of exposure zones. Higher = darker image.
+        // Reference values: 7 indoor, 9.7 Blender default, 12 overcast, 15 sunlight.
+        default_ev100: 9.7,
+        // Seconds to adapt when moving into brighter or darker zones.
+        adapt_to_brighter_secs: 1.5,
+        adapt_to_darker_secs: 4.0,
+    ),
+)

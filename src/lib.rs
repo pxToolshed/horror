@@ -6,6 +6,7 @@
 
 use bevy::prelude::*;
 
+mod atmosphere;
 #[cfg(feature = "dev")]
 mod dev_tools;
 mod level;
@@ -20,6 +21,7 @@ impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
             third_party::plugin,
+            atmosphere::plugin,
             level::plugin,
             models::plugin,
             player::plugin,
