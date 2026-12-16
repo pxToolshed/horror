@@ -5,7 +5,8 @@ use bevy::prelude::*;
 
 mod avian;
 mod enhanced_input;
+mod mipmaps;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_plugins((avian::plugin, enhanced_input::plugin));
+    app.add_plugins((avian::plugin, enhanced_input::plugin, mipmaps::plugin));
 }
