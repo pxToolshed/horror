@@ -10,6 +10,8 @@
 //! - `shadows`: whether the light may cast shadows at all. Whether it currently does is decided
 //!   by the shadow budget: only the `max_point_shadows` / `max_spot_shadows` candidates closest
 //!   to the camera get shadows (and contact shadows). Directional lights are not budgeted.
+//!   Without the key, glTF lights use the defaults below (glTF itself has no shadow field and
+//!   Bevy imports every light without shadows); lights spawned in code keep their own setting.
 //! - `flicker`: see `flicker`.
 //!
 //! Corrections to Bevy's glTF light import (checked in `bevy_gltf` 0.20.1):
@@ -28,6 +30,12 @@ use super::flicker::{Flicker, FlickerPattern};
 /// A shadow candidate that currently casts shadows only loses its place to another candidate
 /// that is at least this much closer (meters). Avoids shadows toggling back and forth.
 const BUDGET_HYSTERESIS: f32 = 2.0;
+
+/// Whether a glTF light without a `shadows` key may cast shadows. Spot and directional lights
+/// are the typical shadow casters; point lights need six shadow maps each, so they opt in.
+const GLTF_DEFAULT_SHADOWS_POINT: bool = false;
+const GLTF_DEFAULT_SHADOWS_SPOT: bool = true;
+const GLTF_DEFAULT_SHADOWS_DIRECTIONAL: bool = true;
 
 /// Assigns only on change, so Bevy's change detection doesn't fire every frame.
 macro_rules! set_if_changed {
@@ -108,28 +116,35 @@ fn configure_new_lights(
             .map(|extras| parse_extras(&extras.value))
             .unwrap_or_default();
 
-        let authored_shadows = if let Some(light) = point.as_deref_mut() {
+        // Shadow setting when the extras don't say: type default for glTF, else as spawned.
+        let default_shadows = if let Some(light) = point.as_deref_mut() {
             if from_gltf {
                 light.color = reinterpret_as_linear(light.color);
+                GLTF_DEFAULT_SHADOWS_POINT
+            } else {
+                light.shadow_maps_enabled
             }
-            light.shadow_maps_enabled
         } else if let Some(light) = spot.as_deref_mut() {
             if from_gltf {
                 light.color = reinterpret_as_linear(light.color);
                 light.radius = 0.0;
+                GLTF_DEFAULT_SHADOWS_SPOT
+            } else {
+                light.shadow_maps_enabled
             }
-            light.shadow_maps_enabled
         } else if let Some(light) = directional.as_deref_mut() {
             if from_gltf {
                 light.color = reinterpret_as_linear(light.color);
+                GLTF_DEFAULT_SHADOWS_DIRECTIONAL
+            } else {
+                light.shadow_maps_enabled
             }
-            light.shadow_maps_enabled
         } else {
             continue;
         };
 
         let mut light = commands.entity(entity);
-        if hints.shadows.unwrap_or(authored_shadows) {
+        if hints.shadows.unwrap_or(default_shadows) {
             light.insert(ShadowCandidate);
         }
         if let Some(pattern) = hints.flicker.as_ref().and_then(FlickerValue::pattern) {
@@ -253,5 +268,47 @@ mod tests {
     fn gltf_light_colour_is_reinterpreted_as_linear() {
         let color = reinterpret_as_linear(Color::srgb(0.5, 0.25, 1.0)).to_linear();
         assert_eq!((color.red, color.green, color.blue), (0.5, 0.25, 1.0));
+    }
+
+    #[test]
+    fn gltf_lights_without_shadow_key_use_type_defaults() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_systems(Update, configure_new_lights);
+        let world = app.world_mut();
+        let root = world.spawn(WorldAssetRoot::default()).id();
+        let spawn_in_node = |world: &mut World, light: fn(&mut EntityWorldMut)| {
+            let node = world.spawn(ChildOf(root)).id();
+            let mut entity = world.spawn(ChildOf(node));
+            light(&mut entity);
+            entity.id()
+        };
+        let spot = spawn_in_node(world, |e| {
+            e.insert(SpotLight::default());
+        });
+        let point = spawn_in_node(world, |e| {
+            e.insert(PointLight::default());
+        });
+        let opted_in_point = spawn_in_node(world, |e| {
+            e.insert(PointLight::default());
+        });
+        let node = world
+            .entity(opted_in_point)
+            .get::<ChildOf>()
+            .unwrap()
+            .parent();
+        world.entity_mut(node).insert(GltfExtras {
+            value: r#"{ "shadows": true }"#.into(),
+        });
+        // Spawned in code, outside of glTF: keeps its own (off) setting.
+        let code_spot = world.spawn(SpotLight::default()).id();
+        app.update();
+
+        let world = app.world();
+        let candidate = |entity: Entity| world.entity(entity).contains::<ShadowCandidate>();
+        assert!(candidate(spot));
+        assert!(!candidate(point));
+        assert!(candidate(opted_in_point));
+        assert!(!candidate(code_spot));
     }
 }
