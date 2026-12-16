@@ -1,0 +1,148 @@
+---
+name: upstruct-game-level
+description: Build a game level (rooms, props, lights, zones, fog, particles, decals, spawn points) in the UpStruct editor through its MCP tools and export it as a .glb for a Bevy game. Use when asked to build, light, dress or export a level, a room or an atmosphere in UpStruct.
+---
+
+# Building a game level in UpStruct
+
+UpStruct is a low-poly editor driven by commands: everything is built from
+parametric primitives, booleans, components and markers through the
+`execute` tool. This skill is about *how to work well*; the exact fields of
+every command live in the server, not here.
+
+## Ground rules
+
+- **Look things up, do not guess.** Before using a feature, call `guide`
+  with its topic; before a command you have not used in this session, call
+  `help` with its type. The server is the source of truth: if this skill
+  and `guide` or `help` disagree, follow the server.
+- Read at the start: `guide` topics `conventions`, `levels`, `atmosphere`,
+  `components` and `collision`.
+- Metres and degrees, Y up, front faces +Z. Primitives are centred on
+  their position: a wall 3 m high stands on the ground at y = 1.5. A
+  child's position is in its parent's coordinates.
+- Small steps: one room, one component or one group of markers per
+  `execute`, then check it. A `batch` is one undo step, all or nothing.
+- Unsure? `"dry_run": true` first. Before a risky step, `checkpoint`;
+  `jump_to` goes back. `save` after every finished part: unsaved work
+  lives only in the app.
+- Read every result: `nodes` with world bounds, `warnings`, `hints`.
+  Fix what they report before the next step.
+
+## Project conventions for the game
+
+These are choices of the game, not UpStruct defaults. Set them first.
+
+- **Texel density 32** (`update_snap` with `texel_density`). UpStruct's
+  default is 16; the game expects 32 and reads it from the scene extras.
+- **Game camera** with `set_lighting`: exposure (EV100) and ambient
+  brightness as the game's default camera uses them. These are written to
+  the scene extras for the game to copy.
+- **Glow is in nits** (`emission` on the material): faint glow 50 to 200,
+  lamp shade or tube about 3,000, bare bulb about 20,000.
+- **A glowing surface lights nothing.** Every lamp is a **component** with
+  the glowing mesh **and** a light node inside. Put `flicker` on the
+  component root, never on the light inside, so instances can override
+  it.
+- **Opacity below 1 only for real translucency** (glass, liquids).
+  Grates, fences, leaves and broken windows are holes (painted `"hole"`
+  or in a tile).
+- **Static level geometry collides as `mesh`**, props as `hull` or
+  `box`, characters not at all (the game gives them a capsule).
+- **Things that animate on their own** (doors, shutters) go at the top
+  level of the scene, one node each, so their clips move only them.
+- **Game keys are not invented.** Use the keys the `atmosphere` and
+  `levels` topics list. Gameplay properties (`spawn`, `interact`, ...) must
+  be names the game actually reads: ask, or read the game's docs, before
+  adding new ones.
+
+## Workflow
+
+1. **Plan on paper first.** Write down the rooms with their sizes and
+   positions in metres, where the player enters, the light sources and the
+   mood of each area (bright, dim, dark, foggy). A level that is planned
+   in numbers needs far fewer fixes.
+2. **Set up.** `new` (or `open`), the project conventions above, then all
+   materials with `add_material` (ids from 0). Add materials before
+   objects.
+3. **Shell.** Floors, walls and ceilings per room, openings as child
+   forms with `"op": "difference"`, deeper than the wall so they cut
+   through. One room per `execute`. Check with `render` (`views: ["top",
+   "iso"]`, `xray: true` for cut-outs) and `evaluate` (a working cut-out
+   makes the volume smaller).
+4. **Repeated things are components.** Lamps, pillars, crates, shelves,
+   doors: build once as a component, place instances. Rows of equal
+   things are a `repeat`. A component must exist before the `add` that
+   places its instances: use two `execute` calls.
+5. **Lights.** Lamp components with mesh + light; a weak directional
+   light for moon or sun if the level has outside areas. Spots and suns
+   shine along the node's −Z: `"rotation": [-90, 0, 0]` points down.
+   Point lights with shadows are expensive: give shadows only to the
+   lights that matter.
+6. **Atmosphere markers.** Box markers with the keys from the
+   `atmosphere` topic:
+   - a **zone** per area with its own mood; overlapping zones need a
+     higher `zone_priority` for the inner one;
+   - at most one **fog volume** per room (they cost per pixel);
+   - **particles** and **decals** where the story wants them (a decal
+     box projects along its −Z: rotate −90° about X for a floor);
+   - one **sky** marker for the level, and **spawn** and other gameplay
+     markers.
+7. **Collision.** `update` (one `node` per command) with `collision` on
+   the level geometry and props (see conventions). Objects, instances,
+   components and terrains collide; groups do not (the command refuses):
+   make a multi-part prop a component and set it there. Markers and
+   lights never collide.
+8. **Check** (next section), fix, `save`.
+9. **Export** with `export` to a `.glb`: `collision_hints: "extras"` for
+   Bevy (which also turns on mipmap-friendly textures), and
+   `repeat_textures: true` when the export reports that the atlas is too
+   large (common for whole levels at 32 texels per metre). `remember`
+   with `on_save` keeps a running game with hot reload up to date.
+
+## Checks before export
+
+Work through this list and fix what fails:
+
+- [ ] Texel density 32 and the game camera were set in the first step
+      (`update_snap`, `set_lighting`); the export writes both into the
+      scene extras.
+- [ ] `evaluate`: no object fails; cut-outs reduce volumes; `hints` is
+      empty or understood.
+- [ ] `overlaps`: no prop sinks into a wall or floor by mistake.
+- [ ] `find_nodes` with `property` for every key you used
+      (`zone_priority`, `fog_density`, `flicker`, `spawn`, ...): every
+      marker is there, once, with the intended values. `get_node` shows
+      an instance's `component_properties`.
+- [ ] Every lamp: glowing mesh **and** light in the same component;
+      `flicker` on the component root.
+- [ ] **Lit check from inside**, per zone: `render` with `"lit": true`
+      and a `camera` at eye height (about 1.7 m) inside the zone, looking
+      into the room. The answer names the zone the camera is in; if it
+      says "no zone", the marker does not cover that spot. A dark level
+      at the default exposure looks black: compare with the zone's own
+      exposure, not the project's.
+- [ ] Nothing important is only judged in the preview: sky, particles,
+      decals, colour grading, vignette, flicker and volumetric light are
+      not shown by `render` and must be checked in the game.
+- [ ] `save`, then `export`. Read the export result: renamed nodes,
+      warnings, refusals with their reason.
+
+## Pitfalls seen in practice
+
+- Instances added in the same `add` as their component are refused: add
+  the component first.
+- `flicker` on the light *inside* a lamp component wins over every
+  instance; per-lamp variation needs it on the component root.
+- The framed `render` views look from outside; zones only apply when the
+  `camera` is placed inside them.
+- A glow below about 200 nits barely shows at a normal exposure; a 35 cd
+  bulb lights little in a large room. Check lit before raising values
+  blindly.
+- Light baking (irradiance volumes, reflection probes) is not built yet:
+  probe keys are plain file names the game has to provide.
+- Relative paths follow the open project file: after `save` to
+  `levels/cellar.upstruct`, `export` to `cellar.glb` lands in `levels/`,
+  and `levels/cellar.glb` would land in `levels/levels/`.
+- Large batches built blind hide their mistakes; a step that creates more
+  than 25 nodes gets a warning for a reason.
