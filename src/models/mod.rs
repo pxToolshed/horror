@@ -12,6 +12,7 @@ use serde::Deserialize;
 use collision::MeshCollision;
 
 mod collision;
+mod hints;
 mod placement;
 #[cfg(feature = "dev")]
 mod showcase;
@@ -24,7 +25,7 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 /// Wie ein Modell kollidiert.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Reflect)]
 pub enum Collision {
     /// Exakte Form aus den Dreiecken des Modells. Gut für Wände, Böden, Felsen.
     #[default]

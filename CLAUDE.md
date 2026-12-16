@@ -33,8 +33,9 @@ auf Deutsch, Bezeichner auf Englisch.
 - Einheiten: Meter, Sekunden, Radiant. Y ist oben, vorne ist -Z.
 - Konstanten für Tuning-Werte oben im Modul.
 - Assets in `assets/`; Modelle aus dem Projekt upstruct landen in `assets/models/`. Wo sie stehen,
-  bestimmt `assets/levels/*.placements.ron` (Daten statt Code). Kollision erzeugt
-  `models/collision.rs` selbst, weil upstruct Meshes ohne Index-Puffer exportiert.
+  bestimmt `assets/levels/*.placements.ron` (Daten statt Code). Kollision baut
+  `models/collision.rs`: pro Knoten aus den upstruct-`extras` (`mesh`/`hull`/`box`, Export-Modus
+  „Extras (Bevy)“), sonst für das ganze Modell laut Platzierungsdatei (Standard: exakt).
 
 ## Skills
 
