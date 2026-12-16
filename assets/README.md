@@ -1,6 +1,6 @@
 # assets
 
-Hier landen die Spiel-Assets (Modelle, Texturen, Sounds). Bevy lädt Dateien
-relativ zu diesem Ordner, z. B. `asset_server.load("models/door.glb")`.
+Game assets (models, textures, sounds) live here. Bevy loads files relative to this folder,
+e.g. `asset_server.load("models/door.glb")`.
 
-Die Modelle werden später mit dem Projekt *upstruct* erstellt und hierher exportiert.
+Models are made in the *upstruct* project and exported here.

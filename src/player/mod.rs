@@ -1,9 +1,9 @@
-//! Spielfigur aus der Ich-Perspektive: physikbasierter Controller (Tnua + Avian),
-//! Eingaben über bevy_enhanced_input und eine Kamera auf Augenhöhe.
+//! Player character: physics-based controller (Tnua + Avian), input through
+//! bevy_enhanced_input, a first-person camera at eye height and a prototype iso view.
 //!
-//! - `input`: Aktionen und Tastenbelegung
-//! - `movement`: übersetzt Eingaben in Befehle für den Tnua-Controller
-//! - `camera`: Mausblick, Augenhöhe beim Ducken, Mauszeiger fangen
+//! - `input`: actions and key bindings
+//! - `movement`: turns input into commands for the Tnua controller
+//! - `camera`: mouse look, eye height while crouching, cursor grab
 //! - `view`: prototype toggle between first person and an isometric view (V), placeholder body
 //! - `iso_camera`: iso camera follow and mouse aim
 //! - `occlusion`: walls between iso camera and player turn see-through
@@ -23,15 +23,17 @@ mod view;
 
 use camera::PlayerCamera;
 use input::player_actions;
+// Only the dev tools (overlay, inspector) read these from outside the player module.
+#[cfg(feature = "dev")]
 pub use view::{IsoCameraSettings, ViewMode};
 
-// Körpermaße in Metern. Die Kapsel schwebt über dem Boden (Tnua-Prinzip), dadurch
-// werden kleine Stufen automatisch überwunden.
+// Body dimensions in metres. The capsule floats above the ground (Tnua's approach), so
+// small steps are climbed automatically.
 const CAPSULE_RADIUS: f32 = 0.3;
 const CAPSULE_HALF_LENGTH: f32 = 0.35;
-/// Abstand Kapselmitte zum Boden im Stand. Muss größer sein als Radius + halbe Länge.
+/// Distance from capsule centre to ground when standing. Must exceed radius + half length.
 const FLOAT_HEIGHT: f32 = 1.0;
-/// Wie weit die Kapsel beim Ducken absinkt.
+/// How far the capsule sinks when crouching.
 const CROUCH_OFFSET: f32 = -0.3;
 const WALK_SPEED: f32 = 2.5;
 const CROUCH_SPEED: f32 = 1.2;
@@ -50,13 +52,13 @@ pub(super) fn plugin(app: &mut App) {
     .add_systems(Startup, spawn_player);
 }
 
-/// Markiert die Spielfigur.
+/// Marks the player character.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 pub struct Player;
 
-/// Blickrichtung in Radiant. Der Körper selbst dreht sich nicht (Rotation gesperrt),
-/// nur die Kamera; die Bewegung richtet sich nach `yaw`.
+/// View direction in radians. The body itself does not rotate (rotation locked),
+/// only the camera does; movement follows `yaw`.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 pub struct LookAngles {
@@ -64,7 +66,7 @@ pub struct LookAngles {
     pub pitch: f32,
 }
 
-/// Bewegungsarten, die der Tnua-Controller ausführen kann.
+/// Movements the Tnua controller can perform.
 #[derive(TnuaScheme)]
 #[scheme(basis = TnuaBuiltinWalk)]
 pub enum ControlScheme {
@@ -78,11 +80,11 @@ fn spawn_player(mut commands: Commands) {
         LookAngles
         Visibility
         Transform::from_translation(SPAWN_POINT)
-        // Physik: dynamischer Körper, der nicht umkippen kann
+        // Physics: a dynamic body that cannot tip over
         RigidBody::Dynamic
         Collider::capsule(CAPSULE_RADIUS, CAPSULE_HALF_LENGTH * 2.0)
         LockedAxes::ROTATION_LOCKED
-        // Glättet die Darstellung zwischen den festen Physik-Schritten
+        // Smooths rendering between fixed physics steps
         TransformInterpolation
         // Controller
         TnuaController<ControlScheme>

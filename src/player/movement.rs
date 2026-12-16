@@ -1,4 +1,4 @@
-//! Übersetzt die Eingaben in Befehle für den Tnua-Controller.
+//! Turns input into commands for the Tnua controller.
 
 use bevy::prelude::*;
 use bevy_enhanced_input::prelude::*;
@@ -24,7 +24,7 @@ fn feed_controller(
 
     let crouching = ***crouch;
     let input = movement.clamp_length_max(1.0);
-    // Eingabe relativ zur Blickrichtung: y ist vorwärts (-Z in Bevy).
+    // Input relative to the view direction: y is forward (-Z in Bevy).
     // In the iso view relative to the camera instead (W = up on screen), aiming is separate.
     let local = Vec3::new(input.x, 0.0, -input.y);
     let yaw = match *view {

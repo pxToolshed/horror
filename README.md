@@ -1,42 +1,44 @@
 # horror
 
-Langsames First-Person-Horrorspiel mit [Bevy](https://bevy.org) 0.20. Die 3D-Assets entstehen im Projekt *upstruct*.
+Slow first-person horror game built with [Bevy](https://bevy.org) 0.20. The 3D assets are made in the *upstruct* project.
 
-## Starten
+## Running
 
 ```sh
-cargo run --features dev   # Entwicklung: schnelleres Kompilieren, Asset-Hot-Reload, Debug-Tools
-cargo run                  # ohne Dev-Features
+cargo run --features dev   # development: faster compiles, asset hot reload, debug tools
+cargo run                  # without dev features
 ```
 
-## Steuerung
+## Controls
 
-| Taste | Aktion |
+| Key | Action |
 | --- | --- |
-| Linksklick | Maus fangen |
-| Escape | Maus freigeben |
-| WASD / linker Stick | Gehen |
-| Maus | Umschauen |
-| Strg links / C | Ducken |
-| F1 (nur `dev`) | Kollisionsformen anzeigen |
-| F3 (nur `dev`) | Stats-Overlay ein/aus |
-| F12 (nur `dev`) | Screenshot nach `screenshots/` |
+| Left click | Grab the mouse |
+| Escape | Release the mouse |
+| WASD / left stick | Walk |
+| Mouse | Look around |
+| Left Ctrl / C | Crouch |
+| F1 (`dev` only) | Show collision shapes |
+| F3 (`dev` only) | Toggle the stats overlay |
+| F12 (`dev` only) | Screenshot to `screenshots/` |
 
-## Struktur
+## Structure
 
-- `src/main.rs`: nur `DefaultPlugins` + `GamePlugin`
-- `src/lib.rs`: `GamePlugin` bündelt die Feature-Plugins
-- `src/third_party/`: Avian, Tnua-Backend, Enhanced Input
-- `src/player/`: Spielfigur (`input`, `movement`, `camera`)
-- `src/level.rs`: Testraum (Rampe, Treppe, niedriger Durchgang)
-- `src/models/`: Modelle aus upstruct: Platzierung, Kollision, Vorschau neuer Modelle (Dev-Build)
-- `src/dev_tools/`: Debug-Hilfen (Kollisionsformen, Stats-Overlay), nur mit `--features dev`
+- `src/main.rs`: only `DefaultPlugins` + `GamePlugin`
+- `src/lib.rs`: `GamePlugin` bundles the feature plugins
+- `src/third_party/`: Avian, Tnua backend, Enhanced Input
+- `src/player/`: player character (`input`, `movement`, `camera`)
+- `src/level.rs`: test room (ramp, stairs, low passage)
+- `src/models/`: models from upstruct: placement, collision, preview of new models (dev builds)
+- `src/dev_tools/`: debugging aids (collision shapes, stats overlay), only with `--features dev`
 
-Details zu den Konventionen stehen in `CLAUDE.md`.
+Conventions are described in `CLAUDE.md`.
 
-## Modelle platzieren
+## Placing models
 
-1. Modell aus upstruct nach `assets/models/` exportieren. Im Dev-Build erscheint es sofort in einer Vorschau-Reihe.
-2. In `assets/levels/test_room.placements.ron` eintragen (Position in Metern, Drehung in Grad, Größe, Kollision).
-   Beim Speichern wird das Level im Dev-Build neu aufgebaut.
-3. Kollision: `Mesh` (exakt, Standard), `Hull` (vereinfacht), `None` (keine).
+1. Export the model from upstruct to `assets/models/`. In dev builds it shows up right away in a preview row.
+2. Add it to `assets/levels/test_room.placements.ron` (position in metres, rotation in degrees, scale, collision).
+   Saving the file rebuilds the level in dev builds.
+3. Collision: export from upstruct with "Extras (Bevy)" to set it per part (`mesh`, `hull`, `box`).
+   Without those hints the placement file decides for the whole model: `Mesh` (exact, default),
+   `Hull` (simplified), `None`.

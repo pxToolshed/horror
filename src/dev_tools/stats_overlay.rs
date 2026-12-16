@@ -1,6 +1,6 @@
-//! Stats-Overlay oben links: Performance und Zustand der Spielfigur. F3 blendet es aus.
+//! Stats overlay in the top left: performance and player state. F3 hides it.
 //!
-//! Neue Werte: eine Zeile in `update_overlay` ergänzen.
+//! New values: add a line in `update_overlay`.
 
 use std::collections::VecDeque;
 use std::fmt::Write;
@@ -18,7 +18,7 @@ use bevy_tnua::prelude::*;
 use crate::atmosphere::{ExposureAdaptation, RenderSettings};
 use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, Player, ViewMode};
 
-/// Wie oft der Text aktualisiert wird; jedes Frame wäre unlesbar.
+/// How often the text is refreshed; every frame would be unreadable.
 const REFRESH_INTERVAL: Duration = Duration::from_millis(100);
 const FONT_SIZE: f32 = 14.0;
 /// Frames kept for the "1 % low" value (about 15 s at 60 FPS).
@@ -27,8 +27,8 @@ const FRAME_HISTORY: usize = 1000;
 const GPU_PASSES_SHOWN: usize = 5;
 
 pub(super) fn plugin(app: &mut App) {
-    // Andere Dev-Tools (z. B. `remote`) bringen die Diagnose-Plugins evtl. schon mit;
-    // doppelt hinzufügen würde abstürzen.
+    // Other dev tools (e.g. `remote`) may already bring the diagnostics plugins;
+    // adding them twice would panic.
     if !app.is_plugin_added::<FrameTimeDiagnosticsPlugin>() {
         app.add_plugins(FrameTimeDiagnosticsPlugin::default());
     }
@@ -80,7 +80,7 @@ fn record_frame_time(time: Res<Time<Real>>, mut times: ResMut<FrameTimes>) {
 
 fn spawn_overlay(mut commands: Commands) {
     commands.spawn((
-        Name::new("Stats-Overlay"),
+        Name::new("Stats overlay"),
         StatsOverlay,
         Text::default(),
         TextFont {
@@ -135,8 +135,8 @@ fn update_overlay(
 
     let horizontal_speed = velocity.with_y(0.0).length();
     let grounded = match controller.is_airborne() {
-        Ok(false) => "am Boden",
-        Ok(true) => "in der Luft",
+        Ok(false) => "grounded",
+        Ok(true) => "airborne",
         Err(_) => "?",
     };
     let crouching = matches!(
@@ -183,7 +183,7 @@ fn update_overlay(
     );
     let _ = writeln!(
         text,
-        "Tempo    {horizontal_speed:>6.2} m/s  (vertikal {:+.2})",
+        "Speed    {horizontal_speed:>6.2} m/s  (vertical {:+.2})",
         velocity.y
     );
     let _ = writeln!(
@@ -194,14 +194,14 @@ fn update_overlay(
     let _ = writeln!(text, "View     {:?} (V)", *view);
     let _ = writeln!(
         text,
-        "Blick    {:>6.0} / {:.0} Grad",
+        "Look     {:>6.0} / {:.0} deg",
         look.yaw.to_degrees().rem_euclid(360.0),
         look.pitch.to_degrees()
     );
     let _ = writeln!(
         text,
-        "Zustand  {grounded}{}",
-        if crouching { ", geduckt" } else { "" }
+        "State    {grounded}{}",
+        if crouching { ", crouching" } else { "" }
     );
     let _ = write!(
         text,

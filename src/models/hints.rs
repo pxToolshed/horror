@@ -1,6 +1,6 @@
-//! Kollisionsangaben, die upstruct im Export-Modus „Extras (Bevy)“ als glTF-`extras` an
-//! Knoten schreibt. Bevy legt sie als [`GltfExtras`](bevy::gltf::GltfExtras) (JSON-Text) auf
-//! die Entity des Knotens.
+//! Collision hints that upstruct writes as glTF `extras` on nodes in the "Extras (Bevy)"
+//! export mode. Bevy puts them on the node's entity as [`GltfExtras`](bevy::gltf::GltfExtras)
+//! (JSON text).
 //!
 //! ```json
 //! { "collision": "mesh" }
@@ -11,14 +11,14 @@
 use bevy::prelude::*;
 use serde::Deserialize;
 
-/// Kollision eines glTF-Knotens laut upstruct.
+/// Collision of a glTF node according to upstruct.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum CollisionHint {
-    /// Exakte Dreiecke der Meshes des Knotens selbst (nicht seiner Unterknoten).
+    /// Exact triangles of the node's own meshes (not of its child nodes).
     Mesh,
-    /// Eine konvexe Hülle um alle Meshes des Knotens und seiner Unterknoten.
+    /// One convex hull around all meshes of the node and its child nodes.
     Hull,
-    /// Quader in Knoten-Koordinaten: Mittelpunkt und volle Kantenlängen in Metern.
+    /// Cuboid in node coordinates: centre and full edge lengths in metres.
     Box { center: Vec3, size: Vec3 },
 }
 
@@ -30,14 +30,14 @@ enum Raw {
     Box { center: [f32; 3], size: [f32; 3] },
 }
 
-/// Liest die Kollisionsangabe aus dem `extras`-JSON eines Knotens.
-/// `None`, wenn der Knoten keine (oder eine unbekannte) Angabe hat.
+/// Reads the collision hint from a node's `extras` JSON.
+/// `None` if the node has no (or an unknown) hint.
 pub(super) fn parse(json: &str) -> Option<CollisionHint> {
-    // Unbekannte Schlüssel ignorieren; fehlt `collision`, hat der Knoten keine Kollision.
+    // Ignore unknown keys; without `collision` the node has no collision.
     let extras: serde_json::Value = match serde_json::from_str(json) {
         Ok(extras) => extras,
         Err(error) => {
-            warn!("glTF-extras nicht lesbar ({error}): {json}");
+            warn!("unreadable glTF extras ({error}): {json}");
             return None;
         }
     };
@@ -45,7 +45,7 @@ pub(super) fn parse(json: &str) -> Option<CollisionHint> {
     let raw: Raw = match serde_json::from_value(extras) {
         Ok(raw) => raw,
         Err(error) => {
-            warn!("Unbekannte Kollisionsangabe ({error}): {json}");
+            warn!("unknown collision hint ({error}): {json}");
             return None;
         }
     };

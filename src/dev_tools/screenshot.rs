@@ -1,4 +1,4 @@
-//! F12 speichert einen Screenshot nach `screenshots/` (nicht im Git).
+//! F12 saves a screenshot to `screenshots/` (not in git).
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};

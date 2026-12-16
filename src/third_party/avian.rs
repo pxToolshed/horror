@@ -5,8 +5,8 @@ use bevy_tnua_avian3d::prelude::*;
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
         PhysicsPlugins::default(),
-        // Verbindet Tnua mit Avian. Der Controller selbst wird im Player-Modul registriert,
-        // weil er an dessen Steuerungsschema gebunden ist.
+        // Connects Tnua to Avian. The controller itself is registered in the player module
+        // because it is tied to its control scheme.
         TnuaAvian3dPlugin::new(FixedUpdate),
     ));
 }

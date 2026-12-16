@@ -1,5 +1,5 @@
-//! Konfiguration externer Crates an einer Stelle. Feature-Module nutzen deren Typen,
-//! registrieren die Plugins aber nicht selbst.
+//! Configuration of external crates in one place. Feature modules use their types
+//! but do not register the plugins themselves.
 
 use bevy::prelude::*;
 

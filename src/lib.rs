@@ -1,8 +1,8 @@
-//! Spiellogik. `main.rs` fügt nur `DefaultPlugins` und [`GamePlugin`] hinzu, damit Tests
-//! das Spiel (oder einzelne Feature-Plugins) mit `MinimalPlugins` aufbauen können.
+//! Game logic. `main.rs` only adds `DefaultPlugins` and [`GamePlugin`], so tests can build
+//! the game (or single feature plugins) with `MinimalPlugins`.
 //!
-//! Aufbau: ein Plugin pro Feature-Modul (`fn plugin(app: &mut App)`), Drittanbieter-Crates
-//! gebündelt in `third_party`, Entwicklungs-Werkzeuge nur mit dem Feature `dev`.
+//! Layout: one plugin per feature module (`fn plugin(app: &mut App)`), third-party crates
+//! bundled in `third_party`, development tools only with the `dev` feature.
 
 use bevy::prelude::*;
 
@@ -21,7 +21,7 @@ mod models;
 mod player;
 mod third_party;
 
-/// Bündelt alle Plugins des Spiels.
+/// Bundles all plugins of the game.
 pub struct GamePlugin;
 
 impl Plugin for GamePlugin {

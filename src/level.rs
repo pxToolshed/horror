@@ -1,5 +1,5 @@
-//! Testraum zum Ausprobieren des Controllers: Boden, Wände, Rampe, Stufen und ein
-//! niedriger Durchgang zum Ducken. Wird später durch echte Level ersetzt.
+//! Test room for trying out the controller: floor, walls, ramp, steps and a low
+//! passage to crouch through. Will be replaced by real levels later.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -33,7 +33,7 @@ fn spawn_test_room(
         ));
     };
 
-    // Boden und Wände (20 x 20 m, 4 m hoch)
+    // Floor and walls (20 x 20 m, 4 m high)
     block(
         Vec3::new(20.0, 0.2, 20.0),
         Transform::from_xyz(0.0, -0.1, 0.0),
@@ -48,14 +48,14 @@ fn spawn_test_room(
         block(size, Transform::from_translation(pos), &wall_mat);
     }
 
-    // Rampe (ca. 17°)
+    // Ramp (about 17°)
     block(
         Vec3::new(3.0, 0.2, 6.0),
         Transform::from_xyz(-6.0, 0.9, -3.0).with_rotation(Quat::from_rotation_x(0.3)),
         &prop_mat,
     );
 
-    // Treppe: 6 Stufen à 15 cm
+    // Stairs: 6 steps of 15 cm
     for i in 0..6 {
         let h = 0.15 * (i + 1) as f32;
         block(
@@ -65,7 +65,7 @@ fn spawn_test_room(
         );
     }
 
-    // Niedriger Durchgang (1,4 m): nur geduckt passierbar
+    // Low passage (1.4 m): only passable while crouching
     block(
         Vec3::new(3.0, 0.3, 2.0),
         Transform::from_xyz(0.0, 1.55, -6.0),
@@ -79,9 +79,9 @@ fn spawn_test_room(
         );
     }
 
-    // Licht
+    // Light
     commands.spawn((
-        Name::new("Deckenlicht"),
+        Name::new("Ceiling light"),
         PointLight {
             intensity: 600_000.0,
             range: 30.0,

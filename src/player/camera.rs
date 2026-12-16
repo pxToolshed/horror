@@ -1,4 +1,4 @@
-//! Ich-Perspektive: Mausblick, Augenhöhe (beim Ducken abgesenkt) und Mauszeiger.
+//! First-person view: mouse look, eye height (lowered while crouching) and cursor.
 //! Only active in first person (see `view`); the iso view is handled in `iso_camera`.
 
 use bevy::prelude::*;
@@ -9,10 +9,10 @@ use super::input::{Crouch, Look};
 use super::view::in_first_person;
 use super::{LookAngles, Player};
 
-/// Augenhöhe relativ zur Kapselmitte.
+/// Eye height relative to the capsule centre.
 pub(super) const EYE_OFFSET_STANDING: f32 = 0.6;
 const EYE_OFFSET_CROUCHED: f32 = 0.35;
-/// Wie schnell die Kamera der Augenhöhe folgt (höher = schneller).
+/// How quickly the camera follows the eye height (higher = faster).
 const EYE_HEIGHT_SMOOTHING: f32 = 10.0;
 const MAX_PITCH: f32 = 1.5;
 
@@ -26,7 +26,7 @@ pub(super) fn plugin(app: &mut App) {
     .add_systems(Update, grab_cursor.run_if(in_first_person));
 }
 
-/// Kamera der Spielfigur; als Kind der Spielfigur gespawnt. Used by both views.
+/// The player's camera; spawned as a child of the player. Used by both views.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 #[require(Camera3d, Transform::from_xyz(0.0, EYE_OFFSET_STANDING, 0.0))]
@@ -37,7 +37,7 @@ fn update_look_angles(
     mut angles: Single<&mut LookAngles, With<Player>>,
     cursor: Single<&CursorOptions, With<PrimaryWindow>>,
 ) {
-    // Nur umschauen, wenn der Mauszeiger im Spiel gefangen ist.
+    // Only look around while the cursor is grabbed by the game.
     if cursor.grab_mode == CursorGrabMode::None {
         return;
     }
@@ -64,7 +64,7 @@ fn apply_camera_transform(
         .smooth_nudge(&target, EYE_HEIGHT_SMOOTHING, time.delta_secs());
 }
 
-/// Linksklick fängt den Mauszeiger, Escape gibt ihn wieder frei.
+/// Left click grabs the cursor, Escape releases it.
 fn grab_cursor(
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mouse: Res<ButtonInput<MouseButton>>,
