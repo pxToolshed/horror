@@ -4,6 +4,7 @@
 //! - F5: cycle tonemappers
 //! - F6: toggle anti-aliasing between SMAA and MSAA 4x
 //! - F7: toggle shadow filtering between Gaussian and Hardware2x2
+//! - F8: toggle bloom on and off
 
 use bevy::prelude::*;
 
@@ -16,6 +17,7 @@ pub(super) fn plugin(app: &mut App) {
             cycle_tonemapping,
             toggle_anti_aliasing,
             toggle_shadow_filtering,
+            toggle_bloom,
         ),
     );
 }
@@ -45,5 +47,15 @@ fn toggle_shadow_filtering(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut
             ShadowFiltering::Hardware2x2 => ShadowFiltering::Gaussian,
         };
         info!("Shadow filtering: {:?}", settings.shadows.filtering);
+    }
+}
+
+fn toggle_bloom(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSettings>) {
+    if keys.just_pressed(KeyCode::F8) {
+        settings.bloom.enabled = !settings.bloom.enabled;
+        info!(
+            "Bloom: {}",
+            if settings.bloom.enabled { "on" } else { "off" }
+        );
     }
 }
