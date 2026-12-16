@@ -57,12 +57,17 @@ fn mark_spawn_points(
     nodes: Query<(Entity, &GltfExtras), Added<GltfExtras>>,
 ) {
     for (entity, extras) in &nodes {
-        if let Ok(SpawnExtras { spawn: Some(kind) }) = serde_json::from_str(&extras.value)
-            && kind == "player"
-        {
+        if is_player_spawn(&extras.value) {
             commands.entity(entity).insert(PlayerSpawn);
         }
     }
+}
+
+fn is_player_spawn(json: &str) -> bool {
+    matches!(
+        serde_json::from_str::<SpawnExtras>(json),
+        Ok(SpawnExtras { spawn: Some(kind) }) if kind == "player"
+    )
 }
 
 fn on_scene_ready(_ready: On<WorldInstanceReady>, mut scene_ready: ResMut<SceneReady>) {
@@ -73,7 +78,9 @@ fn release_player(
     mut commands: Commands,
     time: Res<Time<Real>>,
     scene_ready: Res<SceneReady>,
-    spawns: Query<&GlobalTransform, With<PlayerSpawn>>,
+    // Read the extras directly: the marker component may not be inserted yet in the frame
+    // the level becomes ready.
+    nodes: Query<(&GlobalTransform, &GltfExtras)>,
     mut player: Query<
         (Entity, &mut Transform, &mut LookAngles),
         (With<Player>, With<AwaitingSpawn>),
@@ -86,8 +93,13 @@ fn release_player(
     if !scene_ready.0 && !timed_out {
         return;
     }
-    if let Some(spawn) = spawns.iter().next() {
-        if spawns.iter().count() > 1 {
+    let spawns: Vec<&GlobalTransform> = nodes
+        .iter()
+        .filter(|(_, extras)| is_player_spawn(&extras.value))
+        .map(|(transform, _)| transform)
+        .collect();
+    if let Some(spawn) = spawns.first() {
+        if spawns.len() > 1 {
             warn!("Several player spawn markers; using the first");
         }
         let (_, rotation, translation) = spawn.to_scale_rotation_translation();
