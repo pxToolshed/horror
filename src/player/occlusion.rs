@@ -1,8 +1,9 @@
 //! Iso view: meshes between the camera and the player turn see-through, so walls don't hide
 //! the player (prototype, see `view`).
 //!
-//! Test: segments from the camera to a few points on the player against each mesh's world
-//! bounding box. Hits get a translucent copy of their material (one copy per source material,
+//! Test: segments from the camera to a few points on the player against each mesh's bounding
+//! box, in the mesh's own (rotated, scaled) space. A world-axis box would be far too big for
+//! rotated meshes: a tilted ramp would swallow the player standing on it. Hits get a translucent copy of their material (one copy per source material,
 //! cached); once they are out of the way, or when switching back to first person, they get their
 //! original material back. Works for the test room and for upstruct models alike, independent of
 //! colliders. Large meshes (a whole room in one mesh) fade completely; fine for a prototype.
@@ -88,10 +89,9 @@ fn fade_occluders(
         {
             continue;
         }
-        let (min, max) = world_bounds(aabb, transform);
         let blocks = segments
             .iter()
-            .any(|(start, end)| segment_hits_box(*start, *end, min, max));
+            .any(|(start, end)| segment_hits_mesh_bounds(*start, *end, aabb, transform));
 
         match (blocks, faded) {
             (true, None) => {
@@ -144,15 +144,23 @@ fn fade_copy(
     Some(handle)
 }
 
-/// Axis-aligned world bounds of a (possibly rotated or scaled) local bounding box.
-fn world_bounds(aabb: &Aabb, transform: &GlobalTransform) -> (Vec3, Vec3) {
-    let affine = transform.affine();
-    let center = affine.transform_point3a(aabb.center);
-    let m = affine.matrix3;
-    let half = m.x_axis.abs() * aabb.half_extents.x
-        + m.y_axis.abs() * aabb.half_extents.y
-        + m.z_axis.abs() * aabb.half_extents.z;
-    ((center - half).into(), (center + half).into())
+/// Does the world segment `start..end` pass through the mesh's local bounding box? The segment
+/// is moved into the mesh's space, where the box is axis-aligned and tight.
+fn segment_hits_mesh_bounds(
+    start: Vec3,
+    end: Vec3,
+    aabb: &Aabb,
+    transform: &GlobalTransform,
+) -> bool {
+    let to_local = transform.affine().inverse();
+    let min = Vec3::from(aabb.center - aabb.half_extents);
+    let max = Vec3::from(aabb.center + aabb.half_extents);
+    segment_hits_box(
+        to_local.transform_point3(start),
+        to_local.transform_point3(end),
+        min,
+        max,
+    )
 }
 
 /// Slab test: does the segment `start..end` pass through the box `min..max`?
@@ -218,13 +226,46 @@ mod tests {
         ));
     }
 
+    /// Regression: standing on the tilted ramp of the test room must not fade the ramp.
     #[test]
-    fn rotated_box_grows_world_bounds() {
-        let aabb = Aabb::from_min_max(Vec3::new(-1.0, -0.1, -0.1), Vec3::new(1.0, 0.1, 0.1));
-        let transform =
+    fn ramp_under_player_does_not_block() {
+        let size = Vec3::new(3.0, 0.2, 6.0);
+        let aabb = Aabb::from_min_max(-size / 2.0, size / 2.0);
+        let ramp = GlobalTransform::from(
+            Transform::from_xyz(-6.0, 0.9, -3.0).with_rotation(Quat::from_rotation_x(0.3)),
+        );
+        let settings = IsoCameraSettings::default();
+        let camera_offset = Quat::from_euler(EulerRot::YXZ, settings.yaw, -settings.pitch, 0.0)
+            * Vec3::Z
+            * settings.distance;
+
+        for (x, z) in [(0.0, 1.0), (1.0, -1.5), (-1.2, 2.0)] {
+            let surface = ramp.transform_point(Vec3::new(x, size.y / 2.0, z));
+            let center = surface + Vec3::Y * 1.0;
+            let camera = center + camera_offset;
+            for offset in SIGHT_POINTS {
+                let to = center + offset;
+                let end =
+                    camera + (to - camera).normalize() * (camera.distance(to) - PLAYER_CLEARANCE);
+                assert!(
+                    !segment_hits_mesh_bounds(camera, end, &aabb, &ramp),
+                    "ramp blocks at ({x}, {z})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn rotated_wall_still_blocks() {
+        let aabb = Aabb::from_min_max(Vec3::new(-5.0, 0.0, -0.1), Vec3::new(5.0, 4.0, 0.1));
+        let wall =
             GlobalTransform::from(Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)));
-        let (min, max) = world_bounds(&aabb, &transform);
-        assert!((max.z - 1.0).abs() < 1e-4 && (min.z + 1.0).abs() < 1e-4);
-        assert!((max.x - 0.1).abs() < 1e-4);
+        // Wall now runs along Z at x = 0; camera on +X looks at a player on -X.
+        assert!(segment_hits_mesh_bounds(
+            Vec3::new(10.0, 10.0, 0.0),
+            Vec3::new(-2.0, 1.0, 0.0),
+            &aabb,
+            &wall
+        ));
     }
 }
