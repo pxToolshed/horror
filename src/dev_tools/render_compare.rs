@@ -16,7 +16,7 @@ use avian3d::prelude::{SpatialQuery, SpatialQueryFilter};
 
 use crate::atmosphere::{
     AntiAliasing, CameraShock, DecalKind, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality,
-    SpawnDecal, SpawnEffect,
+    SpawnDecal, SpawnEffect, UserSettings,
 };
 use crate::player::Player;
 
@@ -33,12 +33,14 @@ pub(super) fn plugin(app: &mut App) {
             spawn_test_effect,
             spawn_test_decal,
             toggle_post_process,
+            cycle_quality,
         ),
     );
 }
 
 fn cycle_tonemapping(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<RenderSettings>) {
-    if keys.just_pressed(KeyCode::F5) {
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if keys.just_pressed(KeyCode::F5) && !shift {
         settings.tonemapping = settings.tonemapping.next();
         info!("Tonemapping: {:?}", settings.tonemapping);
     }
@@ -91,6 +93,21 @@ fn toggle_volumetric(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<Rende
             "off"
         };
         info!("Volumetric fog: {state}");
+    }
+}
+
+/// Shift+F5 cycles the quality presets like the options menu would (saved to the user
+/// settings file).
+fn cycle_quality(
+    keys: Res<ButtonInput<KeyCode>>,
+    settings: Res<RenderSettings>,
+    mut user: ResMut<UserSettings>,
+) {
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if keys.just_pressed(KeyCode::F5) && shift {
+        let quality = user.quality.unwrap_or(settings.quality).next();
+        user.quality = Some(quality);
+        info!("Quality: {quality:?}");
     }
 }
 

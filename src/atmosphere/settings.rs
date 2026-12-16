@@ -3,6 +3,8 @@
 //! Format (RON), all fields optional (defaults = values in `Default` below):
 //! ```ron
 //! (
+//!     quality: High,                // Low | Medium | High | Ultra | Custom (see `quality.rs`)
+//!     render_scale: 1.0, vsync: true, fps_limit: 0,
 //!     texel_density: 32.0,          // texels per meter of the level textures
 //!     tonemapping: TonyMcMapface,   // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
 //!     anti_aliasing: Smaa(High),    // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
@@ -46,8 +48,9 @@
 //! )
 //! ```
 //!
-//! Flow: the file is loaded as an asset; whenever it is loaded or modified its content is copied
-//! into the [`RenderSettings`] resource. Systems only read the resource, so dev tools
+//! Flow: the file is loaded as an asset; whenever it is loaded or modified, it is combined with
+//! the quality preset and the player's own settings ([`UserSettings`]) into the
+//! [`RenderSettings`] resource. Systems only read the resource, so dev tools
 //! (comparison keys, inspector) can override values at runtime until the file is saved again.
 
 use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
@@ -66,17 +69,22 @@ use bevy::prelude::*;
 use serde::Deserialize;
 use thiserror::Error;
 
+use super::quality::{Quality, UserSettings};
+
 const SETTINGS_FILE: &str = "settings/render.ron";
 
 pub(super) fn plugin(app: &mut App) {
     app.init_asset::<RenderSettings>()
         .init_asset_loader::<RenderSettingsLoader>()
         .init_resource::<RenderSettings>()
+        .init_resource::<FileSettings>()
+        .init_resource::<UserSettings>()
         .add_systems(Startup, load_settings)
         .add_systems(
             Update,
             (
                 copy_settings_from_file,
+                resolve_settings,
                 (apply_to_cameras, apply_shadow_map_sizes),
             )
                 .chain(),
@@ -88,6 +96,14 @@ pub(super) fn plugin(app: &mut App) {
 #[reflect(Resource)]
 #[serde(default, deny_unknown_fields)]
 pub struct RenderSettings {
+    /// Quality preset; it sets the values listed in `quality.rs` and overrides them here.
+    /// `Custom` uses this file as it is. The player's choice (user settings file) wins.
+    pub quality: Quality,
+    /// Share of the window resolution the 3D scene renders at (0.5..1). Set by the preset.
+    pub render_scale: f32,
+    pub vsync: bool,
+    /// Frames per second cap; 0 = no cap (with vsync: the monitor's refresh rate).
+    pub fps_limit: u32,
     /// Texels per meter of the level textures (decided by upstruct). A `texel_density` key in
     /// a glTF scene overrides it. Used for particle sizes and decal snapping.
     pub texel_density: f32,
@@ -112,6 +128,10 @@ pub struct RenderSettings {
 impl Default for RenderSettings {
     fn default() -> Self {
         Self {
+            quality: Quality::High,
+            render_scale: 1.0,
+            vsync: true,
+            fps_limit: 0,
             texel_density: 32.0,
             tonemapping: ToneMapper::TonyMcMapface,
             anti_aliasing: AntiAliasing::Smaa(SmaaQuality::High),
@@ -762,11 +782,15 @@ fn load_settings(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(SettingsFile(asset_server.load(SETTINGS_FILE)));
 }
 
+/// The settings file as written, before the preset and the player's settings apply.
+#[derive(Resource, Default)]
+pub(super) struct FileSettings(pub RenderSettings);
+
 fn copy_settings_from_file(
     mut events: MessageReader<AssetEvent<RenderSettings>>,
     file: Res<SettingsFile>,
     files: Res<Assets<RenderSettings>>,
-    mut settings: ResMut<RenderSettings>,
+    mut file_settings: ResMut<FileSettings>,
 ) {
     let changed = events
         .read()
@@ -775,10 +799,25 @@ fn copy_settings_from_file(
         return;
     }
     if let Some(loaded) = files.get(&file.0) {
-        // `set_if_neq` so cameras are only reconfigured on actual changes.
-        if settings.set_if_neq(loaded.clone()) {
-            info!("{SETTINGS_FILE}: render settings applied");
-        }
+        file_settings.0 = loaded.clone();
+        info!("{SETTINGS_FILE}: render settings loaded");
+    }
+}
+
+/// File -> quality preset -> player's settings. Only runs when one of them changed, so dev
+/// keys and the inspector can override values until the next change.
+fn resolve_settings(
+    file: Res<FileSettings>,
+    user: Res<UserSettings>,
+    mut settings: ResMut<RenderSettings>,
+) {
+    if !file.is_changed() && !user.is_changed() {
+        return;
+    }
+    let resolved = user.resolve(&file.0);
+    // `set_if_neq` so cameras are only reconfigured on actual changes.
+    if settings.set_if_neq(resolved) {
+        info!("Render settings applied (quality {:?})", settings.quality);
     }
 }
 

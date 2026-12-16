@@ -2,6 +2,7 @@
 //!
 //! Neue Werte: eine Zeile in `update_overlay` ergänzen.
 
+use std::collections::VecDeque;
 use std::fmt::Write;
 use std::time::Duration;
 
@@ -10,6 +11,7 @@ use bevy::diagnostic::{
     DiagnosticPath, DiagnosticsStore, EntityCountDiagnosticsPlugin, FrameTimeDiagnosticsPlugin,
 };
 use bevy::prelude::*;
+use bevy::render::diagnostic::RenderDiagnosticsPlugin;
 use bevy::time::common_conditions::on_timer;
 use bevy_tnua::prelude::*;
 
@@ -19,6 +21,10 @@ use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, 
 /// Wie oft der Text aktualisiert wird; jedes Frame wäre unlesbar.
 const REFRESH_INTERVAL: Duration = Duration::from_millis(100);
 const FONT_SIZE: f32 = 14.0;
+/// Frames kept for the "1 % low" value (about 15 s at 60 FPS).
+const FRAME_HISTORY: usize = 1000;
+/// How many of the most expensive GPU passes are listed.
+const GPU_PASSES_SHOWN: usize = 5;
 
 pub(super) fn plugin(app: &mut App) {
     // Andere Dev-Tools (z. B. `remote`) bringen die Diagnose-Plugins evtl. schon mit;
@@ -29,17 +35,48 @@ pub(super) fn plugin(app: &mut App) {
     if !app.is_plugin_added::<EntityCountDiagnosticsPlugin>() {
         app.add_plugins(EntityCountDiagnosticsPlugin::default());
     }
-    app.add_systems(Startup, spawn_overlay).add_systems(
-        Update,
-        (
-            toggle_overlay,
-            update_overlay.run_if(on_timer(REFRESH_INTERVAL)),
-        ),
-    );
+    // GPU time per render pass (Vulkan and DX12; elsewhere only CPU time).
+    if !app.is_plugin_added::<RenderDiagnosticsPlugin>() {
+        app.add_plugins(RenderDiagnosticsPlugin);
+    }
+    app.init_resource::<FrameTimes>()
+        .add_systems(Startup, spawn_overlay)
+        .add_systems(
+            Update,
+            (
+                toggle_overlay,
+                record_frame_time,
+                update_overlay.run_if(on_timer(REFRESH_INTERVAL)),
+            ),
+        );
 }
 
 #[derive(Component)]
 struct StatsOverlay;
+
+/// Recent frame times in milliseconds, for the "1 % low" value.
+#[derive(Resource, Default)]
+struct FrameTimes(VecDeque<f32>);
+
+impl FrameTimes {
+    /// FPS of the slowest 1 % of the recorded frames.
+    fn one_percent_low(&self) -> Option<f32> {
+        if self.0.len() < 100 {
+            return None;
+        }
+        let mut sorted: Vec<f32> = self.0.iter().copied().collect();
+        sorted.sort_by(f32::total_cmp);
+        let slow = sorted[sorted.len() * 99 / 100];
+        (slow > 0.0).then(|| 1000.0 / slow)
+    }
+}
+
+fn record_frame_time(time: Res<Time<Real>>, mut times: ResMut<FrameTimes>) {
+    if times.0.len() == FRAME_HISTORY {
+        times.0.pop_front();
+    }
+    times.0.push_back(time.delta_secs() * 1000.0);
+}
 
 fn spawn_overlay(mut commands: Commands) {
     commands.spawn((
@@ -83,6 +120,7 @@ fn update_overlay(
         With<Player>,
     >,
     render: Res<RenderSettings>,
+    frame_times: Res<FrameTimes>,
     exposure: Query<&ExposureAdaptation>,
     mut overlay: Single<&mut Text, With<StatsOverlay>>,
 ) {
@@ -108,12 +146,35 @@ fn update_overlay(
 
     let text = &mut overlay.0;
     text.clear();
-    let _ = writeln!(
+    let _ = write!(
         text,
         "FPS      {:>6.0}  ({:.1} ms)",
         smoothed(&FrameTimeDiagnosticsPlugin::FPS),
         smoothed(&FrameTimeDiagnosticsPlugin::FRAME_TIME)
     );
+    match frame_times.one_percent_low() {
+        Some(low) => {
+            let _ = writeln!(text, "  1% low {low:.0}");
+        }
+        None => text.push('\n'),
+    }
+    // The most expensive render passes on the GPU.
+    let mut passes: Vec<(&str, f64)> = diagnostics
+        .iter()
+        .filter_map(|d| {
+            let path = d.path().as_str();
+            let name = path.strip_prefix("render/")?.strip_suffix("/elapsed_gpu")?;
+            Some((name, d.smoothed()?))
+        })
+        .collect();
+    if !passes.is_empty() {
+        passes.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let total: f64 = passes.iter().map(|p| p.1).sum();
+        let _ = writeln!(text, "GPU      {total:>6.2} ms total");
+        for (name, ms) in passes.iter().take(GPU_PASSES_SHOWN) {
+            let _ = writeln!(text, "  {ms:>6.2} ms  {name}");
+        }
+    }
     let _ = writeln!(
         text,
         "Entities {:>6.0}",
@@ -150,6 +211,18 @@ fn update_overlay(
         on_off(render.ssao.enabled),
         on_off(render.volumetric.enabled),
         on_off(render.post.enabled)
+    );
+    let _ = write!(
+        text,
+        "\nQuality  {:?}, scale {:.0} %, vsync {}, fps cap {}",
+        render.quality,
+        render.render_scale * 100.0,
+        on_off(render.vsync),
+        if render.fps_limit == 0 {
+            "off".to_string()
+        } else {
+            render.fps_limit.to_string()
+        }
     );
     if let Some(adaptation) = exposure.iter().next() {
         let _ = write!(
