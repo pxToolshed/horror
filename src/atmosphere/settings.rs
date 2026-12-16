@@ -34,8 +34,10 @@
 //!     ),
 //!     emissive: (exposure_weight: 1.0),
 //!     ssao: (enabled: true, quality: High, radius: 0.73, object_thickness: 0.25),
-//!     distance_fog: (enabled: true, color: (0.012, 0.014, 0.018), visibility: 60.0, blend_secs: 2.0),
+//!     distance_fog: (enabled: true, color: (0.012, 0.014, 0.018), visibility: 60.0,
+//!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
 //!     volumetric: (enabled: true, step_count: 32, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
+//!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //! )
 //! ```
 //!
@@ -93,6 +95,7 @@ pub struct RenderSettings {
     pub ssao: SsaoSettings,
     pub distance_fog: DistanceFogSettings,
     pub volumetric: VolumetricSettings,
+    pub sky: SkySettings,
 }
 
 impl Default for RenderSettings {
@@ -109,6 +112,7 @@ impl Default for RenderSettings {
             ssao: SsaoSettings::default(),
             distance_fog: DistanceFogSettings::default(),
             volumetric: VolumetricSettings::default(),
+            sky: SkySettings::default(),
         }
     }
 }
@@ -292,6 +296,11 @@ pub struct DistanceFogSettings {
     pub color: [f32; 3],
     /// Distance in meters at which objects are barely visible any more.
     pub visibility: f32,
+    /// How much the haze glows around the direction of the directional light (backlight at
+    /// sunset). 0 = off. Tinted by the light's colour.
+    pub sun_scattering: f32,
+    /// Size of that glow: higher = tighter around the sun.
+    pub sun_scattering_exponent: f32,
     /// Seconds until a zone switch is mostly blended (about 95 %).
     pub blend_secs: f32,
 }
@@ -303,7 +312,66 @@ impl Default for DistanceFogSettings {
             enabled: true,
             color: [0.012, 0.014, 0.018],
             visibility: 60.0,
+            sun_scattering: 0.3,
+            sun_scattering_exponent: 8.0,
             blend_secs: 2.0,
+        }
+    }
+}
+
+/// Procedural pixel sky (see `sky.rs`). Colours are linear on-screen values like the fog.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SkySettings {
+    pub enabled: bool,
+    /// Sky texels per full 360° turn; about 512 matches the level textures.
+    pub pixels_per_turn: u32,
+    pub zenith_color: [f32; 3],
+    /// `None` = follow the current distance fog colour (no seam at the horizon).
+    pub horizon_color: Option<[f32; 3]>,
+    /// Below the horizon.
+    pub ground_color: [f32; 3],
+    /// Disc of the sun or moon, pointing towards the first directional light.
+    pub sun_size_deg: f32,
+    pub sun_color: [f32; 3],
+    /// Glow around the disc.
+    pub sun_glow: f32,
+    /// Direction towards the sun when the level has no directional light.
+    pub sun_direction: [f32; 3],
+    pub cloud_color: [f32; 3],
+    /// 0 = clear sky, 1 = overcast.
+    pub cloud_coverage: f32,
+    /// Higher = smaller clouds.
+    pub cloud_scale: f32,
+    /// Cloud drift (x, z) in cloud-plane units per second.
+    pub cloud_wind: [f32; 2],
+    /// 0..1, share of sky texels with a star (hidden by clouds).
+    pub star_density: f32,
+    pub star_brightness: f32,
+    /// Seconds until a zone switch is mostly blended (about 95 %).
+    pub blend_secs: f32,
+}
+
+impl Default for SkySettings {
+    fn default() -> Self {
+        // A cloudy night with a pale moon, as in the references.
+        Self {
+            enabled: true,
+            pixels_per_turn: 512,
+            zenith_color: [0.002, 0.003, 0.006],
+            horizon_color: None,
+            ground_color: [0.004, 0.004, 0.005],
+            sun_size_deg: 1.5,
+            sun_color: [0.5, 0.55, 0.6],
+            sun_glow: 0.15,
+            sun_direction: [0.3, 0.35, -0.9],
+            cloud_color: [0.008, 0.009, 0.011],
+            cloud_coverage: 0.55,
+            cloud_scale: 1.5,
+            cloud_wind: [0.02, 0.005],
+            star_density: 0.4,
+            star_brightness: 0.25,
+            blend_secs: 4.0,
         }
     }
 }

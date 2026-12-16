@@ -1,0 +1,349 @@
+//! Procedural pixel sky, optionally replaced by a painted skybox from upstruct.
+//!
+//! The sky is a sphere drawn around the camera at the far plane with its own shader
+//! (`assets/shaders/sky.wesl`): a gradient from horizon to zenith, drifting noise clouds, a
+//! sun or moon disc with glow, and stars. The view direction is snapped to a grid of
+//! `pixels_per_turn`, so the sky has texels like the level textures.
+//!
+//! - Values come from the `sky` section of the render settings; zones override colours, cloud
+//!   coverage and stars ([`SkyZone`]) and the sky blends like exposure and fog.
+//! - The horizon follows the distance fog colour unless `horizon_color` is set, so distant
+//!   geometry fades into the sky without a seam.
+//! - The disc points towards the first directional light (sun or moon), else `sun_direction`.
+//! - A glTF node with `"sky_texture": "<cubemap>.ktx2"` replaces the procedural sky with a
+//!   Bevy `Skybox` (path relative to the glTF file).
+//!
+//! Sky colours are on-screen linear values like the fog colour: they ignore the exposure.
+
+use bevy::camera::visibility::NoFrustumCulling;
+use bevy::core_pipeline::Skybox;
+use bevy::gltf::GltfExtras;
+use bevy::light::{NotShadowCaster, NotShadowReceiver};
+use bevy::mesh::MeshVertexBufferLayoutRef;
+use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
+use bevy::prelude::*;
+use bevy::render::render_resource::{
+    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+};
+use bevy::shader::ShaderRef;
+use bevy::transform::TransformSystems;
+use serde::Deserialize;
+
+use super::RenderSettings;
+use super::distance_fog::DistanceFogAdaptation;
+use super::zones::{ZoneVolume, approach, zone_at};
+
+const SHADER_PATH: &str = "shaders/sky.wesl";
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_plugins(MaterialPlugin::<SkyMaterial>::default())
+        .init_resource::<SkyBlend>()
+        .add_systems(Startup, spawn_sky)
+        .add_systems(Update, skybox_from_extras)
+        .add_systems(
+            PostUpdate,
+            (pick_target_sky, blend_sky, update_sky_material)
+                .chain()
+                .after(TransformSystems::Propagate),
+        );
+}
+
+/// Zone with its own sky mood; missing values fall back to the render settings.
+#[derive(Component, Reflect, Debug, Clone, Default, PartialEq)]
+#[reflect(Component)]
+#[require(ZoneVolume)]
+pub struct SkyZone {
+    pub zenith_color: Option<Vec3>,
+    pub horizon_color: Option<Vec3>,
+    pub cloud_color: Option<Vec3>,
+    pub cloud_coverage: Option<f32>,
+    pub stars: Option<f32>,
+}
+
+/// The values the sky currently shows and blends towards (global, follows the first camera).
+#[derive(Resource, Debug, Clone, Default)]
+pub struct SkyBlend {
+    current: SkyMood,
+    target: SkyMood,
+    initialized: bool,
+}
+
+/// The zone-dependent part of the sky. `horizon: None` = follow the fog colour.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct SkyMood {
+    zenith: Vec3,
+    horizon: Option<Vec3>,
+    cloud_color: Vec3,
+    cloud_coverage: f32,
+    stars: f32,
+}
+
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
+pub struct SkyMaterial {
+    #[uniform(0)]
+    sky: SkyUniform,
+}
+
+#[derive(ShaderType, Debug, Clone, Default, PartialEq)]
+struct SkyUniform {
+    zenith: Vec4,
+    horizon: Vec4,
+    ground: Vec4,
+    sun_direction: Vec4,
+    sun_color: Vec4,
+    cloud_color: Vec4,
+    cloud: Vec4,
+    stars: Vec4,
+}
+
+impl Material for SkyMaterial {
+    fn vertex_shader() -> ShaderRef {
+        SHADER_PATH.into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        SHADER_PATH.into()
+    }
+
+    // The sky must not end up in the depth prepass (SSAO, contact shadows) or shadow maps.
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // Seen from inside.
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// Marks the procedural sky entity.
+#[derive(Component)]
+struct ProceduralSky;
+
+fn spawn_sky(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<SkyMaterial>>,
+) {
+    commands.spawn((
+        Name::new("Sky"),
+        ProceduralSky,
+        Mesh3d(meshes.add(Sphere::new(1.0).mesh().uv(32, 16))),
+        MeshMaterial3d(materials.add(SkyMaterial::default())),
+        NoFrustumCulling,
+        NotShadowCaster,
+        NotShadowReceiver,
+    ));
+}
+
+fn mood_from_settings(settings: &RenderSettings) -> SkyMood {
+    let sky = &settings.sky;
+    SkyMood {
+        zenith: Vec3::from(sky.zenith_color),
+        horizon: sky.horizon_color.map(Vec3::from),
+        cloud_color: Vec3::from(sky.cloud_color),
+        cloud_coverage: sky.cloud_coverage,
+        stars: sky.star_density,
+    }
+}
+
+fn pick_target_sky(
+    settings: Res<RenderSettings>,
+    zones: Query<(&ZoneVolume, &GlobalTransform, &SkyZone)>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    mut blend: ResMut<SkyBlend>,
+) {
+    let mut mood = mood_from_settings(&settings);
+    if let Some(zone) = cameras
+        .iter()
+        .next()
+        .and_then(|camera| zone_at(zones.iter(), camera.translation()))
+    {
+        mood.zenith = zone.zenith_color.unwrap_or(mood.zenith);
+        mood.horizon = zone.horizon_color.or(mood.horizon);
+        mood.cloud_color = zone.cloud_color.unwrap_or(mood.cloud_color);
+        mood.cloud_coverage = zone.cloud_coverage.unwrap_or(mood.cloud_coverage);
+        mood.stars = zone.stars.unwrap_or(mood.stars);
+    }
+    if blend.target != mood {
+        blend.target = mood;
+    }
+}
+
+fn blend_sky(time: Res<Time>, settings: Res<RenderSettings>, mut blend: ResMut<SkyBlend>) {
+    let blend = &mut *blend;
+    if !blend.initialized {
+        blend.current = blend.target.clone();
+        blend.initialized = true;
+        return;
+    }
+    let secs = settings.sky.blend_secs;
+    let delta = time.delta_secs();
+    let vec = |current: Vec3, target: Vec3| {
+        Vec3::new(
+            approach(current.x, target.x, secs, delta),
+            approach(current.y, target.y, secs, delta),
+            approach(current.z, target.z, secs, delta),
+        )
+    };
+    let (current, target) = (&mut blend.current, &blend.target);
+    current.zenith = vec(current.zenith, target.zenith);
+    // A horizon that follows the fog already blends with the fog.
+    current.horizon = match (current.horizon, target.horizon) {
+        (Some(c), Some(t)) => Some(vec(c, t)),
+        (_, t) => t,
+    };
+    current.cloud_color = vec(current.cloud_color, target.cloud_color);
+    current.cloud_coverage = approach(current.cloud_coverage, target.cloud_coverage, secs, delta);
+    current.stars = approach(current.stars, target.stars, secs, delta);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn update_sky_material(
+    time: Res<Time>,
+    settings: Res<RenderSettings>,
+    blend: Res<SkyBlend>,
+    fog: Query<&DistanceFogAdaptation, With<Camera3d>>,
+    suns: Query<&GlobalTransform, With<DirectionalLight>>,
+    mut sky: Query<(&MeshMaterial3d<SkyMaterial>, &mut Visibility), With<ProceduralSky>>,
+    skyboxes: Query<(), (With<Camera3d>, With<Skybox>)>,
+    mut materials: ResMut<Assets<SkyMaterial>>,
+    mut wind_offset: Local<Vec2>,
+) {
+    let Ok((material, mut visibility)) = sky.single_mut() else {
+        return;
+    };
+    let visible = settings.sky.enabled && skyboxes.is_empty();
+    let wanted = if visible {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    visibility.set_if_neq(wanted);
+    if !visible {
+        return;
+    }
+
+    let s = &settings.sky;
+    *wind_offset += Vec2::from(s.cloud_wind) * time.delta_secs();
+    let fog_color = fog
+        .iter()
+        .next()
+        .map(|fog| fog.current_color)
+        .unwrap_or(Vec3::from(settings.distance_fog.color));
+    let sun_direction = suns
+        .iter()
+        .next()
+        .map(|sun| sun.back().as_vec3())
+        .unwrap_or_else(|| Vec3::from(s.sun_direction).normalize_or(Vec3::Y));
+    let mood = &blend.current;
+    let uniform = SkyUniform {
+        zenith: mood.zenith.extend(1.0),
+        horizon: mood.horizon.unwrap_or(fog_color).extend(1.0),
+        ground: Vec3::from(s.ground_color).extend(1.0),
+        sun_direction: sun_direction.extend(s.sun_size_deg.max(0.0).to_radians().cos()),
+        sun_color: Vec3::from(s.sun_color).extend(s.sun_glow),
+        cloud_color: mood.cloud_color.extend(mood.cloud_coverage.clamp(0.0, 1.0)),
+        cloud: Vec4::new(s.cloud_scale, wind_offset.x, wind_offset.y, 0.0),
+        stars: Vec4::new(
+            mood.stars.clamp(0.0, 1.0),
+            s.star_brightness,
+            time.elapsed_secs_wrapped(),
+            s.pixels_per_turn as f32,
+        ),
+    };
+    if materials.get(&material.0).is_some_and(|m| m.sky != uniform)
+        && let Some(mut material) = materials.get_mut(&material.0)
+    {
+        material.sky = uniform;
+    }
+}
+
+#[derive(Deserialize)]
+struct SkyboxExtras {
+    sky_texture: Option<String>,
+    sky_texture_brightness: Option<f32>,
+}
+
+/// Brightness of a painted skybox in cd/m²; about white on screen at EV100 9.7.
+const DEFAULT_SKYBOX_BRIGHTNESS: f32 = 1000.0;
+
+fn skybox_from_extras(
+    mut commands: Commands,
+    nodes: Query<(Entity, &GltfExtras), Added<GltfExtras>>,
+    parents: Query<&ChildOf>,
+    asset_roots: Query<&WorldAssetRoot>,
+    cameras: Query<Entity, With<Camera3d>>,
+    asset_server: Res<AssetServer>,
+) {
+    for (entity, extras) in &nodes {
+        let Ok(SkyboxExtras {
+            sky_texture: Some(file),
+            sky_texture_brightness,
+        }) = serde_json::from_str::<SkyboxExtras>(&extras.value)
+        else {
+            continue;
+        };
+        let Some(path) = parents
+            .iter_ancestors(entity)
+            .find_map(|ancestor| asset_roots.get(ancestor).ok())
+            .and_then(|root| root.0.path())
+            .and_then(|gltf| gltf.resolve_embed_str(&file).ok())
+        else {
+            warn!("Sky texture `{file}` could not be resolved");
+            continue;
+        };
+        let skybox = Skybox {
+            image: Some(asset_server.load(path)),
+            brightness: sky_texture_brightness.unwrap_or(DEFAULT_SKYBOX_BRIGHTNESS),
+            ..default()
+        };
+        for camera in &cameras {
+            commands.entity(camera).insert(skybox.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zone_overrides_only_given_values() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin))
+            .init_resource::<RenderSettings>()
+            .init_resource::<SkyBlend>()
+            .add_systems(Update, (pick_target_sky, blend_sky).chain());
+        app.world_mut().spawn(Camera3d::default());
+        app.world_mut().spawn((
+            SkyZone {
+                cloud_coverage: Some(1.0),
+                ..default()
+            },
+            ZoneVolume {
+                half_extents: Vec3::splat(5.0),
+                ..default()
+            },
+        ));
+        app.update();
+        app.update();
+        let blend = app.world().resource::<SkyBlend>();
+        let defaults = mood_from_settings(&RenderSettings::default());
+        assert_eq!(blend.target.cloud_coverage, 1.0);
+        assert_eq!(blend.target.zenith, defaults.zenith);
+        assert_eq!(blend.target.horizon, defaults.horizon);
+        // The first frame jumps, later frames blend.
+        assert_eq!(blend.current, blend.target);
+    }
+}

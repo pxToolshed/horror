@@ -6,13 +6,14 @@
 //! - `exposure`: fixed exposure per zone (`ExposureZone`) with a smooth blend when switching
 //!   zones (feels like eye adaptation but stays fully controllable).
 //! - `textures`: default sampler for the retro pixel look ([`pixel_art_sampler`]).
-//! - `zones`: box volumes from upstruct that override exposure, ambient light and distance fog.
+//! - `zones`: box volumes from upstruct that override exposure, ambient light, distance fog and sky.
 //! - `ambient`: ambient light per zone, blended like the exposure.
 //! - `lights`: corrections for glTF lights, shadow candidates and the shadow budget.
 //! - `flicker`: flickering lights whose lamp glow flickers along.
 //! - `probes`: baked indirect light (irradiance volumes, reflection probes) from upstruct.
 //! - `distance_fog`: base haze per zone, blended like the exposure.
 //! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
+//! - `sky`: procedural pixel sky per zone, or a painted skybox from upstruct.
 //! - `emissive`: glTF emissive surfaces follow the exposure (bloom itself is set in `settings`).
 //!
 //! The module attaches itself to every entity with `Camera3d` without knowing the camera
@@ -28,6 +29,7 @@ mod flicker;
 mod lights;
 mod probes;
 mod settings;
+mod sky;
 mod textures;
 mod volumetric;
 mod zones;
@@ -52,5 +54,6 @@ pub(super) fn plugin(app: &mut App) {
         probes::plugin,
         distance_fog::plugin,
         volumetric::plugin,
+        sky::plugin,
     ));
 }
