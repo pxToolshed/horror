@@ -11,7 +11,7 @@ use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
 use super::level_lighting::LevelLighting;
-use super::zones::{ZoneVolume, approach, zone_at};
+use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 pub(super) fn plugin(app: &mut App) {
     app.register_required_components::<Camera3d, AmbientAdaptation>()
@@ -50,14 +50,15 @@ fn pick_target_ambient(
     settings: Res<RenderSettings>,
     level: Res<LevelLighting>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &AmbientZone)>,
-    mut cameras: Query<(&GlobalTransform, &mut AmbientAdaptation)>,
+    mut cameras: Query<(&GlobalTransform, Option<&ZoneProbe>, &mut AmbientAdaptation)>,
 ) {
     let default_color = Vec3::from(level.ambient_color.unwrap_or(settings.ambient.color));
     let default_brightness = level
         .ambient_brightness
         .unwrap_or(settings.ambient.brightness);
-    for (camera_transform, mut adaptation) in &mut cameras {
-        let (color, brightness) = match zone_at(zones.iter(), camera_transform.translation()) {
+    for (camera_transform, probe, mut adaptation) in &mut cameras {
+        let point = probe_point(camera_transform, probe);
+        let (color, brightness) = match zone_at(zones.iter(), point) {
             Some(zone) => (linear_vec(zone.color), zone.brightness),
             None => (default_color, default_brightness),
         };

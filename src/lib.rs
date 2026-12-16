@@ -12,7 +12,7 @@ pub use atmosphere::pixel_art_sampler;
 /// Particle effects and decals for gameplay code: `commands.trigger(SpawnEffect { .. })`,
 /// `commands.trigger(SpawnDecal { .. })`.
 pub use atmosphere::{
-    CameraShock, DecalKind, EffectKind, Quality, SpawnDecal, SpawnEffect, UserSettings,
+    CameraShock, DecalKind, EffectKind, Quality, SpawnDecal, SpawnEffect, UserSettings, ZoneProbe,
 };
 #[cfg(feature = "dev")]
 mod dev_tools;

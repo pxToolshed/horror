@@ -57,6 +57,19 @@ impl ZoneVolume {
     }
 }
 
+/// Where a camera samples the atmosphere zones (and keeps its dust and nearby emitters running),
+/// when that should not be the camera itself: e.g. a view from far above samples at the player,
+/// so the camera gets the mood of the room the player stands in. Without it the camera's own
+/// position counts. World coordinates; whoever moves the camera keeps it up to date.
+#[derive(Component, Reflect, Debug, Clone, Copy, Default, PartialEq)]
+#[reflect(Component)]
+pub struct ZoneProbe(pub Vec3);
+
+/// The point at which a camera samples the zones: its [`ZoneProbe`], else its own position.
+pub(super) fn probe_point(camera: &GlobalTransform, probe: Option<&ZoneProbe>) -> Vec3 {
+    probe.map_or(camera.translation(), |probe| probe.0)
+}
+
 /// The highest-priority zone containing `point`.
 pub(super) fn zone_at<'a, Z: 'a>(
     zones: impl Iterator<Item = (&'a ZoneVolume, &'a GlobalTransform, &'a Z)>,

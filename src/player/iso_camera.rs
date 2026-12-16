@@ -4,15 +4,20 @@
 //! The camera stays a child of the player (same entity as in first person, so all render
 //! settings stay attached). The player body never rotates, so a fixed local offset is enough
 //! to follow it, smoothed by the player's `TransformInterpolation`.
+//!
+//! Atmosphere zones (exposure, fog, grading, ...) are sampled at the player's eyes instead of at
+//! the camera hovering high above ([`ZoneProbe`]), so the iso view shows the mood of the room
+//! the player is in.
 
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_enhanced_input::prelude::*;
 
-use super::camera::PlayerCamera;
+use super::camera::{EYE_OFFSET_STANDING, PlayerCamera};
 use super::input::Move;
-use super::view::{IsoCameraSettings, in_isometric};
+use super::view::{IsoCameraSettings, in_first_person, in_isometric};
 use super::{FLOAT_HEIGHT, LookAngles, Player};
+use crate::ZoneProbe;
 
 /// Aim is ignored while the cursor is closer than this to the player (meters on the floor);
 /// the direction would jitter.
@@ -22,7 +27,8 @@ pub(super) fn plugin(app: &mut App) {
     app.add_systems(
         Update,
         (place_camera, aim_at_cursor, release_cursor).run_if(in_isometric),
-    );
+    )
+    .add_systems(Update, drop_zone_probe.run_if(in_first_person));
 }
 
 /// Rotation of the iso camera: yaw around Y, then tilted down by `pitch`.
@@ -31,10 +37,15 @@ fn iso_rotation(settings: &IsoCameraSettings) -> Quat {
 }
 
 fn place_camera(
+    mut commands: Commands,
     settings: Res<IsoCameraSettings>,
-    mut camera: Single<(&mut Transform, &mut Projection), With<PlayerCamera>>,
+    player: Single<&GlobalTransform, With<Player>>,
+    mut camera: Single<(Entity, &mut Transform, &mut Projection), With<PlayerCamera>>,
 ) {
-    let (transform, projection) = &mut *camera;
+    let (entity, transform, projection) = &mut *camera;
+    // Zones count where the player's eyes are, not where the camera hovers.
+    let eyes = player.translation() + Vec3::Y * EYE_OFFSET_STANDING;
+    commands.entity(*entity).insert(ZoneProbe(eyes));
     let rotation = iso_rotation(&settings);
     let focus = Vec3::Y * settings.focus_height;
     transform.rotation = rotation;
@@ -46,6 +57,14 @@ fn place_camera(
     {
         perspective.fov = settings.fov;
     }
+}
+
+/// First person: the camera is at the eyes itself.
+fn drop_zone_probe(
+    mut commands: Commands,
+    camera: Single<Entity, (With<PlayerCamera>, With<ZoneProbe>)>,
+) {
+    commands.entity(*camera).remove::<ZoneProbe>();
 }
 
 /// Turns the player towards the point under the mouse cursor on the floor. Without a cursor

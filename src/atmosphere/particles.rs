@@ -21,7 +21,7 @@ use serde::Deserialize;
 
 use super::RenderSettings;
 use super::textures::TexelDensity;
-use super::zones::{VolumeExtras, ZoneVolume, zone_at};
+use super::zones::{VolumeExtras, ZoneProbe, ZoneVolume, probe_point, zone_at};
 
 /// Dust particles at density 1.0 inside the dust box around the camera.
 const DUST_AT_FULL_DENSITY: f32 = 400.0;
@@ -476,20 +476,20 @@ fn run_emitters(
     time: Res<Time>,
     settings: Res<RenderSettings>,
     assets: Option<Res<ParticleAssets>>,
-    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    cameras: Query<(&GlobalTransform, Option<&ZoneProbe>), With<Camera3d>>,
     mut emitters: Query<(&ZoneVolume, &GlobalTransform, &mut ParticleEmitter)>,
     mut rng: ResMut<ParticleRng>,
     mut count: ResMut<ParticleCount>,
     density: Res<TexelDensity>,
 ) {
-    let (Some(assets), Some(camera)) = (assets, cameras.iter().next()) else {
+    let (Some(assets), Some((camera, probe))) = (assets, cameras.iter().next()) else {
         return;
     };
     let s = &settings.particles;
     if !s.enabled {
         return;
     }
-    let eye = camera.translation();
+    let eye = probe_point(camera, probe);
     for (volume, transform, mut emitter) in &mut emitters {
         let center = transform.transform_point(volume.center);
         // Pause far emitters (distance to the box, roughly).
@@ -517,24 +517,24 @@ fn run_emitters(
     }
 }
 
-/// Keeps the dust around the camera at the zone's density.
+/// Keeps the dust around the camera (or its [`ZoneProbe`]) at the zone's density.
 #[allow(clippy::too_many_arguments)]
 fn refill_dust(
     mut commands: Commands,
     settings: Res<RenderSettings>,
     assets: Option<Res<ParticleAssets>>,
-    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    cameras: Query<(&GlobalTransform, Option<&ZoneProbe>), With<Camera3d>>,
     zones: Query<(&ZoneVolume, &GlobalTransform, &DustZone)>,
     dust: Query<(Entity, &Transform, &Particle)>,
     mut rng: ResMut<ParticleRng>,
     mut count: ResMut<ParticleCount>,
     texel_density: Res<TexelDensity>,
 ) {
-    let (Some(assets), Some(camera)) = (assets, cameras.iter().next()) else {
+    let (Some(assets), Some((camera, probe))) = (assets, cameras.iter().next()) else {
         return;
     };
     let s = &settings.particles;
-    let eye = camera.translation();
+    let eye = probe_point(camera, probe);
     let density = zone_at(zones.iter(), eye)
         .map(|zone| zone.density)
         .unwrap_or(s.dust_density)
