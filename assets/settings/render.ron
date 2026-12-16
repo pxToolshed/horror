@@ -1,6 +1,10 @@
 // Render settings for all 3D cameras (src/atmosphere/settings.rs).
 // In dev builds every saved change is applied immediately.
 (
+    // Texels per meter of the level textures (upstruct decides; a `texel_density` key in the
+    // level's glTF overrides this). Used for particle sizes and decal snapping.
+    texel_density: 32.0,
+
     // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
     // In dev builds F5 cycles through them live.
     tonemapping: TonyMcMapface,
@@ -147,5 +151,11 @@
         dust_density: 0.5,
         // Half size of the dust box around the camera (meters).
         dust_radius: 6.0,
+    ),
+
+    // Projected decals. Runtime decals (blood, bullet holes) beyond this number replace the
+    // oldest; decals placed in the level don't count.
+    decals: (
+        max_runtime: 64,
     ),
 )

@@ -8,12 +8,17 @@
 //! - F9: toggle SSAO on and off
 //! - F10: toggle volumetric fog on and off
 //! - F11: spawn the next particle effect 2 m in front of the camera
+//! - Shift+F11: put the next decal where the camera looks
 
 use bevy::prelude::*;
 
+use avian3d::prelude::{SpatialQuery, SpatialQueryFilter};
+
 use crate::atmosphere::{
-    AntiAliasing, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality, SpawnEffect,
+    AntiAliasing, DecalKind, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality, SpawnDecal,
+    SpawnEffect,
 };
+use crate::player::Player;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
@@ -26,6 +31,7 @@ pub(super) fn plugin(app: &mut App) {
             toggle_ssao,
             toggle_volumetric,
             spawn_test_effect,
+            spawn_test_decal,
         ),
     );
 }
@@ -99,7 +105,8 @@ fn spawn_test_effect(
         EffectKind::Embers,
         EffectKind::Smoke,
     ];
-    if !keys.just_pressed(KeyCode::F11) {
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if !keys.just_pressed(KeyCode::F11) || shift {
         return;
     }
     let Some(camera) = cameras.iter().next() else {
@@ -114,4 +121,53 @@ fn spawn_test_effect(
         count: Some(30),
     });
     info!("Particle effect: {kind:?}");
+}
+
+fn spawn_test_decal(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    players: Query<Entity, With<Player>>,
+    spatial: SpatialQuery,
+    mut next: Local<usize>,
+) {
+    const DECALS: [DecalKind; 5] = [
+        DecalKind::Blood,
+        DecalKind::BulletHole,
+        DecalKind::Scorch,
+        DecalKind::Puddle,
+        DecalKind::Dirt,
+    ];
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if !keys.just_pressed(KeyCode::F11) || !shift {
+        return;
+    }
+    let Some(camera) = cameras.iter().next() else {
+        return;
+    };
+    // Look slightly down so a decal lands on the floor when nothing is straight ahead.
+    let direction = (camera.forward().as_vec3() - Vec3::Y * 0.5).normalize();
+    let Ok(direction) = Dir3::new(direction) else {
+        return;
+    };
+    let Some(hit) = spatial.cast_ray(
+        camera.translation(),
+        direction,
+        20.0,
+        true,
+        // The camera sits inside the player's collider; skip it.
+        &SpatialQueryFilter::default().with_excluded_entities(players.iter()),
+    ) else {
+        return;
+    };
+    let kind = DECALS[*next % DECALS.len()];
+    *next += 1;
+    commands.trigger(SpawnDecal {
+        kind,
+        position: camera.translation() + direction * hit.distance,
+        normal: hit.normal,
+        size: None,
+        angle: *next as f32,
+    });
+    info!("Decal: {kind:?}");
 }
