@@ -360,6 +360,16 @@ mod tests {
         assert_eq!(vignette.intensity, defaults.vignette.intensity);
         let aberration = app.world().get::<ChromaticAberration>(camera).unwrap();
         assert_eq!(aberration.intensity, defaults.chromatic_aberration);
+        assert!(
+            app.world().get::<FilmGrain>(camera).is_none(),
+            "grain is off by default"
+        );
+        app.world_mut()
+            .resource_mut::<RenderSettings>()
+            .post
+            .film_grain
+            .enabled = true;
+        app.update();
         assert!(app.world().get::<FilmGrain>(camera).is_some());
 
         app.world_mut().spawn((

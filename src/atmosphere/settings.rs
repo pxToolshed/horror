@@ -502,7 +502,8 @@ pub struct FilmGrainSettings {
 impl Default for FilmGrainSettings {
     fn default() -> Self {
         Self {
-            enabled: true,
+            // Off by default; switch on in render.ron.
+            enabled: false,
             intensity: 0.02,
             block_size: 2.0,
             fps: 24.0,
