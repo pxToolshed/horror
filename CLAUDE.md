@@ -105,6 +105,10 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
   markers. Exporting them does no harm, but the game ignores them; only the clips `Idle` and
   `Walk` are played (by name).
+- Sky maps: `sky_texture` (and the game's own `sky_texture_brightness`) is read, but the map
+  replaces the procedural sky as an opaque Bevy `Skybox` instead of being laid over it, so
+  transparent pixels don't show the game's sky. `sky_texture_filter` and the distance file next
+  to the `.ktx2` are not read yet.
 
 ## Running game (MCP)
 

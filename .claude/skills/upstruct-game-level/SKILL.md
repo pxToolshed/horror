@@ -1,6 +1,6 @@
 ---
 name: upstruct-game-level
-description: Build a game level (rooms, props, lights, zones, fog, particles, decals, spawn points) in the UpStruct editor through its MCP tools and export it as a .glb for a Bevy game. Use when asked to build, light, dress or export a level, a room or an atmosphere in UpStruct.
+description: Build a game level (rooms, props, lights, zones, fog, particles, decals, spawn points, sky maps) in the UpStruct editor through its MCP tools and export it as a .glb for a Bevy game. Use when asked to build, light, dress or export a level, a room, an atmosphere or a sky (tree lines, hills or ruins on the horizon as a .ktx2 cube map) in UpStruct.
 ---
 
 # Building a game level in UpStruct
@@ -89,8 +89,9 @@ game uses (ask, or read its docs) and set them first.
    - at most one **fog volume** per room (they cost per pixel);
    - **particles** and **decals** where the story wants them (a decal
      box projects along its −Z: rotate −90° about X for a floor);
-   - one **sky** marker for the level, and **spawn** and other gameplay
-     markers.
+   - one point marker with the level keys (`sky_texture`,
+     `sky_texture_filter`) if the level has a sky map (next section), and
+     **spawn** and other gameplay markers.
 7. **Collision.** `update` (one `node` per command) with `collision` on
    the level geometry and props (see conventions). Objects, instances,
    components and terrains collide; groups do not (the command refuses):
@@ -112,6 +113,39 @@ game uses (ask, or read its docs) and set them first.
    on objects painted finer than 32, and paint only sides that need more
    than one colour (every painted side is an atlas region with a border;
    unpainted sides share one colour block per material).
+
+## Sky maps
+
+A sky map is a cube map the game lays over its own sky: transparent
+pixels show the game's gradient, clouds, moon and stars; painted pixels
+cover them. It is for silhouettes on the horizon: tree lines, hills,
+ruins, towers, a huge moon, a far glow. Read `guide` topic `skies` first.
+
+1. **A sky is its own project** (e.g. `skies/forest.upstruct`), so several
+   levels can share it. The origin is the viewer, y = 0 the horizon, −Z
+   the level's −Z. Keep everything 50 to 500 m out; only the direction
+   counts.
+2. **Tree lines:** a terrain ring around the origin (a hole in the
+   middle, low hills at 150 to 600 m) with simple dark tree components
+   scattered on it. Two or three rings at different distances, the far
+   ones lighter and greyer, read as depth. Single towers or ruins are
+   plain objects; mist bands are objects with a translucent material.
+3. **Look before exporting:** `render` with `"sky": true` shows the cross
+   of six views and a panorama with the horizon dashed, exactly as the
+   export writes it. Check the horizon line, gaps in the tree line and
+   what lies straight up and down.
+4. **Export** with `export` to the game's skies folder (a `.ktx2` path),
+   `sky_sampling` `smooth` (soft, default, 512 px per face) or `pixel`
+   (hard pixels, `sky_size` 128), with `remember` and `on_save` so every
+   `save` updates the running game. The distance file next to it lets
+   the game fog far ridges more than near ones; keep it.
+5. **In the level project:** set `sky_texture` (relative to the level's
+   `.glb`) and `sky_texture_filter` (the export's sampling) on one point
+   marker; the sky export's result suggests both. The level export warns
+   when the file is missing.
+
+Do not paint the sky's gradient or clouds into the map unless the game
+should not draw its own: an opaque map hides the game's sky completely.
 
 ## Checks before export
 
@@ -142,9 +176,11 @@ Work through this list and fix what fails:
       says "no zone", the marker does not cover that spot. A dark level
       at the default exposure looks black: compare with the zone's own
       exposure, not the project's.
-- [ ] Nothing important is only judged in the preview: sky, particles,
-      decals, colour grading, vignette, flicker and volumetric light are
-      not shown by `render` and must be checked in the game.
+- [ ] Nothing important is only judged in the preview: the game's own
+      sky, particles, decals, colour grading, vignette, flicker and
+      volumetric light are not shown by `render` and must be checked in
+      the game. A sky map is checked in its own project with `render` and
+      `"sky": true`.
 - [ ] `save`, then `export`. Read the export result: renamed nodes,
       warnings, refusals with their reason.
 
