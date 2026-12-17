@@ -1,4 +1,4 @@
-//! Procedural pixel sky, optionally replaced by a painted skybox from upstruct.
+//! Procedural pixel sky, optionally with a painted sky map from upstruct laid over it.
 //!
 //! The sky is a sphere drawn around the camera at the far plane with its own shader
 //! (`assets/shaders/sky.wesl`): a gradient from horizon to zenith, drifting noise clouds, a
@@ -10,17 +10,27 @@
 //! - The horizon follows the distance fog colour unless `horizon_color` is set, so distant
 //!   geometry fades into the sky without a seam.
 //! - The disc points towards the first directional light (sun or moon), else `sun_direction`.
-//! - A glTF node with `"sky_texture": "<cubemap>.ktx2"` replaces the procedural sky with a
-//!   Bevy `Skybox` (path relative to the glTF file).
+//! - A glTF node with `"sky_texture": "<cubemap>.ktx2"` (path relative to the glTF file) lays a
+//!   sky map over the procedural sky ([`SkyMap`]): painted pixels cover it, transparent pixels
+//!   let it show through. Optional keys: `sky_texture_filter` (`"smooth"` = linear, default, or
+//!   `"pixel"` = nearest) and `sky_texture_brightness` (multiplier, 1 = as painted). The map
+//!   belongs to the node: it goes away with the level.
+//! - The distance file upstruct writes next to it (`<name>.depth.ktx2`, metres per pixel, 0
+//!   where nothing opaque was hit) lets the current distance fog cover far ridges more than
+//!   near ones. Its distances are scaled by `sky.map_fog_distance_scale`, so a 60 m fog does not
+//!   swallow a tree line at 300 m. Without the file the map is shown without fog.
+//! - Cube faces follow the KTX2 / Vulkan convention in world coordinates (Y up, −Z forward),
+//!   as upstruct exports them; the shader samples with the world direction as it is.
 //!
 //! Sky colours are on-screen linear values like the fog colour: they ignore the exposure.
 
+use bevy::asset::AssetPath;
 use bevy::camera::visibility::NoFrustumCulling;
-use bevy::core_pipeline::Skybox;
 use bevy::gltf::GltfExtras;
+use bevy::image::{ImageLoaderSettings, ImageSampler};
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::mesh::MeshVertexBufferLayoutRef;
-use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
+use bevy::pbr::{FogFalloff, MaterialPipeline, MaterialPipelineKey};
 use bevy::prelude::*;
 use bevy::render::render_resource::{
     AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
@@ -39,7 +49,7 @@ pub(super) fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<SkyMaterial>::default())
         .init_resource::<SkyBlend>()
         .add_systems(Startup, spawn_sky)
-        .add_systems(Update, skybox_from_extras)
+        .add_systems(Update, sky_map_from_extras)
         .add_systems(
             PostUpdate,
             (pick_target_sky, blend_sky, update_sky_material)
@@ -82,6 +92,14 @@ struct SkyMood {
 pub struct SkyMaterial {
     #[uniform(0)]
     sky: SkyUniform,
+    /// Painted sky map (sRGB, straight alpha); set only once loaded.
+    #[texture(1, dimension = "cube")]
+    #[sampler(2)]
+    map: Option<Handle<Image>>,
+    /// Distance per sky map pixel in metres; set only once loaded.
+    #[texture(3, dimension = "cube")]
+    #[sampler(4)]
+    map_depth: Option<Handle<Image>>,
 }
 
 #[derive(ShaderType, Debug, Clone, Default, PartialEq)]
@@ -94,6 +112,10 @@ struct SkyUniform {
     cloud_color: Vec4,
     cloud: Vec4,
     stars: Vec4,
+    /// x: map loaded (0/1), y: brightness, z: fog density for map distances, w: depth loaded.
+    map: Vec4,
+    /// rgb: fog colour the map fades into.
+    map_fog: Vec4,
 }
 
 impl Material for SkyMaterial {
@@ -216,14 +238,30 @@ fn update_sky_material(
     fog: Query<&DistanceFogAdaptation, With<Camera3d>>,
     suns: Query<&GlobalTransform, With<DirectionalLight>>,
     mut sky: Query<(&MeshMaterial3d<SkyMaterial>, &mut Visibility), With<ProceduralSky>>,
-    skyboxes: Query<(), (With<Camera3d>, With<Skybox>)>,
+    maps: Query<&SkyMap>,
+    images: Res<Assets<Image>>,
+    mut image_events: MessageReader<AssetEvent<Image>>,
     mut materials: ResMut<Assets<SkyMaterial>>,
     mut wind_offset: Local<Vec2>,
 ) {
+    let map = maps.iter().next();
+    let loaded = |handle: &Handle<Image>| images.contains(handle.id()).then(|| handle.clone());
+    let map_color = map.and_then(|map| loaded(&map.color));
+    let map_depth = map.and_then(|map| loaded(&map.depth));
+    // A hot-reloaded image needs a new bind group, which only a changed material gets.
+    let reloaded = image_events.read().fold(false, |reloaded, event| {
+        let AssetEvent::Modified { id } = event else {
+            return reloaded;
+        };
+        reloaded
+            || map_color.as_ref().is_some_and(|h| h.id() == *id)
+            || map_depth.as_ref().is_some_and(|h| h.id() == *id)
+    });
+
     let Ok((material, mut visibility)) = sky.single_mut() else {
         return;
     };
-    let visible = settings.sky.enabled && skyboxes.is_empty();
+    let visible = settings.sky.enabled;
     let wanted = if visible {
         Visibility::Inherited
     } else {
@@ -236,11 +274,21 @@ fn update_sky_material(
 
     let s = &settings.sky;
     *wind_offset += Vec2::from(s.cloud_wind) * time.delta_secs();
+    let fog = fog.iter().next();
     let fog_color = fog
-        .iter()
-        .next()
         .map(|fog| fog.current_color)
         .unwrap_or(Vec3::from(settings.distance_fog.color));
+    let fog_visibility = fog
+        .map(|fog| fog.current_visibility)
+        .unwrap_or(settings.distance_fog.visibility);
+    let map_fog_density = if settings.distance_fog.enabled {
+        FogFalloff::koschmieder(
+            fog_visibility.max(0.1),
+            FogFalloff::REVISED_KOSCHMIEDER_CONTRAST_THRESHOLD,
+        ) * s.map_fog_distance_scale.max(0.0)
+    } else {
+        0.0
+    };
     let sun_direction = suns
         .iter()
         .next()
@@ -261,56 +309,106 @@ fn update_sky_material(
             time.elapsed_secs_wrapped(),
             s.pixels_per_turn as f32,
         ),
+        map: Vec4::new(
+            if map_color.is_some() { 1.0 } else { 0.0 },
+            map.map_or(1.0, |map| map.brightness),
+            map_fog_density,
+            if map_depth.is_some() { 1.0 } else { 0.0 },
+        ),
+        map_fog: fog_color.extend(1.0),
     };
-    if materials.get(&material.0).is_some_and(|m| m.sky != uniform)
+    let changed = materials.get(&material.0).is_some_and(|m| {
+        m.sky != uniform || m.map != map_color || m.map_depth != map_depth
+    });
+    if (changed || reloaded)
         && let Some(mut material) = materials.get_mut(&material.0)
     {
         material.sky = uniform;
+        material.map = map_color;
+        material.map_depth = map_depth;
     }
 }
 
-#[derive(Deserialize)]
-struct SkyboxExtras {
-    sky_texture: Option<String>,
-    sky_texture_brightness: Option<f32>,
+/// A painted sky map from a level node's `sky_texture`; lives on that node, so it goes away
+/// with the level. The sky shows the first one it finds.
+#[derive(Component, Debug, Clone)]
+pub struct SkyMap {
+    color: Handle<Image>,
+    /// `<name>.depth.ktx2` next to the map; may be missing.
+    depth: Handle<Image>,
+    brightness: f32,
 }
 
-/// Brightness of a painted skybox in cd/m²; about white on screen at EV100 9.7.
-const DEFAULT_SKYBOX_BRIGHTNESS: f32 = 1000.0;
+#[derive(Deserialize)]
+struct SkyMapExtras {
+    sky_texture: Option<String>,
+    sky_texture_brightness: Option<f32>,
+    sky_texture_filter: Option<String>,
+}
 
-fn skybox_from_extras(
+/// The distance file upstruct writes next to `file`: `<name>.depth.ktx2`.
+fn depth_file(file: &str) -> String {
+    match file.strip_suffix(".ktx2") {
+        Some(stem) => format!("{stem}.depth.ktx2"),
+        None => format!("{file}.depth.ktx2"),
+    }
+}
+
+fn sampler_for(filter: Option<&str>, file: &str) -> ImageSampler {
+    match filter {
+        None | Some("smooth") => ImageSampler::linear(),
+        Some("pixel") => ImageSampler::nearest(),
+        Some(other) => {
+            warn!("Sky texture `{file}`: unknown sky_texture_filter `{other}`, using smooth");
+            ImageSampler::linear()
+        }
+    }
+}
+
+fn sky_map_from_extras(
     mut commands: Commands,
     nodes: Query<(Entity, &GltfExtras), Added<GltfExtras>>,
     parents: Query<&ChildOf>,
     asset_roots: Query<&WorldAssetRoot>,
-    cameras: Query<Entity, With<Camera3d>>,
     asset_server: Res<AssetServer>,
 ) {
     for (entity, extras) in &nodes {
-        let Ok(SkyboxExtras {
+        let Ok(SkyMapExtras {
             sky_texture: Some(file),
             sky_texture_brightness,
-        }) = serde_json::from_str::<SkyboxExtras>(&extras.value)
+            sky_texture_filter,
+        }) = serde_json::from_str::<SkyMapExtras>(&extras.value)
         else {
             continue;
         };
-        let Some(path) = parents
+        let Some(gltf) = parents
             .iter_ancestors(entity)
             .find_map(|ancestor| asset_roots.get(ancestor).ok())
             .and_then(|root| root.0.path())
-            .and_then(|gltf| gltf.resolve_embed_str(&file).ok())
         else {
             warn!("Sky texture `{file}` could not be resolved");
             continue;
         };
-        let skybox = Skybox {
-            image: Some(asset_server.load(path)),
-            brightness: sky_texture_brightness.unwrap_or(DEFAULT_SKYBOX_BRIGHTNESS),
-            ..default()
+        let (Ok(color_path), Ok(depth_path)) = (
+            gltf.resolve_embed_str(&file),
+            gltf.resolve_embed_str(&depth_file(&file)),
+        ) else {
+            warn!("Sky texture `{file}` could not be resolved");
+            continue;
         };
-        for camera in &cameras {
-            commands.entity(camera).insert(skybox.clone());
-        }
+        let sampler = sampler_for(sky_texture_filter.as_deref(), &file);
+        let load = |path: AssetPath<'static>| -> Handle<Image> {
+            let sampler = sampler.clone();
+            asset_server
+                .load_builder()
+                .with_settings::<ImageLoaderSettings>(move |s| s.sampler = sampler.clone())
+                .load(path)
+        };
+        commands.entity(entity).insert(SkyMap {
+            color: load(color_path),
+            depth: load(depth_path),
+            brightness: sky_texture_brightness.unwrap_or(1.0),
+        });
     }
 }
 
@@ -345,5 +443,11 @@ mod tests {
         assert_eq!(blend.target.horizon, defaults.horizon);
         // The first frame jumps, later frames blend.
         assert_eq!(blend.current, blend.target);
+    }
+
+    #[test]
+    fn depth_file_sits_next_to_the_map() {
+        assert_eq!(depth_file("skies/forest.ktx2"), "skies/forest.depth.ktx2");
+        assert_eq!(depth_file("forest"), "forest.depth.ktx2");
     }
 }

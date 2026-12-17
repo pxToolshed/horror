@@ -1,4 +1,4 @@
-// Procedural pixel sky (src/atmosphere/sky.rs).
+// Procedural pixel sky with an optional painted sky map over it (src/atmosphere/sky.rs).
 //
 // Drawn on a sphere around the camera at the far plane. Colours are on-screen linear values
 // (no exposure, like the distance fog), so the horizon can match the fog exactly.
@@ -18,8 +18,18 @@ struct Sky {
     cloud: vec4<f32>,
     // x: star density 0..1, y: star brightness, z: time (s), w: pixels per full turn.
     stars: vec4<f32>,
+    // x: sky map loaded, y: brightness, z: fog density for map distances, w: distances loaded.
+    map: vec4<f32>,
+    // rgb: fog colour the sky map fades into.
+    map_fog: vec4<f32>,
 };
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> sky: Sky;
+// Painted sky map from upstruct (KTX2 / Vulkan cube convention in world coordinates).
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var sky_map: texture_cube<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var sky_map_sampler: sampler;
+// Distance per sky map pixel in metres, 0 where nothing opaque was hit.
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var sky_depth: texture_cube<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(4) var sky_depth_sampler: sampler;
 
 struct Vertex {
     @location(0) position: vec3<f32>,
@@ -119,6 +129,19 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // Clouds catch a bit of the sun glow (bright rims towards the sun).
     let cloud_lit = sky.cloud_color.rgb + sky.sun_color.rgb * glow * 0.5;
     color = mix(color, cloud_lit, clouds);
+
+    // Sky map over the procedural sky, sampled with the unsnapped direction: its own texels
+    // (nearest filter for pixel skies) would flicker against a second grid.
+    if (sky.map.x > 0.5) {
+        let painted = textureSample(sky_map, sky_map_sampler, dir);
+        var map_color = painted.rgb * sky.map.y;
+        if (sky.map.w > 0.5 && sky.map.z > 0.0) {
+            let distance = textureSample(sky_depth, sky_depth_sampler, dir).r;
+            let fog = 1.0 - exp(-sky.map.z * max(distance, 0.0));
+            map_color = mix(map_color, sky.map_fog.rgb, fog);
+        }
+        color = mix(color, map_color, painted.a);
+    }
 
     return vec4(color, 1.0);
 }
