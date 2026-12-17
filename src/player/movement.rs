@@ -7,7 +7,7 @@ use bevy_tnua::prelude::*;
 use super::input::{Crouch, Jump, Move};
 use super::settings::MovementSettings;
 use super::view::{IsoCameraSettings, ViewMode};
-use super::{ControlScheme, LookAngles, Player};
+use super::{ControlScheme, LookAngles, Player, SpeedFactor};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(Update, feed_controller.in_set(TnuaUserControlsSystems));
@@ -18,11 +18,18 @@ fn feed_controller(
     crouch: Single<&Action<Crouch>>,
     jump: Single<&Action<Jump>>,
     settings: Res<MovementSettings>,
-    player: Single<(&mut TnuaController<ControlScheme>, &LookAngles), With<Player>>,
+    player: Single<
+        (
+            &mut TnuaController<ControlScheme>,
+            &LookAngles,
+            &SpeedFactor,
+        ),
+        With<Player>,
+    >,
     view: Res<ViewMode>,
     iso: Res<IsoCameraSettings>,
 ) {
-    let (mut controller, look) = player.into_inner();
+    let (mut controller, look, factor) = player.into_inner();
     controller.initiate_action_feeding();
 
     let crouching = ***crouch;
@@ -39,7 +46,7 @@ fn feed_controller(
         settings.crouch_factor()
     } else {
         1.0
-    };
+    } * factor.0;
 
     controller.basis = TnuaBuiltinWalk {
         desired_motion: Quat::from_rotation_y(yaw) * local * speed_factor,

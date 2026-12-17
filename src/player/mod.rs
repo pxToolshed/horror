@@ -19,6 +19,8 @@ use bevy_tnua::builtins::{TnuaBuiltinCrouch, TnuaBuiltinJump};
 use bevy_tnua::prelude::*;
 use bevy_tnua_avian3d::prelude::*;
 
+use crate::props::GameLayer;
+
 mod camera;
 mod character;
 mod input;
@@ -31,13 +33,15 @@ mod spawn;
 mod view;
 mod view_settings;
 
-use camera::PlayerCamera;
+pub(crate) use camera::{EYE_OFFSET_STANDING, PlayerCamera};
 use input::player_actions;
+pub(crate) use input::{Grab, Move, Throw};
+pub use view::ViewMode;
 // Only the dev tools (overlay, panels) read these from outside the player module.
 #[cfg(feature = "dev")]
 pub use settings::MovementSettings;
 #[cfg(feature = "dev")]
-pub use view::{IsoCameraSettings, ShoulderCameraSettings, ViewMode};
+pub use view::{IsoCameraSettings, ShoulderCameraSettings};
 #[cfg(feature = "dev")]
 pub use view_settings::{StartView, ViewSettings};
 
@@ -73,7 +77,20 @@ pub(super) fn plugin(app: &mut App) {
 /// Marks the player character.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
+#[require(SpeedFactor)]
 pub struct Player;
+
+/// Scales the walking speed, e.g. while pushing or dragging something (1 = normal). Set by
+/// other features, read by `movement`.
+#[derive(Component, Reflect, Clone, Copy, Debug, PartialEq)]
+#[reflect(Component)]
+pub struct SpeedFactor(pub f32);
+
+impl Default for SpeedFactor {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
 
 /// View direction in radians. The body itself does not rotate (rotation locked),
 /// only the camera does; movement follows `yaw`.
@@ -104,6 +121,10 @@ fn spawn_player(mut commands: Commands) {
         RigidBody::Dynamic
         Collider::capsule(CAPSULE_RADIUS, CAPSULE_HALF_LENGTH * 2.0)
         LockedAxes::ROTATION_LOCKED
+        // Props are pushed by `interaction` with a limited force, not by the body itself: every
+        // other dynamic body acts as if it had infinite mass against the player.
+        Dominance(-1)
+        CollisionLayers::new(GameLayer::Player, LayerMask::ALL)
         // Smooths rendering between fixed physics steps
         TransformInterpolation
         // Controller

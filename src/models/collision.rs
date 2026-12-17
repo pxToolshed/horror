@@ -4,6 +4,11 @@
 //! (`mesh`, `hull`, `box`, see `hints`). Otherwise [`MeshCollision`] applies to the whole model
 //! (older exports, setting from the placement file).
 //!
+//! Nodes marked `"dynamic": true` become loose physics props ([`Prop`]): a dynamic rigid body
+//! of their own with the given `mass`. Triangle meshes can't be dynamic, so `mesh` collision
+//! inside a prop becomes a convex hull, and a prop without any collision hint gets one hull
+//! around all its meshes.
+//!
 //! Our own implementation instead of Avian's `ColliderConstructorHierarchy`, because older
 //! upstruct exports contain meshes without an index buffer (every triangle has its own
 //! vertices); Avian rejects such meshes.
@@ -17,6 +22,7 @@ use bevy::world_serialization::WorldInstanceReady;
 
 use super::Collision;
 use super::hints::{self, CollisionHint};
+use crate::props::Prop;
 
 pub(super) fn plugin(app: &mut App) {
     app.register_type::<MeshCollision>()
@@ -57,6 +63,56 @@ fn add_colliders(
             .ok()
             .and_then(|handle| meshes.get(&handle.0))
     };
+    // One convex hull around the meshes of `node` and everything below it, in node coordinates.
+    let hull_of = |node: Entity| {
+        let mut points = Vec::new();
+        for entity in std::iter::once(node).chain(children.iter_descendants(node)) {
+            let Some(mesh) = mesh_of(entity) else {
+                continue;
+            };
+            let to_node = relative_transform(entity, node, &parents, &transforms);
+            points.extend(
+                positions(mesh)
+                    .into_iter()
+                    .map(|p| to_node.transform_point(p)),
+            );
+        }
+        Collider::convex_hull(&points)
+    };
+
+    // Props first, so their rigid bodies exist before the colliders below them.
+    let props: Vec<(Entity, f32)> = children
+        .iter_descendants(root)
+        .filter_map(|entity| {
+            Some((
+                entity,
+                hints::parse_dynamic(&extras.get(entity).ok()?.value)?,
+            ))
+        })
+        .collect();
+    for &(node, mass) in &props {
+        commands.entity(node).insert((
+            Prop,
+            RigidBody::Dynamic,
+            Mass(mass),
+            // Only `Mass` counts; the inertia is scaled to match it.
+            NoAutoMass,
+            TransformInterpolation,
+        ));
+    }
+    // The prop `entity` belongs to (itself or its nearest prop ancestor below the root).
+    let prop_of = |entity: Entity| {
+        let mut at = entity;
+        loop {
+            if props.iter().any(|&(prop, _)| prop == at) {
+                return Some(at);
+            }
+            if at == root {
+                return None;
+            }
+            at = parents.get(at).ok()?.parent();
+        }
+    };
 
     let hinted: Vec<(Entity, CollisionHint)> = children
         .iter_descendants(root)
@@ -78,6 +134,9 @@ fn add_colliders(
 
     if hinted.is_empty() {
         for entity in children.iter_descendants(root) {
+            if prop_of(entity).is_some() {
+                continue;
+            }
             if let Some(mesh) = mesh_of(entity)
                 && let Some(collider) = count(collider_for_mesh(mesh, *collision))
             {
@@ -86,8 +145,14 @@ fn add_colliders(
         }
     }
 
-    for (node, hint) in hinted {
+    for &(node, hint) in &hinted {
         match hint {
+            CollisionHint::Mesh if prop_of(node).is_some() => {
+                warn!("`mesh` collision inside a dynamic prop; using a convex hull instead");
+                if let Some(collider) = count(hull_of(node)) {
+                    commands.entity(node).insert(collider);
+                }
+            }
             // The triangles sit on the node itself or on its direct children
             // (one primitive per material, e.g. `Fundament.opaque`).
             CollisionHint::Mesh => {
@@ -102,19 +167,7 @@ fn add_colliders(
                 }
             }
             CollisionHint::Hull => {
-                let mut points = Vec::new();
-                for entity in std::iter::once(node).chain(children.iter_descendants(node)) {
-                    let Some(mesh) = mesh_of(entity) else {
-                        continue;
-                    };
-                    let to_node = relative_transform(entity, node, &parents, &transforms);
-                    points.extend(
-                        positions(mesh)
-                            .into_iter()
-                            .map(|p| to_node.transform_point(p)),
-                    );
-                }
-                if let Some(collider) = count(Collider::convex_hull(&points)) {
+                if let Some(collider) = count(hull_of(node)) {
                     commands.entity(node).insert(collider);
                 }
             }
@@ -132,7 +185,15 @@ fn add_colliders(
         }
     }
 
-    debug!("{added} colliders created");
+    // A prop without any hint of its own gets a hull around all its meshes.
+    for &(prop, _) in &props {
+        let has_hint = hinted.iter().any(|&(node, _)| prop_of(node) == Some(prop));
+        if !has_hint && let Some(collider) = count(hull_of(prop)) {
+            commands.entity(prop).insert(collider);
+        }
+    }
+
+    debug!("{added} colliders created, {} props", props.len());
     if failed > 0 {
         warn!("{failed} meshes without a collider (no valid triangles)");
     }

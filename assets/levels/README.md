@@ -23,3 +23,12 @@ z = 10) looking at the building (-Z).
 | Test grounds (EV 7) | behind the spawn (+Z) | movement: 17° ramp with platform, stairs of 15 cm steps, crouch passage 1.4 m high; collision: arch (`mesh`, walk through), trough (`hull`, cannot step in), barrel (`box`, square collider), blue ghost (`none`, walk through); floodlight with shadows |
 
 Not in the level: light probes (no baker yet) and `sky_texture` (no cubemap yet).
+
+## Physics props
+
+A node with `"dynamic": true` in its extras (optional `"mass"` in kg, default 5) becomes a loose
+prop: its own dynamic rigid body that the player pushes by walking into it, grabs with E (carried
+up to `carry_mass_limit`, dragged above it) and throws with a left click. Give the prop `hull` or
+`box` collision on its node or its parts; `mesh` inside a prop becomes a hull, and a prop
+without any collision hint gets one hull around all its meshes. Tuning values live in
+`assets/settings/interaction.ron` (F11 → Interaction in dev builds).

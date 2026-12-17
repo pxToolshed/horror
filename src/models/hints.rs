@@ -59,9 +59,62 @@ pub(super) fn parse(json: &str) -> Option<CollisionHint> {
     })
 }
 
+/// Mass of a prop when its node says `"dynamic": true` without a `mass` (kg).
+pub(super) const DEFAULT_PROP_MASS: f32 = 5.0;
+
+#[derive(Deserialize)]
+struct RawDynamic {
+    #[serde(default)]
+    dynamic: bool,
+    mass: Option<f32>,
+}
+
+/// Reads whether a node is a loose physics prop: `{ "dynamic": true, "mass": 6.0 }` (mass in
+/// kg, optional). Returns its mass, or `None` for fixed nodes.
+pub(super) fn parse_dynamic(json: &str) -> Option<f32> {
+    let raw: RawDynamic = serde_json::from_str(json).ok()?;
+    if !raw.dynamic {
+        return None;
+    }
+    match raw.mass {
+        Some(mass) if mass > 0.0 && mass.is_finite() => Some(mass),
+        Some(mass) => {
+            warn!("invalid prop mass {mass} kg; using {DEFAULT_PROP_MASS} kg");
+            Some(DEFAULT_PROP_MASS)
+        }
+        None => Some(DEFAULT_PROP_MASS),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_dynamic_props() {
+        assert_eq!(parse_dynamic(r#"{"dynamic":true,"mass":6.5}"#), Some(6.5));
+        assert_eq!(
+            parse_dynamic(r#"{"dynamic":true,"collision":"hull"}"#),
+            Some(DEFAULT_PROP_MASS)
+        );
+        assert_eq!(
+            parse_dynamic(r#"{"dynamic":true,"mass":-1}"#),
+            Some(DEFAULT_PROP_MASS)
+        );
+        assert_eq!(parse_dynamic(r#"{"dynamic":false,"mass":3}"#), None);
+        assert_eq!(parse_dynamic(r#"{"collision":"mesh"}"#), None);
+    }
+
+    #[test]
+    fn collision_hint_beside_dynamic_keys() {
+        assert_eq!(
+            parse(r#"{"collision":"box","center":[0,0,0],"size":[1,1,1],"dynamic":true,"mass":4}"#),
+            Some(CollisionHint::Box {
+                center: Vec3::ZERO,
+                size: Vec3::ONE,
+            })
+        );
+    }
 
     #[test]
     fn reads_all_kinds() {

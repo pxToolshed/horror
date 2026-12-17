@@ -28,7 +28,9 @@ interview.
   F2 = level panel (switches between the levels in `assets/levels/`), F3 = stats overlay (compact/full/off),
   F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);
-  Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement)
+  Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
+  E grabs or lets go of a physics prop, left click throws it, walking into one pushes it
+  (`interaction/`, `assets/settings/interaction.ron`, live in F11 → Interaction)
 - `cargo run`: without dev features
 - `cargo clippy` / `cargo test`
 
@@ -76,6 +78,8 @@ interview.
   own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker. `models/collision.rs` builds
   collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`, export mode
   "Extras (Bevy)"), otherwise for the whole model as the placement file says (default: exact).
+  A node with `"dynamic": true` (and `"mass"` in kg) becomes a physics prop (`props.rs`,
+  `assets/levels/README.md`).
 
 ## Skills
 
