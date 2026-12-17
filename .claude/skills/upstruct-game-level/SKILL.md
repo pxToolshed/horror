@@ -31,10 +31,12 @@ every command live in the server, not here.
 
 ## Project conventions for the game
 
-These are choices of the game, not UpStruct defaults. Set them first.
+These are choices of your game, not UpStruct defaults. Find out what the
+game uses (ask, or read its docs) and set them first.
 
-- **Texel density 32** (`update_snap` with `texel_density`). UpStruct's
-  default is 16; the game expects 32 and reads it from the scene extras.
+- **Texel density** (`update_snap` with `texel_density`). UpStruct's
+  default is 16; match the game's density (often 32). It is written to
+  the scene extras, where the game can read it.
 - **Game camera** with `set_lighting`: exposure (EV100) and ambient
   brightness as the game's default camera uses them. These are written to
   the scene extras for the game to copy.
@@ -48,7 +50,8 @@ These are choices of the game, not UpStruct defaults. Set them first.
   Grates, fences, leaves and broken windows are holes (painted `"hole"`
   or in a tile).
 - **Static level geometry collides as `mesh`**, props as `hull` or
-  `box`, characters not at all (the game gives them a capsule).
+  `box`, characters usually not at all (most games give them a capsule
+  collider of their own).
 - **Things that animate on their own** (doors, shutters) go at the top
   level of the scene, one node each, so their clips move only them.
 - **Game keys are not invented.** Use the keys the `atmosphere` and
@@ -95,21 +98,38 @@ These are choices of the game, not UpStruct defaults. Set them first.
    lights never collide.
 8. **Check** (next section), fix, `save`.
 9. **Export** with `export` to a `.glb`: `collision_hints: "extras"` for
-   Bevy (which also turns on mipmap-friendly textures), and
-   `repeat_textures: true` when the export reports that the atlas is too
-   large (common for whole levels at 32 texels per metre). `remember`
-   with `on_save` keeps a running game with hot reload up to date.
+   Bevy (which also turns on mipmap-friendly textures), `atlas_limit:
+   2048` for a whole level (the default 1024 suits props), and
+   `repeat_textures: true` when the export still reports that the atlas
+   is too large. `remember` stores these choices with the project, and
+   with `on_save` a running game with hot reload stays up to date. Read
+   the result's `warnings` (objects without collision, no spawn marker),
+   fix them and export again.
+   Keep `mipmaps` on: turning it off only narrows the atlas borders and
+   brings back shimmering and colour seams in the distance. If the atlas
+   is too large, read the error: it names the objects that fill it, their
+   texels per metre and the share of the borders. Lower `texel_density`
+   on objects painted finer than 32, and paint only sides that need more
+   than one colour (every painted side is an atlas region with a border;
+   unpainted sides share one colour block per material).
 
 ## Checks before export
 
 Work through this list and fix what fails:
 
-- [ ] Texel density 32 and the game camera were set in the first step
+- [ ] The game's texel density and camera were set in the first step
       (`update_snap`, `set_lighting`); the export writes both into the
       scene extras.
 - [ ] `evaluate`: no object fails; cut-outs reduce volumes; `hints` is
-      empty or understood.
-- [ ] `overlaps`: no prop sinks into a wall or floor by mistake.
+      empty or understood; `atlas` `fits` (with the remembered export).
+- [ ] A point marker with `{"spawn": "player"}` where the player starts.
+- [ ] Every wall, floor, ceiling and prop has a `collision` setting
+      (`none` where walking through is meant): once one node has one,
+      the game builds colliders from the settings only.
+- [ ] `overlaps`: no `twins`, no `coplanar` faces (floor tiles, wall
+      pieces and trims that share a face flicker in Bevy), no `hidden`
+      props; `overlaps` with `nodes` for each placed prop: none sinks
+      into a wall or floor by mistake.
 - [ ] `find_nodes` with `property` for every key you used
       (`zone_priority`, `fog_density`, `flicker`, `spawn`, ...): every
       marker is there, once, with the intended values. `get_node` shows
