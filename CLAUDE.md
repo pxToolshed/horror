@@ -38,11 +38,18 @@ interview.
 ## Build pipeline (for Claude)
 
 - Prefer the user's PC through Remote Control (folder `D:\Programming\Projects\Rust\games\horror`):
-  warm build cache and a real GPU. Work in a separate git worktree next to it (`..\horror-claude`)
-  and share the main checkout's build cache with `CARGO_TARGET_DIR` pointing at `..\horror\target`,
-  so the user's own checkout stays untouched. While the user's game runs from that target
-  folder, Windows locks the executable: wait or ask instead of killing it. Fall back to the
-  cloud container (environment `horror`, dependencies pre-built) when the PC is off.
+  warm build cache and a real GPU. The user plays and tests the game from their own checkout
+  while Claude works, so never build in it and never touch its `target` folder.
+- Claude works in **one fixed git worktree**, `.claude\worktree` inside the checkout (ignored by
+  git). Create it once with `git worktree add .claude/worktree`; for each new task switch it to a
+  fresh branch from `origin/main` instead of creating another worktree. Never create worktrees
+  next to the checkout (`..\horror-*`).
+- Claude's builds use their own, permanent build cache: set `CARGO_TARGET_DIR` to
+  `D:\Programming\Projects\Rust\games\horror\.claude\target`. Because the worktree and this
+  folder never move, the cache stays warm; dependencies only rebuild when `Cargo.lock` changes.
+  The user's running game locks only files in their own `target`, so both can run at once.
+- Fall back to the cloud container (environment `horror`, dependencies pre-built) when the PC
+  is off.
 - Build, lint and test with `--features dev` only (`cargo clippy --features dev --all-targets`,
   `cargo test --features dev`). Build without `dev` only when a change touches code outside
   `#[cfg(feature = "dev")]` that behaves differently without it, and then `cargo check` is enough.
@@ -90,6 +97,8 @@ for Bevy 0.19; where they differ, the source in `~/.cargo/registry` wins.
 
 `.claude/skills/upstruct*` are the skills for driving the UpStruct editor through its MCP server
 (`upstruct`, `upstruct-game-level`, `upstruct-model-from-reference`, `upstruct-game-asset`).
+They are copies: the source is `skills/` in pxToolshed/upstruct, and a workflow there opens a
+sync PR here whenever they change. Never edit them in this repository; change them in upstruct.
 Any work through the UpStruct MCP tools must follow the matching skill: load it before the first
 UpStruct call. Where a skill and the server's `guide`/`help` disagree, the server wins.
 
