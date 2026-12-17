@@ -1,0 +1,21 @@
+// View settings (src/player/view.rs, src/player/view_settings.rs; radians, metres).
+// Saved from the movement and view panel (F11).
+(
+    start_view: FirstPerson,
+    shoulder: (
+        distance: 1.2,
+        side: 0.5,
+        height: 0.1,
+        fov: 0.9599311,
+        collision_radius: 0.2,
+        recover_smoothing: 6.0,
+    ),
+    iso: (
+        yaw: 0.7853982,
+        pitch: 0.9599311,
+        distance: 16.0,
+        fov: 0.5235988,
+        focus_height: 0.0,
+        occluder_alpha: 0.2,
+    ),
+)

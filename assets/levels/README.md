@@ -4,6 +4,11 @@
 `.glb` is exported from the UpStruct project `test_level.upstruct` (kept in UpStruct's working
 folder, not in this repo) with collision hints "Extras (Bevy)", mipmaps and repeating textures.
 
+Every `*.placements.ron` here is a level, and so is every `*.glb` that no placement file names.
+Dev builds list them in the level panel (F2) and pick up new files within a few seconds; the
+level picked last is loaded at the next start. Without the `dev` feature the game always loads
+`test_level.placements.ron`.
+
 ## Test level tour
 
 The level exercises every atmosphere feature. The player starts in the yard (`spawn` marker at

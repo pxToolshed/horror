@@ -17,11 +17,24 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 use super::RenderSettings;
-use crate::level::{LevelScene, in_level};
+use crate::level::{LevelScene, LoadLevel, in_level};
 
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<TexelDensity>()
+        .add_observer(forget_level_density)
         .add_systems(Update, update_texel_density);
+}
+
+/// The next level declares its own density; until then the render settings apply.
+fn forget_level_density(
+    _: On<LoadLevel>,
+    settings: Res<RenderSettings>,
+    mut density: ResMut<TexelDensity>,
+) {
+    density.set_if_neq(TexelDensity {
+        texels_per_meter: settings.texel_density,
+        from_scene: false,
+    });
 }
 
 /// Texels per meter of the level textures.

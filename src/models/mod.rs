@@ -3,6 +3,7 @@
 //! - `placement`: reads a placement file (`assets/levels/*.placements.ron`) and puts the
 //!   models listed there in place. Changes to the file are picked up immediately in
 //!   dev builds.
+//! - `level_list` (dev builds only): the levels in `assets/levels/` for the level panel.
 //! - `showcase` (dev builds only): models in `assets/models/` that are not in any
 //!   placement file yet are lined up in a row for preview.
 
@@ -10,9 +11,13 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 use collision::MeshCollision;
+#[cfg(feature = "dev")]
+pub use level_list::{AvailableLevels, LEVELS_DIR};
 
 mod collision;
 mod hints;
+#[cfg(feature = "dev")]
+mod level_list;
 mod placement;
 #[cfg(feature = "dev")]
 mod showcase;
@@ -21,7 +26,7 @@ pub(super) fn plugin(app: &mut App) {
     app.add_plugins((collision::plugin, placement::plugin));
 
     #[cfg(feature = "dev")]
-    app.add_plugins(showcase::plugin);
+    app.add_plugins((level_list::plugin, showcase::plugin));
 }
 
 /// How a model collides.

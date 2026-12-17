@@ -16,11 +16,17 @@ use bevy::gltf::GltfSceneExtras;
 use bevy::prelude::*;
 use serde::Deserialize;
 
-use crate::level::{LevelScene, in_level};
+use crate::level::{LevelScene, LoadLevel, in_level};
 
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<LevelLighting>()
+        .add_observer(forget_level_lighting)
         .add_systems(Update, read_level_lighting);
+}
+
+/// The next level brings its own defaults (or none).
+fn forget_level_lighting(_: On<LoadLevel>, mut level: ResMut<LevelLighting>) {
+    level.set_if_neq(LevelLighting::default());
 }
 
 /// Default lighting of the loaded level; `None` = use the render settings.

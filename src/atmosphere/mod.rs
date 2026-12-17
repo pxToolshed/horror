@@ -54,11 +54,9 @@ pub use quality::{Quality, UserSettings};
 pub use settings::RenderSettings;
 pub use textures::pixel_art_sampler;
 pub use zones::ZoneProbe;
-// Exposed only for the dev tools (overlay, comparison keys).
+// Exposed only for the dev tools (overlay).
 #[cfg(feature = "dev")]
 pub use exposure::ExposureAdaptation;
-#[cfg(feature = "dev")]
-pub use settings::{AntiAliasing, ShadowFiltering, SmaaQuality};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
