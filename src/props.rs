@@ -3,11 +3,54 @@
 //! Neutral module: `models` turns level nodes marked `"dynamic": true` into props, `player`
 //! puts the player on its own collision layer, `interaction` moves the props.
 
+use avian3d::dynamics::rigid_body::mass_properties::MassPropertyHelper;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
 pub(super) fn plugin(app: &mut App) {
     app.register_type::<Prop>().register_type::<Thrown>();
+    app.add_systems(FixedPostUpdate, place_mass_at_colliders);
+}
+
+/// Places a prop's centre of mass and inertia where its colliders are.
+///
+/// A prop's `Mass` sits on its rigid body. When the colliders hang on child nodes (e.g. `box`
+/// hints on the parts of a cabinet) and not on the body itself, Avian counts that mass as a
+/// point at the body's origin, so a tall cabinet gets its centre of mass at the floor. Here the
+/// colliders' own mass distribution is scaled to the prop's mass and set explicitly.
+fn place_mass_at_colliders(
+    mut commands: Commands,
+    changed: Query<&ColliderOf, Or<(Changed<ColliderTransform>, Changed<ColliderMassProperties>)>>,
+    props: Query<(&Mass, Option<&ColliderMassProperties>), With<Prop>>,
+    helper: MassPropertyHelper,
+) {
+    let mut done = Vec::new();
+    for &ColliderOf { body } in &changed {
+        if done.contains(&body) {
+            continue;
+        }
+        done.push(body);
+        let Ok((mass, own)) = props.get(body) else {
+            continue;
+        };
+        let mut shape = helper.descendants_mass_properties(body);
+        if let Some(own) = own {
+            shape += **own;
+        }
+        if shape.mass <= 0.0 {
+            continue;
+        }
+        shape.set_mass(mass.0, true);
+        commands.entity(body).insert((
+            CenterOfMass(shape.center_of_mass),
+            AngularInertia::new_with_local_frame(
+                shape.principal_angular_inertia,
+                shape.local_inertial_frame,
+            ),
+            NoAutoCenterOfMass,
+            NoAutoAngularInertia,
+        ));
+    }
 }
 
 /// A loose physics object (the rigid body of a level node marked `"dynamic": true`).
