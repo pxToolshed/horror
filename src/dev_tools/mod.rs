@@ -3,6 +3,8 @@
 //! - F1: show collision shapes (`physics_debug`)
 //! - F2: level panel, switches between the levels in `assets/levels/` (`level_panel`)
 //! - F3: stats overlay, cycles compact -> full -> hidden (`stats_overlay`)
+//! - F5: AI panel: NPC settings (saves `ai.ron`), each NPC's decision and scores, spawn and
+//!   navmesh buttons; draws distances, field of view, threats and the navmesh (`ai_panel`)
 //! - F11: movement and view panel, saves `movement.ron`, `view.ron` and `camera_motion.ron`;
 //!   test buttons for camera hits, trauma and fear (`player_panel`, `camera_motion_panel`)
 //! - F12: rendering and app panel, saves `render.ron`; test buttons for post effects, camera
@@ -13,6 +15,7 @@
 
 use bevy::prelude::*;
 
+mod ai_panel;
 mod camera_motion_panel;
 mod level_panel;
 mod panels;
@@ -31,5 +34,6 @@ pub(super) fn plugin(app: &mut App) {
         level_panel::plugin,
         player_panel::plugin,
         render_panel::plugin,
+        ai_panel::plugin,
     ));
 }
