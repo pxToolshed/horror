@@ -32,6 +32,18 @@ interview.
 - `cargo run`: without dev features
 - `cargo clippy` / `cargo test`
 
+## Build pipeline (for Claude)
+
+- Prefer the user's PC through Remote Control (folder `D:\Programming\Projects\Rust\games\horror`):
+  warm build cache and a real GPU. Work in a separate git worktree next to it (`..\horror-claude`)
+  and share the main checkout's build cache with `CARGO_TARGET_DIR` pointing at `..\horror\target`,
+  so the user's own checkout stays untouched. While the user's game runs from that target
+  folder, Windows locks the executable: wait or ask instead of killing it. Fall back to the
+  cloud container (environment `horror`, dependencies pre-built) when the PC is off.
+- Build, lint and test with `--features dev` only (`cargo clippy --features dev --all-targets`,
+  `cargo test --features dev`). Build without `dev` only when a change touches code outside
+  `#[cfg(feature = "dev")]` that behaves differently without it, and then `cargo check` is enough.
+
 ## Structure
 
 - `main.rs` only adds `DefaultPlugins` and `horror::GamePlugin`. No logic here.
