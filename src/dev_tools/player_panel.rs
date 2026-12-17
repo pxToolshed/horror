@@ -1,7 +1,8 @@
-//! F11: movement and view panel. Edits the player movement values, the current and start view
-//! and the shoulder and iso camera, and the camera motion (`camera_motion_panel`); the Save
-//! buttons write `movement.ron`, `view.ron` and `camera_motion.ron` (the source files, not
-//! copies in `target`). Saved files are applied again through hot reload.
+//! F11: movement and view panel. Edits the player movement values, pushing/carrying/throwing
+//! props, the current and start view and the shoulder and iso camera, and the camera motion
+//! (`camera_motion_panel`); the Save buttons write `movement.ron`, `interaction.ron`,
+//! `view.ron` and `camera_motion.ron` (the source files, not copies in `target`). Saved files
+//! are applied again through hot reload.
 
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
@@ -9,11 +10,16 @@ use bevy_inspector_egui::bevy_inspector;
 
 use super::camera_motion_panel::camera_motion_section;
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
+use crate::interaction::InteractionSettings;
 use crate::player::{
     IsoCameraSettings, MovementSettings, ShoulderCameraSettings, StartView, ViewMode, ViewSettings,
 };
 
 const MOVEMENT_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/movement.ron");
+const INTERACTION_FILE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/settings/interaction.ron"
+);
 const VIEW_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/view.ron");
 /// Window size when first opened (logical pixels); freely resizable afterwards.
 const WINDOW_SIZE: [f32; 2] = [380.0, 520.0];
@@ -53,6 +59,19 @@ fn player_panel(world: &mut World) {
                             save_file(
                                 MOVEMENT_FILE,
                                 world.resource::<MovementSettings>().to_file_text(),
+                            );
+                        }
+                    });
+                egui::CollapsingHeader::new("Interaction")
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        ui.push_id("interaction", |ui| {
+                            bevy_inspector::ui_for_resource::<InteractionSettings>(world, ui);
+                        });
+                        if save_button(ui, INTERACTION_FILE) {
+                            save_file(
+                                INTERACTION_FILE,
+                                world.resource::<InteractionSettings>().to_file_text(),
                             );
                         }
                     });

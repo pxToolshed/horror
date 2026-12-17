@@ -16,13 +16,17 @@ pub use atmosphere::{
 };
 #[cfg(feature = "dev")]
 mod dev_tools;
+mod interaction;
 mod level;
 mod models;
 mod player;
+mod props;
+mod third_party;
+
 /// Camera motion for gameplay code: `commands.trigger(CameraHit { from, strength })`,
 /// `commands.trigger(CameraTrauma(amount))` and the `FearLevel` resource.
 pub use player::{CameraHit, CameraTrauma, FearLevel};
-mod third_party;
+pub use props::{Prop, Thrown};
 
 /// Bundles all plugins of the game.
 pub struct GamePlugin;
@@ -35,6 +39,8 @@ impl Plugin for GamePlugin {
             level::plugin,
             models::plugin,
             player::plugin,
+            props::plugin,
+            interaction::plugin,
         ));
 
         #[cfg(feature = "dev")]

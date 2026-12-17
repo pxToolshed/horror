@@ -13,7 +13,7 @@ use super::view::{in_first_person, in_isometric};
 use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
 
 /// Eye height relative to the capsule centre: at the character model's eyes (see `character`).
-pub(super) const EYE_OFFSET_STANDING: f32 = MODEL_EYE_HEIGHT - FLOAT_HEIGHT;
+pub(crate) const EYE_OFFSET_STANDING: f32 = MODEL_EYE_HEIGHT - FLOAT_HEIGHT;
 /// While crouching the capsule sinks by `CROUCH_OFFSET` and the model a little more.
 pub(super) const EYE_OFFSET_CROUCHED: f32 =
     MODEL_EYE_HEIGHT - (FLOAT_HEIGHT + CROUCH_OFFSET + CROUCH_MODEL_DROP);

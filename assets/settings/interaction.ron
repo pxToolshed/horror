@@ -1,0 +1,25 @@
+// Pushing, carrying, dragging and throwing props (src/interaction/settings.rs;
+// units: metres, seconds, kilograms, newtons). Saved from the movement and view
+// panel (F11).
+(
+    reach: 2.0,
+    carry_mass_limit: 12.0,
+    hold_distance: 1.1,
+    carry_stiffness: 15.0,
+    carry_max_speed: 6.0,
+    carry_angular_damping: 6.0,
+    carry_speed_factor: 0.85,
+    drag_stiffness: 400.0,
+    drag_damping: 60.0,
+    drag_max_force: 600.0,
+    drag_lift: 0.6,
+    drag_speed_factor: 0.5,
+    carry_drop_distance: 0.8,
+    drag_drop_distance: 1.5,
+    throw_impulse: 50.0,
+    throw_max_speed: 12.0,
+    thrown_min_speed: 1.0,
+    push_force: 250.0,
+    push_speed: 1.5,
+    push_speed_factor: 0.5,
+)

@@ -31,6 +31,16 @@ pub struct Crouch;
 #[action_output(bool)]
 pub struct Jump;
 
+/// Grab the prop in view, or let go of the held one (see `interaction`).
+#[derive(InputAction)]
+#[action_output(bool)]
+pub struct Grab;
+
+/// Throw the carried prop (see `interaction`).
+#[derive(InputAction)]
+#[action_output(bool)]
+pub struct Throw;
+
 /// Switch between first-person and isometric view (prototype, see `view`).
 #[derive(InputAction)]
 #[action_output(bool)]
@@ -67,6 +77,20 @@ pub(super) fn player_actions() -> impl Scene {
                 Binding(KeyCode::Space)
                 --
                 Binding(GamepadButton::South)
+            ]
+            --
+            Action::<Grab>::new()
+            Bindings [
+                Binding(KeyCode::KeyE)
+                --
+                Binding(GamepadButton::West)
+            ]
+            --
+            Action::<Throw>::new()
+            Bindings [
+                Binding(MouseButton::Left)
+                --
+                Binding(GamepadButton::RightTrigger2)
             ]
             --
             Action::<ToggleView>::new()
