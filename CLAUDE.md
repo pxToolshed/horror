@@ -25,7 +25,7 @@ interview.
 ## Commands
 
 - `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes,
-  F2 = level panel (switches between the levels in `assets/levels/`), F3 = stats overlay (compact/full/off),
+  F2 = level panel (switches between the levels in `assets/levels/` and the sky maps in `assets/levels/skies/`), F3 = stats overlay (compact/full/off),
   F5 = AI panel (NPC settings, decisions and scores, spawn stalker, navmesh),
   F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);

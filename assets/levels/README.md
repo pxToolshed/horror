@@ -38,6 +38,11 @@ the distance fog covers it by the distances in the depth file, scaled by
 128 px, `pixel`): N, E, S and W on the horizon at −Z, +X, +Z and −X, a cap with an arrow to −Z
 above, a plate below. Point a test level at it to check the cube face convention.
 
+To try skies without touching a level, open the level panel (F2) in a dev build: its sky
+section lists every map in `skies/` (new exports show up within a second) and lays the one
+picked over the sky instead of the level's, with the filter chosen there. The choice is not
+saved.
+
 ## Physics props
 
 A node with `"dynamic": true` in its extras (optional `"mass"` in kg, default 5) becomes a loose
