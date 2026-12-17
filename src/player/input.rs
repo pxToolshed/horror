@@ -6,9 +6,6 @@ use bevy_enhanced_input::prelude::*;
 
 use super::Player;
 
-/// Mouse sensitivity (radians per pixel).
-const MOUSE_SENSITIVITY: f32 = 0.002;
-
 pub(super) fn plugin(app: &mut App) {
     app.add_input_context::<Player>();
 }
@@ -18,7 +15,8 @@ pub(super) fn plugin(app: &mut App) {
 #[action_output(Vec2)]
 pub struct Move;
 
-/// Look around (mouse). x = horizontal, y = vertical.
+/// Look around (mouse, in pixels). x = horizontal, y = vertical. Scaled by the mouse
+/// sensitivity in `MovementSettings` (see `camera`).
 #[derive(InputAction)]
 #[action_output(Vec2)]
 pub struct Look;
@@ -27,6 +25,11 @@ pub struct Look;
 #[derive(InputAction)]
 #[action_output(bool)]
 pub struct Crouch;
+
+/// Jump while held (only when enabled in `MovementSettings`; holding longer jumps higher).
+#[derive(InputAction)]
+#[action_output(bool)]
+pub struct Jump;
 
 /// Switch between first-person and isometric view (prototype, see `view`).
 #[derive(InputAction)]
@@ -48,7 +51,6 @@ pub(super) fn player_actions() -> impl Scene {
             Action::<Look>::new()
             Bindings [
                 Binding::mouse_motion()
-                ~Scale::splat(MOUSE_SENSITIVITY)
             ]
             --
             Action::<Crouch>::new()
@@ -58,6 +60,13 @@ pub(super) fn player_actions() -> impl Scene {
                 Binding(KeyCode::KeyC)
                 --
                 Binding(GamepadButton::East)
+            ]
+            --
+            Action::<Jump>::new()
+            Bindings [
+                Binding(KeyCode::Space)
+                --
+                Binding(GamepadButton::South)
             ]
             --
             Action::<ToggleView>::new()
