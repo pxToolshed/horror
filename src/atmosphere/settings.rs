@@ -804,7 +804,10 @@ pub enum AntiAliasing {
     Off,
 }
 
+/// `Default` is reflected so the inspector can construct `AntiAliasing::Smaa` when it is
+/// picked in the render panel (otherwise the variant is greyed out there).
 #[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[reflect(Default)]
 pub enum SmaaQuality {
     Low,
     Medium,
@@ -994,6 +997,19 @@ mod tests {
         assert_eq!(
             settings.anti_aliasing,
             AntiAliasing::Smaa(SmaaQuality::High)
+        );
+    }
+
+    /// The render panel can only switch to an enum variant whose fields reflect `Default`.
+    #[test]
+    fn smaa_variant_is_constructible_by_reflection() {
+        use bevy::reflect::std_traits::ReflectDefault;
+        let mut registry = bevy::reflect::TypeRegistry::default();
+        registry.register::<AntiAliasing>();
+        assert!(
+            registry
+                .get_type_data::<ReflectDefault>(std::any::TypeId::of::<SmaaQuality>())
+                .is_some()
         );
     }
 
