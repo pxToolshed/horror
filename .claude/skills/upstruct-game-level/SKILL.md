@@ -57,7 +57,17 @@ game uses (ask, or read its docs) and set them first.
 - **Game keys are not invented.** Use the keys the `atmosphere` and
   `levels` topics list. Gameplay properties (`spawn`, `interact`, ...) must
   be names the game actually reads: ask, or read the game's docs, before
-  adding new ones.
+  adding new ones. Patrol routes, kinds of characters and per-character
+  settings have no keys yet.
+- **Gameplay markers** are point markers standing on the floor, facing
+  along their −Z (rotate about Y to aim them): `{"spawn": "player"}` where
+  the player starts (one per level), `{"spawn": "enemy"}` where one enemy
+  starts (one marker per enemy).
+- **Enemies need room to walk.** Games often build a navigation mesh
+  from the level's static collision: floors with collision `none` are not
+  walkable for enemies, and narrow gaps, low ceilings and high steps
+  block them. Ask the game for its limits (typical: about 0.6 m of free
+  width, 1.8 m of headroom, steps up to 0.35 m).
 
 ## Workflow
 
@@ -91,7 +101,7 @@ game uses (ask, or read its docs) and set them first.
      box projects along its −Z: rotate −90° about X for a floor);
    - one point marker with the level keys (`sky_texture`,
      `sky_texture_filter`) if the level has a sky map (next section), and
-     **spawn** and other gameplay markers.
+     **spawn** markers for the player and the enemies (`levels` topic).
 7. **Collision.** `update` (one `node` per command) with `collision` on
    the level geometry and props (see conventions). Objects, instances,
    components and terrains collide; groups do not (the command refuses):
@@ -156,7 +166,12 @@ Work through this list and fix what fails:
       scene extras.
 - [ ] `evaluate`: no object fails; cut-outs reduce volumes; `hints` is
       empty or understood; `atlas` `fits` (with the remembered export).
-- [ ] A point marker with `{"spawn": "player"}` where the player starts.
+- [ ] A point marker with `{"spawn": "player"}` where the player starts,
+      and one with `{"spawn": "enemy"}` per enemy, each on the floor and
+      facing along its −Z.
+- [ ] Every enemy start can reach the areas it should patrol: floors with
+      collision, corridors and doorways wide and high enough, steps low
+      enough for the game's navigation mesh.
 - [ ] Every wall, floor, ceiling and prop has a `collision` setting
       (`none` where walking through is meant): once one node has one,
       the game builds colliders from the settings only.

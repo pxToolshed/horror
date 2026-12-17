@@ -15,3 +15,7 @@ Thumbs.db
 
 # Dev builds: level picked last in the level panel (F2)
 /.dev_level
+
+# Claude's fixed worktree and its own build cache (see CLAUDE.md, Build pipeline)
+/.claude/worktree/
+/.claude/target/

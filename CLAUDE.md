@@ -38,11 +38,18 @@ interview.
 ## Build pipeline (for Claude)
 
 - Prefer the user's PC through Remote Control (folder `D:\Programming\Projects\Rust\games\horror`):
-  warm build cache and a real GPU. Work in a separate git worktree next to it (`..\horror-claude`)
-  and share the main checkout's build cache with `CARGO_TARGET_DIR` pointing at `..\horror\target`,
-  so the user's own checkout stays untouched. While the user's game runs from that target
-  folder, Windows locks the executable: wait or ask instead of killing it. Fall back to the
-  cloud container (environment `horror`, dependencies pre-built) when the PC is off.
+  warm build cache and a real GPU. The user plays and tests the game from their own checkout
+  while Claude works, so never build in it and never touch its `target` folder.
+- Claude works in **one fixed git worktree**, `.claude\worktree` inside the checkout (ignored by
+  git). Create it once with `git worktree add .claude/worktree`; for each new task switch it to a
+  fresh branch from `origin/main` instead of creating another worktree. Never create worktrees
+  next to the checkout (`..\horror-*`).
+- Claude's builds use their own, permanent build cache: set `CARGO_TARGET_DIR` to
+  `D:\Programming\Projects\Rust\games\horror\.claude\target`. Because the worktree and this
+  folder never move, the cache stays warm; dependencies only rebuild when `Cargo.lock` changes.
+  The user's running game locks only files in their own `target`, so both can run at once.
+- Fall back to the cloud container (environment `horror`, dependencies pre-built) when the PC
+  is off.
 - Build, lint and test with `--features dev` only (`cargo clippy --features dev --all-targets`,
   `cargo test --features dev`). Build without `dev` only when a change touches code outside
   `#[cfg(feature = "dev")]` that behaves differently without it, and then `cargo check` is enough.
@@ -90,6 +97,13 @@ for Bevy 0.19; where they differ, the source in `~/.cargo/registry` wins.
 
 `.claude/skills/upstruct*` are the skills for driving the UpStruct editor through its MCP server
 (`upstruct`, `upstruct-game-level`, `upstruct-model-from-reference`, `upstruct-game-asset`).
+They are copies: the source is `skills/` in pxToolshed/upstruct. So is `.claude/skills/game-keys.json`,
+the editor's list of game keys. Never edit them in this repository; change them in upstruct.
+The `editor-sync` skill brings both over, runs `tests/upstruct_keys.rs` (every editor key is
+read or ignored, every key the game needs from the editor has an issue in upstruct) and reports.
+Run it before work on levels, models or anything through the UpStruct MCP tools, when the user
+asks, and when that test fails. When the game starts to read a new key or expect anything new
+from the editor, add it to `tests/upstruct_keys.rs` in the same change.
 Any work through the UpStruct MCP tools must follow the matching skill: load it before the first
 UpStruct call. Where a skill and the server's `guide`/`help` disagree, the server wins.
 
@@ -103,7 +117,8 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"dynamic": true` with optional `"mass"`
   (kg), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
-  `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others.
+  `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
+  `tests/upstruct_keys.rs`.
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
   markers. Exporting them does no harm, but the game ignores them; only the clips `Idle` and
   `Walk` are played (by name).
