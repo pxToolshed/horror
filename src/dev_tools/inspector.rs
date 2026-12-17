@@ -83,8 +83,13 @@ fn inspector_window(world: &mut World) {
                 bevy_inspector::ui_for_resource::<RenderSettings>(world, ui);
                 ui.collapsing("View (V)", |ui| {
                     bevy_inspector::ui_for_resource::<ViewMode>(world, ui);
-                    bevy_inspector::ui_for_resource::<ShoulderCameraSettings>(world, ui);
-                    bevy_inspector::ui_for_resource::<IsoCameraSettings>(world, ui);
+                    // Each resource draws its own grid; separate IDs keep them from clashing.
+                    ui.push_id("shoulder_camera", |ui| {
+                        bevy_inspector::ui_for_resource::<ShoulderCameraSettings>(world, ui);
+                    });
+                    ui.push_id("iso_camera", |ui| {
+                        bevy_inspector::ui_for_resource::<IsoCameraSettings>(world, ui);
+                    });
                 });
             });
         });
