@@ -76,7 +76,7 @@ interview.
   stand is set by `assets/levels/*.placements.ron` (data, not code), which also names the level
   `.glb` (`level`). A `.glb` in `assets/levels/` that no placement file names is a level of its
   own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker. `models/collision.rs` builds
-  collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`, export mode
+  collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`/`none`, export mode
   "Extras (Bevy)"), otherwise for the whole model as the placement file says (default: exact).
   A node with `"dynamic": true` (and `"mass"` in kg) becomes a physics prop (`props.rs`,
   `assets/levels/README.md`).
@@ -90,6 +90,21 @@ for Bevy 0.19; where they differ, the source in `~/.cargo/registry` wins.
 (`upstruct`, `upstruct-game-level`, `upstruct-model-from-reference`, `upstruct-game-asset`).
 Any work through the UpStruct MCP tools must follow the matching skill: load it before the first
 UpStruct call. Where a skill and the server's `guide`/`help` disagree, the server wins.
+
+What this game expects from UpStruct (the skills ask for it; don't ask the user again):
+
+- Texel density 32 (`update_snap` with `texel_density`; default in `assets/settings/render.ron`,
+  a level's scene extras win). Character faces and hands may use 128.
+- Export with `collision_hints: "extras"`. Collision is per model: once a node of a model has a
+  `collision` hint, only the hints count; a model without any falls back to the placement file.
+  A loose physics prop without a hint of its own gets a convex hull.
+- Characters get no collision; the player has a capsule.
+- Gameplay keys the game reads: `"spawn": "player"`, `"dynamic": true` with optional `"mass"`
+  (kg), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
+  `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others.
+- Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
+  markers. Exporting them does no harm, but the game ignores them; only the clips `Idle` and
+  `Walk` are played (by name).
 
 ## Running game (MCP)
 

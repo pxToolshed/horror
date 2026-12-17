@@ -6,6 +6,7 @@
 //! { "collision": "mesh" }
 //! { "collision": "hull" }
 //! { "collision": "box", "center": [0.0, 0.5, 0.0], "size": [1.0, 1.0, 1.0] }
+//! { "collision": "none" }
 //! ```
 
 use bevy::prelude::*;
@@ -20,6 +21,9 @@ pub(super) enum CollisionHint {
     Hull,
     /// Cuboid in node coordinates: centre and full edge lengths in metres.
     Box { center: Vec3, size: Vec3 },
+    /// Explicitly no collider (walk-through geometry). Still counts as a hint, so the
+    /// whole-model fallback stays off.
+    None,
 }
 
 #[derive(Deserialize)]
@@ -28,6 +32,7 @@ enum Raw {
     Mesh,
     Hull,
     Box { center: [f32; 3], size: [f32; 3] },
+    None,
 }
 
 /// Reads the collision hint from a node's `extras` JSON.
@@ -56,6 +61,7 @@ pub(super) fn parse(json: &str) -> Option<CollisionHint> {
             center: Vec3::from(center),
             size: Vec3::from(size),
         },
+        Raw::None => CollisionHint::None,
     })
 }
 
@@ -120,6 +126,7 @@ mod tests {
     fn reads_all_kinds() {
         assert_eq!(parse(r#"{"collision":"mesh"}"#), Some(CollisionHint::Mesh));
         assert_eq!(parse(r#"{"collision":"hull"}"#), Some(CollisionHint::Hull));
+        assert_eq!(parse(r#"{"collision":"none"}"#), Some(CollisionHint::None));
         assert_eq!(
             parse(r#"{"collision":"box","center":[0,0.5,0],"size":[1,2,3]}"#),
             Some(CollisionHint::Box {
