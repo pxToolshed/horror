@@ -26,7 +26,7 @@ use bevy_enhanced_input::prelude::*;
 
 use super::input::Crouch;
 use super::view::ViewMode;
-use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player, WALK_SPEED};
+use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
 
 /// The character's glTF file, relative to `assets/`.
 const MODEL_PATH: &str = "characters/old_man.glb";
@@ -53,8 +53,9 @@ const CROSSFADE: Duration = Duration::from_millis(200);
 const WALK_START_SPEED: f32 = 0.3;
 const WALK_STOP_SPEED: f32 = 0.15;
 /// Horizontal speed at which the Walk clip plays at its authored speed; slower movement
-/// (crouching, a half-pushed stick) plays it slower.
-const WALK_CLIP_SPEED: f32 = WALK_SPEED;
+/// (crouching, a half-pushed stick) plays it slower. A property of the clip (its stride), so
+/// it stays fixed when the walking speed is tuned; the playback follows the real speed.
+const WALK_CLIP_SPEED: f32 = 2.5;
 const MIN_WALK_PLAYBACK: f32 = 0.4;
 /// How quickly the body turns towards the walking direction in the iso view (higher = faster).
 const TURN_SMOOTHING: f32 = 10.0;

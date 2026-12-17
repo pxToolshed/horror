@@ -3,6 +3,7 @@
 //!
 //! - `input`: actions and key bindings
 //! - `movement`: turns input into commands for the Tnua controller
+//! - `settings`: movement tuning values from `assets/settings/movement.ron`
 //! - `camera`: mouse look, eye height while crouching, cursor grab
 //! - `character`: the character model from upstruct (Idle/Walk animations, facing)
 //! - `view`: prototype cycle between first person, shoulder and isometric views (V), placeholder
@@ -13,7 +14,7 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use bevy_tnua::builtins::{TnuaBuiltinCrouch, TnuaBuiltinCrouchConfig, TnuaBuiltinWalkConfig};
+use bevy_tnua::builtins::{TnuaBuiltinCrouch, TnuaBuiltinJump};
 use bevy_tnua::prelude::*;
 use bevy_tnua_avian3d::prelude::*;
 
@@ -23,6 +24,7 @@ mod input;
 mod iso_camera;
 mod movement;
 mod occlusion;
+mod settings;
 mod shoulder_camera;
 mod spawn;
 mod view;
@@ -30,6 +32,8 @@ mod view;
 use camera::PlayerCamera;
 use input::player_actions;
 // Only the dev tools (overlay, inspector) read these from outside the player module.
+#[cfg(feature = "dev")]
+pub use settings::MovementSettings;
 #[cfg(feature = "dev")]
 pub use view::{IsoCameraSettings, ShoulderCameraSettings, ViewMode};
 
@@ -41,8 +45,6 @@ const CAPSULE_HALF_LENGTH: f32 = 0.35;
 pub(super) const FLOAT_HEIGHT: f32 = 1.0;
 /// How far the capsule sinks when crouching.
 const CROUCH_OFFSET: f32 = -0.3;
-const WALK_SPEED: f32 = 2.5;
-const CROUCH_SPEED: f32 = 1.2;
 /// Start position when the level has no spawn marker (see `spawn`).
 const SPAWN_POINT: Vec3 = Vec3::new(0.0, 1.5, 6.0);
 
@@ -51,6 +53,7 @@ pub(super) fn plugin(app: &mut App) {
         TnuaControllerPlugin::<ControlScheme>::new(FixedUpdate),
         input::plugin,
         movement::plugin,
+        settings::plugin,
         camera::plugin,
         view::plugin,
         shoulder_camera::plugin,
@@ -81,6 +84,7 @@ pub struct LookAngles {
 #[scheme(basis = TnuaBuiltinWalk)]
 pub enum ControlScheme {
     Crouch(TnuaBuiltinCrouch),
+    Jump(TnuaBuiltinJump),
 }
 
 fn spawn_player(mut commands: Commands) {
@@ -99,18 +103,8 @@ fn spawn_player(mut commands: Commands) {
         TransformInterpolation
         // Controller
         TnuaController<ControlScheme>
-        TnuaConfig<ControlScheme>(asset_value(ControlSchemeConfig {
-            basis: TnuaBuiltinWalkConfig {
-                speed: WALK_SPEED,
-                float_height: FLOAT_HEIGHT,
-                acceleration: 30.0,
-                ..Default::default()
-            },
-            crouch: TnuaBuiltinCrouchConfig {
-                float_offset: CROUCH_OFFSET,
-                ..Default::default()
-            },
-        }))
+        // Speeds and jump come from `settings::MovementSettings`.
+        TnuaConfig<ControlScheme>(asset_value(settings::initial_controller_config()))
         TnuaAvian3dSensorShape(Collider::cylinder(CAPSULE_RADIUS - 0.01, 0.0))
         @{player_actions()}
         Children [

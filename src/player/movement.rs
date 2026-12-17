@@ -4,9 +4,10 @@ use bevy::prelude::*;
 use bevy_enhanced_input::prelude::*;
 use bevy_tnua::prelude::*;
 
-use super::input::{Crouch, Move};
+use super::input::{Crouch, Jump, Move};
+use super::settings::MovementSettings;
 use super::view::{IsoCameraSettings, ViewMode};
-use super::{CROUCH_SPEED, ControlScheme, LookAngles, Player, WALK_SPEED};
+use super::{ControlScheme, LookAngles, Player};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(Update, feed_controller.in_set(TnuaUserControlsSystems));
@@ -15,6 +16,8 @@ pub(super) fn plugin(app: &mut App) {
 fn feed_controller(
     movement: Single<&Action<Move>>,
     crouch: Single<&Action<Crouch>>,
+    jump: Single<&Action<Jump>>,
+    settings: Res<MovementSettings>,
     player: Single<(&mut TnuaController<ControlScheme>, &LookAngles), With<Player>>,
     view: Res<ViewMode>,
     iso: Res<IsoCameraSettings>,
@@ -33,7 +36,7 @@ fn feed_controller(
         ViewMode::Isometric => iso.yaw,
     };
     let speed_factor = if crouching {
-        CROUCH_SPEED / WALK_SPEED
+        settings.crouch_factor()
     } else {
         1.0
     };
@@ -43,7 +46,11 @@ fn feed_controller(
         ..Default::default()
     };
 
+    // Tnua runs one action at a time; crouching wins, so there is no jumping while crouched.
     if crouching {
         controller.action(ControlScheme::Crouch(Default::default()));
+    } else if settings.jump_enabled && ***jump {
+        // Fed as long as the key is held; releasing early shortens the jump.
+        controller.action(ControlScheme::Jump(Default::default()));
     }
 }

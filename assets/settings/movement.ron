@@ -1,0 +1,19 @@
+// Player movement (src/player/settings.rs; units: metres, seconds, radians).
+// In dev builds every saved change is applied immediately; the Save button in the
+// F4 inspector overwrites this file.
+(
+    // Walking speed (m/s).
+    walk_speed: 2.5,
+    // Speed while crouching (m/s).
+    crouch_speed: 1.2,
+    // How fast the speed changes on the ground (m/s²).
+    acceleration: 30.0,
+    // How fast the speed changes in the air (m/s²), i.e. steering while jumping or falling.
+    air_acceleration: 20.0,
+    // Space jumps. Never while crouching.
+    jump_enabled: false,
+    // Jump height (m) when the key is held; releasing it early gives a lower jump.
+    jump_height: 0.5,
+    // Mouse look (radians per pixel).
+    mouse_sensitivity: 0.002,
+)

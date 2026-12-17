@@ -8,6 +8,7 @@ use bevy_enhanced_input::prelude::*;
 
 use super::character::{CROUCH_MODEL_DROP, MODEL_EYE_HEIGHT};
 use super::input::{Crouch, Look};
+use super::settings::MovementSettings;
 use super::view::{in_first_person, in_isometric};
 use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
 
@@ -47,6 +48,7 @@ pub struct PlayerCamera;
 
 fn update_look_angles(
     look: Single<&Action<Look>>,
+    settings: Res<MovementSettings>,
     mut angles: Single<&mut LookAngles, With<Player>>,
     cursor: Single<&CursorOptions, With<PrimaryWindow>>,
 ) {
@@ -54,8 +56,9 @@ fn update_look_angles(
     if cursor.grab_mode == CursorGrabMode::None {
         return;
     }
-    angles.yaw -= look.x;
-    angles.pitch = (angles.pitch - look.y).clamp(-MAX_PITCH, MAX_PITCH);
+    let delta = ***look * settings.mouse_sensitivity;
+    angles.yaw -= delta.x;
+    angles.pitch = (angles.pitch - delta.y).clamp(-MAX_PITCH, MAX_PITCH);
 }
 
 fn apply_camera_transform(
