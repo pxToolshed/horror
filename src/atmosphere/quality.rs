@@ -25,7 +25,8 @@ use super::settings::SsaoQuality;
 const USER_SETTINGS_FILE: &str = "settings.ron";
 
 /// What each preset sets. Index: Low, Medium, High, Ultra. High matches the defaults of
-/// `RenderSettings`, so the look tuned so far is the High look.
+/// `RenderSettings`. High is tuned for a good look at a moderate GPU load; Ultra keeps the
+/// more expensive look the game had before.
 pub const PRESETS: [Preset; 4] = [
     // Low: no light shafts, no SSAO, one shadowed point light, 75 % render resolution.
     Preset {
@@ -33,7 +34,7 @@ pub const PRESETS: [Preset; 4] = [
         point_map_size: 512,
         directional_map_size: 1024,
         max_point_shadows: 1,
-        max_spot_shadows: 8,
+        max_spot_shadows: 4,
         contact_shadows: false,
         ssao: None,
         bloom_mip_dimension: 256,
@@ -41,13 +42,14 @@ pub const PRESETS: [Preset; 4] = [
         max_decals: 16,
         render_scale: 0.75,
     },
+    // Medium: weak PCs and integrated GPUs.
     Preset {
-        volumetric_steps: 16,
-        point_map_size: 1024,
+        volumetric_steps: 8,
+        point_map_size: 512,
         directional_map_size: 2048,
-        max_point_shadows: 2,
-        max_spot_shadows: 8,
-        contact_shadows: true,
+        max_point_shadows: 1,
+        max_spot_shadows: 4,
+        contact_shadows: false,
         ssao: Some(SsaoQuality::Low),
         bloom_mip_dimension: 512,
         max_particles: 1000,
@@ -55,13 +57,13 @@ pub const PRESETS: [Preset; 4] = [
         render_scale: 1.0,
     },
     Preset {
-        volumetric_steps: 32,
+        volumetric_steps: 16,
         point_map_size: 1024,
         directional_map_size: 2048,
-        max_point_shadows: 4,
-        max_spot_shadows: 8,
+        max_point_shadows: 2,
+        max_spot_shadows: 4,
         contact_shadows: true,
-        ssao: Some(SsaoQuality::High),
+        ssao: Some(SsaoQuality::Medium),
         bloom_mip_dimension: 512,
         max_particles: 2000,
         max_decals: 64,

@@ -9,14 +9,16 @@
 //! - F10: toggle volumetric fog on and off
 //! - F11: spawn the next particle effect 2 m in front of the camera
 //! - Shift+F11: put the next decal where the camera looks
+//!
+//! Picking another `quality` in the inspector (F4) switches the preset like Shift+F5 does.
 
 use bevy::prelude::*;
 
 use avian3d::prelude::{SpatialQuery, SpatialQueryFilter};
 
 use crate::atmosphere::{
-    AntiAliasing, CameraShock, DecalKind, EffectKind, RenderSettings, ShadowFiltering, SmaaQuality,
-    SpawnDecal, SpawnEffect, UserSettings,
+    AntiAliasing, CameraShock, DecalKind, EffectKind, Quality, RenderSettings, ShadowFiltering,
+    SmaaQuality, SpawnDecal, SpawnEffect, UserSettings,
 };
 use crate::player::Player;
 
@@ -34,6 +36,7 @@ pub(super) fn plugin(app: &mut App) {
             spawn_test_decal,
             toggle_post_process,
             cycle_quality,
+            quality_from_inspector,
         ),
     );
 }
@@ -109,6 +112,26 @@ fn cycle_quality(
         user.quality = Some(quality);
         info!("Quality: {quality:?}");
     }
+}
+
+/// `RenderSettings::quality` only names the resolved preset; editing it in the inspector would
+/// change the label and nothing else. Hand such an edit to the player's settings instead, so
+/// the preset actually applies (and is saved, like Shift+F5).
+fn quality_from_inspector(
+    settings: Res<RenderSettings>,
+    mut user: ResMut<UserSettings>,
+    mut last_seen: Local<Option<Quality>>,
+) {
+    let quality = settings.quality;
+    if last_seen.replace(quality).is_none_or(|last| last == quality) {
+        return;
+    }
+    // Changed by resolving the player's choice: nothing to hand over.
+    if user.quality == Some(quality) {
+        return;
+    }
+    user.quality = Some(quality);
+    info!("Quality: {quality:?}");
 }
 
 /// F2 toggles all post effects, Shift+F2 plays a full-strength camera shock.
