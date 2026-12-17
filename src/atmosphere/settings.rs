@@ -576,7 +576,7 @@ impl Default for ShockSettings {
 #[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SkySettings {
-    /// Sky on or off. A `sky_texture` from upstruct replaces the procedural sky.
+    /// Sky on or off (with it the sky map from a level's `sky_texture`).
     pub enabled: bool,
     /// Sky texels per full 360° turn; about 512 matches the level textures.
     pub pixels_per_turn: u32,
@@ -608,6 +608,11 @@ pub struct SkySettings {
     pub star_brightness: f32,
     /// Seconds until a zone switch is mostly blended (about 95 %).
     pub blend_secs: f32,
+    /// Distances of a sky map (from its `.depth.ktx2`) are multiplied by this before the
+    /// distance fog covers them: 1 = real distance (a 60 m fog hides everything beyond a few
+    /// hundred metres), 0 = no fog on the sky map. About 0.07 keeps a tree line at 150 m
+    /// visible and fades ridges at 600 m into the fog.
+    pub map_fog_distance_scale: f32,
 }
 
 impl Default for SkySettings {
@@ -630,6 +635,7 @@ impl Default for SkySettings {
             star_density: 0.4,
             star_brightness: 0.25,
             blend_secs: 4.0,
+            map_fog_distance_scale: 0.07,
         }
     }
 }
