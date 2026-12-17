@@ -109,6 +109,14 @@ UpStruct call. Where a skill and the server's `guide`/`help` disagree, the serve
 
 What this game expects from UpStruct (the skills ask for it; don't ask the user again):
 
+- Project files (`.upstruct`) live in the shared projects folder
+  `D:\Programming\Projects\upstruct-projects` (repository pxToolshed/upstruct-projects), this
+  game's under `horror\levels\<level>\` and `horror\characters\<character>\`. The editor's
+  projects folder (File › Preferences) points there, so MCP paths are relative to it, e.g.
+  `horror/levels/station/station.upstruct`. Never save project files in this repository, its
+  `target` folder or the upstruct repository. Exports go straight to `assets/` here (allowed as an
+  export folder for agents in the editor's preferences).
+
 - Texel density 32 (`update_snap` with `texel_density`; default in `assets/settings/render.ron`,
   a level's scene extras win). Character faces and hands may use 128.
 - Export with `collision_hints: "extras"`. Collision is per model: once a node of a model has a
