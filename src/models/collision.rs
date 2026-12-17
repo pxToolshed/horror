@@ -182,12 +182,16 @@ fn add_colliders(
                     ChildOf(node),
                 ));
             }
+            CollisionHint::None => {}
         }
     }
 
-    // A prop without any hint of its own gets a hull around all its meshes.
+    // A prop without any collider hint of its own gets a hull around all its meshes. `none`
+    // does not count here: a loose physics prop always needs a shape.
     for &(prop, _) in &props {
-        let has_hint = hinted.iter().any(|&(node, _)| prop_of(node) == Some(prop));
+        let has_hint = hinted
+            .iter()
+            .any(|&(node, hint)| hint != CollisionHint::None && prop_of(node) == Some(prop));
         if !has_hint && let Some(collider) = count(hull_of(prop)) {
             commands.entity(prop).insert(collider);
         }

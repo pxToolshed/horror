@@ -10,7 +10,7 @@ load directly. This skill is the checklist that makes an export work in
 the game on the first try. The exact fields are in the server: `help`
 with `export`, `set_export` or a command type, and `guide` topics
 `collision`, `levels`, `components`, `importing`, `painting`,
-`animation`. If this skill and the server disagree, follow the server.
+`animation`, `outfits`. If this skill and the server disagree, follow the server.
 
 ## One asset, one file
 
@@ -25,9 +25,9 @@ with `export`, `set_export` or a command type, and `guide` topics
 
 ## Before export
 
-1. **Texel density** of the project matches the game (32 for the
-   `horror` game: `update_snap` with `texel_density`). Characters' faces
-   and hands may use 128 on the character root.
+1. **Texel density** of the project matches the game (`update_snap`
+   with `texel_density`; often 32, UpStruct's default is 16).
+   Characters' faces and hands may use 128 on the character root.
 2. **Origin.** A prop should stand on the origin: build it standing on
    the ground at x = z = 0, or export with `origin_at_selection: true`.
    Its front faces +Z.
@@ -35,7 +35,7 @@ with `export`, `set_export` or a command type, and `guide` topics
    - static level geometry (walls, floors, stairs): `mesh`;
    - props the player bumps into: `hull` (or `box` for box-like props);
    - small decoration nobody bumps into: leave it without;
-   - characters: none; the game gives them a capsule.
+   - characters: usually none; most games give them a capsule collider.
 
    Groups cannot carry a collision setting (the command refuses). A prop
    made of several objects becomes a component (`make_component`) and
@@ -52,9 +52,40 @@ with `export`, `set_export` or a command type, and `guide` topics
    `clips`; `list_clips` lists them). Something that animates on its own
    (a door) is a top-level node of its own so its clip moves only it.
    Characters export as skinned meshes with their bones; check bending
-   with `check_joints` and a bent pose first.
-8. **Look once more**: `render` with `views: ["front", "left", "iso"]`,
-   `evaluate` for failures, `overlaps` for parts cutting into each other.
+   with `check_joints` and a bent pose first. Clips should use few keys
+   with easing (`interpolation`) rather than dense keys; springs and
+   eased curves are baked into the glTF keys on export, so the game
+   needs nothing extra for them.
+8. **Characters for a game with weapons and clothes** (guide topic
+   `outfits`):
+   - Split clips by body region instead of making every combination:
+     legs (`Walk`, `Run`, `Crouch` with `regions: ["lower"]`), one
+     upper-body pose per weapon (`Aim_Pistol` with `["torso",
+     "left_arm", "right_arm"]`), one-hand actions on one arm
+     (`["right_arm"]`). The game layers them. Check a layer over its
+     base with `render` `clip` and `base_clip`.
+   - Keep bone names stable once the game uses them; the game finds
+     bones, sockets and clips by name.
+   - Weapons hang at sockets (point markers with `socket`); the biped
+     has `hand_r`, `hand_l`, `back`, `hip_r`, `hip_l`, more with
+     `add_socket`. A weapon is its own project with a `grip` marker
+     (−Z along the barrel), exported with `origin_at` that marker.
+   - Swappable clothes and armour are variants (`slot`, `variant`,
+     `hides` for body parts they cover). Export all of them in the
+     character's `.glb`, or one `.glb` per outfit with `variants`
+     (skeleton plus the chosen variants).
+   - First-person games (guide topic `cameras`): scripted moments
+     (waking up, getting out of bed, a look through a keyhole) are
+     body clips; `add_camera` on the head puts a camera marker between
+     the eyes that follows them, with its own `fov`. Check the clip
+     through it with `render` `through` and `frames`; the head is left
+     out, `first_person` on a part overrides that. End such a clip
+     standing and looking ahead so the game blends back without a
+     jump. Head bob and shake stay in the game.
+9. **Look once more**: `render` with `views: ["front", "left", "iso"]`,
+   `evaluate` for failures, `overlaps` for `twins`, `coplanar` faces
+   (they flicker in the engine) and `hidden` parts (wasted triangles and
+   texels).
    `save`.
 
 ## Export
@@ -62,6 +93,12 @@ with `export`, `set_export` or a command type, and `guide` topics
 - `export` with a `.glb` `path` and, for Bevy, `collision_hints:
   "extras"` (writes `{"collision": ...}` into node extras and turns on
   mipmap-friendly textures). Godot uses the default `godot`.
+- Keep `mipmaps` on for Bevy; the atlas borders shrink around small
+  regions on their own. If the atlas is too large, read the error (it
+  names the objects, their texels per metre and the border share) and
+  lower `texel_density` on the objects painted finest. Props and
+  characters stay within the default `atlas_limit` of 1024; `evaluate`
+  shows the atlas size before exporting.
 - `repeat_textures: true` when the export reports that the atlas is too
   large; `materials: "materials"` when the game wants to swap or tweak
   materials one by one.
@@ -85,7 +122,11 @@ Tell the game's agent (or check yourself) that:
 - [ ] glass is translucent (BLEND), holes are cut out (MASK);
 - [ ] lights read `shadows` from the extras; glow uses the emissive
       strength as written;
-- [ ] animations play on the right node.
+- [ ] animations play on the right node;
+- [ ] layered clips are masked by the `regions` in the scene extras and
+      the bones' `region` extras;
+- [ ] weapons attach at the `socket` markers, outfits show and hide by
+      their `slot`/`variant` extras.
 
 ## Pitfalls seen in practice
 

@@ -76,6 +76,11 @@ step of all.
 - Symmetry is on by default: a part added on a `Left...` bone gets a
   twin on the right. For one-sided things (a scar, a satchel) turn it
   off with `update_snap` around that step.
+- Plan for animation while building: parts that should swing on their
+  own (long ears, a tail, hair, a cape, a bag) get bones of their own
+  (`add_bone`, `add_chain`) with the parts on them, and `set_spring`
+  (`guide` topic `characters`). A part modelled on the head or hips bone
+  can never swing, and springs make every later clip more believable.
 - Faces and hands need finer paint: `texel_density` 128 on the
   character root (the level can stay at 32).
 - Check joints with a bent pose (`check_joints`) before calling it done.
@@ -87,7 +92,8 @@ step of all.
   framing. Put the two pictures side by side in your head and list the
   three biggest differences. Fix those, render again.
 - Use numbers, not only pictures: `evaluate` (bounds, volumes),
-  `overlaps` (parts that cut into each other), result bounds of each
+  `overlaps` (`twins`, `coplanar` faces and `hidden` parts are mistakes;
+  parts reaching into each other are fine), result bounds of each
   `execute`.
 - `labels: true` names parts in the picture; `xray: true` shows cut-outs
   and hidden parts; `focus` gives a close-up of a head or a hand.

@@ -25,6 +25,13 @@ served by the UpStruct MCP server as prompts of the same names
   unsure; `checkpoint` before a risky step and `jump_to` it to go back.
 - Check before going on: `evaluate`, `overlaps`, `render` with several
   `views` and `focus`.
+- `overlaps` sorts out the mistakes; fix those, not every overlap. Parts
+  reaching into each other (an arm in a shoulder, a beam in a wall) are
+  how primitives join and are only counted. Fix `twins` (the same part
+  twice in the same place: delete one), `coplanar` (faces in the same
+  plane flicker in game engines: end one part a few millimetres inside
+  the other) and `hidden` (parts entirely inside others: remove them,
+  unless they come out when a character bends).
 
 ## Build a building or prop (`build_building`)
 
@@ -73,9 +80,16 @@ Work in these steps and check each before going on.
    (default) a `Left...` bone gets a `Right...` twin, listed in the
    result; for one side only, turn symmetry off with `update_snap` in
    the same batch, around the `add_bone`. Put parts on the surface with
-   `side_at` (`only`, `relative_to`).
+   `side_at` (`only`, `relative_to`). Whatever should swing later (ears,
+   tail, hair, a bag) gets bones of its own (`add_chain` for a tail) and
+   `set_spring` on them: animations then get follow-through for free.
+   For a game, the biped already has sockets for weapons in the hands,
+   on the back and at the hips; clothes and armour that can be
+   swapped become variants (`slot` and `variant` properties). Read the
+   `outfits` guide topic first.
 5. Look. `render` with `focus` on the head or hands and `views: ["front",
-   "left"]`; `overlaps` for parts that cut into each other by mistake,
+   "left"]`; `overlaps` for `twins`, `coplanar` faces and `hidden` parts
+   (parts reaching into each other are normal),
    `check_joints` with a bent pose for joints that clip.
    `checkpoint` before big changes.
 6. `save` to the file asked for.
@@ -103,7 +117,9 @@ Work in these steps and check each before going on.
 2. Clip. `add_clip` (looping, the length asked for); clip ids start at
    1. Keys are deviations from the rest pose.
 3. Body. Key the hips: forward travel (root motion) and a bob, lowest
-   when a foot strikes.
+   when a foot strikes. Key only the poses that matter and shape the way
+   between them with `interpolation` (`smooth`, `ease_in_out`) instead of
+   many keys; leave ears, tails and hair to their springs.
 4. One side. Pose the left leg with `reach` at the key times (a step
    shorter than the leg can reach), the left arm swinging opposite with
    `set_keys`. Hold the standing foot with `add_contact` (`keep_turn`
