@@ -24,9 +24,11 @@ interview.
 
 ## Commands
 
-- `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes, F3 = stats overlay (compact/full/off), F12 = screenshot; render tools on F2 and F4–F11, see `dev_tools/mod.rs`)
+- `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes,
+  F2 = level panel (switches between the levels in `assets/levels/`), F3 = stats overlay (compact/full/off),
+  F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);
-  Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F4 → Movement)
+  Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement)
 - `cargo run`: without dev features
 - `cargo clippy` / `cargo test`
 
@@ -53,10 +55,13 @@ interview.
 - Physics: Avian 3D; the player is a dynamic body driven by Tnua (floating controller).
 - Units: metres, seconds, radians. Y is up, forward is -Z.
 - Tuning values as constants at the top of the module.
+- Settings files in `assets/settings/*.ron` hold values only; the documentation lives in the doc
+  comments of the Rust structs (shown as tooltips in the dev panels).
 - Assets live in `assets/`; models from the upstruct project go to `assets/models/`, the player
   character to `assets/characters/` (not shown in the dev preview row). Where they
   stand is set by `assets/levels/*.placements.ron` (data, not code), which also names the level
-  `.glb` (`level`). The player starts at the level's `"spawn": "player"` marker. `models/collision.rs` builds
+  `.glb` (`level`). A `.glb` in `assets/levels/` that no placement file names is a level of its
+  own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker. `models/collision.rs` builds
   collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`, export mode
   "Extras (Bevy)"), otherwise for the whole model as the placement file says (default: exact).
 

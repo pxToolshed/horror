@@ -1,148 +1,78 @@
-// Render settings for all 3D cameras (src/atmosphere/settings.rs).
-// In dev builds every saved change is applied immediately.
+// Render settings for all 3D cameras (src/atmosphere/settings.rs, presets in
+// src/atmosphere/quality.rs). Saved from the rendering panel (F12).
 (
-    // Quality preset: Low | Medium | High | Ultra | Custom. A preset sets the values marked
-    // "(preset)" below and ignores them in this file; Custom uses this file exactly as written.
-    // The player's own choice (user settings file in the config folder) wins over this line.
-    // In dev builds Shift+F5 cycles the presets.
     quality: High,
-    // Share of the window resolution the 3D scene renders at (0.5..1). (preset)
     render_scale: 1.0,
     vsync: true,
-    // Frames per second cap; 0 = no cap (with vsync: the monitor's refresh rate). 60 keeps
-    // the GPU (and the fans) from working for frames a slow game doesn't need.
     fps_limit: 60,
-
-    // Texels per meter of the level textures (upstruct decides; a `texel_density` key in the
-    // level's glTF overrides this). Used for particle sizes and decal snapping.
     texel_density: 32.0,
-
-    // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
-    // In dev builds F5 cycles through them live.
     tonemapping: TonyMcMapface,
-
-    // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
-    // Msaa4 rules out SSAO (coming in M5). In dev builds F6 toggles SMAA and MSAA.
     anti_aliasing: Smaa(High),
-
-    // Fine noise against banding in dark gradients.
     deband: true,
-
     exposure: (
-        // Exposure outside of exposure zones. Higher = darker image.
-        // Reference values: 7 indoor, 9.7 Blender default, 12 overcast, 15 sunlight.
         default_ev100: 9.7,
-        // Seconds to adapt when moving into brighter or darker zones.
         adapt_to_brighter_secs: 1.5,
         adapt_to_darker_secs: 4.0,
     ),
-
-    // Ambient light outside of ambient zones (linear RGB tint, brightness as in Bevy's
-    // AmbientLight). Zones from upstruct override it; switching blends over blend_secs.
     ambient: (
         color: (1.0, 1.0, 1.0),
         brightness: 80.0,
         blend_secs: 2.0,
     ),
-
     shadows: (
-        // Gaussian | Hardware2x2 (cheaper, harder edge). In dev builds F7 toggles them.
         filtering: Gaussian,
-        // Shadow map resolution. Spot lights use the directional size.
-        point_map_size: 1024, // (preset)
-        directional_map_size: 2048, // (preset)
-        // How many lights with `shadows: true` cast shadows at once (closest to the camera).
-        max_point_shadows: 2, // (preset)
-        max_spot_shadows: 4, // (preset)
-        // Screen-space contact shadows for lights that currently cast shadows.
-        contact_shadows: true, // (preset)
+        point_map_size: 1024,
+        directional_map_size: 2048,
+        max_point_shadows: 2,
+        max_spot_shadows: 4,
+        contact_shadows: true,
     ),
-
-    // Glow around bright pixels. Defaults = Bevy's natural bloom. In dev builds F8 toggles it.
     bloom: (
         enabled: true,
-        // Overall strength. To make one surface glow more, raise its emissive value instead.
         intensity: 0.15,
-        // Weight of the widest, softest blur level and how many levels share it (0..1).
         low_frequency_boost: 0.7,
         low_frequency_boost_curvature: 0.95,
-        // How far light scatters: 1.0 = wide, smaller = tighter halo.
         high_pass_frequency: 1.0,
-        // 0.0 = every pixel scatters a little (physical). Above 0 only bright pixels bloom
-        // (2000s look); then set composite to Additive.
         threshold: 0.0,
         threshold_softness: 0.0,
-        // EnergyConserving | Additive
         composite: EnergyConserving,
-        // Resolution of the largest blur level: 256 cheaper and softer, 1024 sharper.
-        max_mip_dimension: 512, // (preset)
-        // Stretch per axis, e.g. (4.0, 1.0) for anamorphic streaks.
+        max_mip_dimension: 512,
         scale: (1.0, 1.0),
     ),
-
     emissive: (
-        // 1.0 = emissive surfaces from upstruct are in nits and follow the exposure zones.
-        // 0.0 = fixed on-screen brightness (Bevy's default).
-        // Materials exported without an emissive strength (emissive <= 1.0) always use 0.0.
         exposure_weight: 1.0,
     ),
-
-    // Screen-space ambient occlusion: darker corners and contact areas. Skipped with Msaa4.
-    // In dev builds F9 toggles it.
     ssao: (
-        enabled: true, // (preset)
-        // Low | Medium | High | Ultra (4, 8, 18, 54 samples per pixel)
-        quality: Medium, // (preset)
-        // Maximum sample distance in meters; larger = broader, more halos and noise.
+        enabled: true,
+        quality: Medium,
         radius: 0.73,
-        // Assumed object thickness in meters.
         object_thickness: 0.25,
     ),
-
-    // Base haze that swallows the distance. Fog zones from upstruct override colour and
-    // visibility; switching zones blends over blend_secs.
     distance_fog: (
         enabled: true,
-        // Linear RGB on-screen colour (not affected by exposure).
         color: (0.012, 0.014, 0.018),
-        // Meters until objects are barely visible.
         visibility: 60.0,
-        // Glow of the haze around the directional light (sunset backlight). 0 = off.
         sun_scattering: 0.3,
-        // Higher = tighter glow around the sun.
         sun_scattering_exponent: 8.0,
         blend_secs: 2.0,
     ),
-
-    // Light cones and shafts inside fog volumes from upstruct. Only lights with
-    // `volumetric: true` scatter. In dev builds F10 toggles it.
     volumetric: (
-        enabled: true, // (preset)
-        // Raymarching steps per pixel: more = less banding, slower.
-        step_count: 16, // (preset)
-        // Light that lights the fog everywhere (linear RGB), independent of lights.
+        enabled: true,
+        step_count: 16,
         ambient_color: (1.0, 1.0, 1.0),
         ambient_intensity: 0.1,
     ),
-
-    // Procedural pixel sky. Colours are linear on-screen values like the fog colour.
-    // Zones override colours, clouds and stars; a `sky_texture` from upstruct replaces it.
     sky: (
         enabled: true,
-        // Sky texels per full turn; about 512 matches the level textures.
         pixels_per_turn: 512,
         zenith_color: (0.002, 0.003, 0.006),
-        // None = follow the distance fog colour, Some((r, g, b)) = fixed.
         horizon_color: None,
         ground_color: (0.004, 0.004, 0.005),
-        // Sun or moon disc; points towards the first directional light.
         sun_size_deg: 1.5,
         sun_color: (0.5, 0.55, 0.6),
         sun_glow: 0.15,
-        // Used when the level has no directional light.
         sun_direction: (0.3, 0.35, -0.9),
         cloud_color: (0.008, 0.009, 0.011),
-        // 0 = clear, 1 = overcast. Higher scale = smaller clouds.
         cloud_coverage: 0.55,
         cloud_scale: 1.5,
         cloud_wind: (0.02, 0.005),
@@ -150,71 +80,41 @@
         star_brightness: 0.25,
         blend_secs: 4.0,
     ),
-
-    // Particles: budget and the dust around the camera (only visible where light hits it).
-    // Zones override the dust with `particles_dust`; upstruct emitters add embers, sparks, ...
     particles: (
         enabled: true,
-        // Most particles alive at once.
-        max_particles: 2000, // (preset)
-        // Emitters farther away than this (meters) pause.
+        max_particles: 2000,
         emitter_range: 30.0,
-        // 0..1 outside of dust zones.
         dust_density: 0.5,
-        // Half size of the dust box around the camera (meters).
         dust_radius: 6.0,
     ),
-
-    // Projected decals. Runtime decals (blood, bullet holes) beyond this number replace the
-    // oldest; decals placed in the level don't count.
     decals: (
-        max_runtime: 64, // (preset)
+        max_runtime: 64,
     ),
-
-    // Final image treatment. Zones from upstruct override grading, vignette and grain;
-    // switching zones blends over blend_secs. Every effect switches off on its own
-    // (intensity 0 or film_grain.enabled). In dev builds F2 toggles all of it, Shift+F2
-    // plays a camera shock.
     post: (
         enabled: true,
         blend_secs: 2.0,
-        // Colour mood (neutral values change nothing).
         grading: (
-            // + warmer / - colder, + magenta / - greener (about -0.3..0.3)
             temperature: 0.0,
             tint: 0.0,
-            // Hue rotation in radians.
             hue: 0.0,
-            // 0 grey, 1 unchanged, above 1 more colourful.
             saturation: 1.0,
-            // 1 unchanged, below 1 flatter, above 1 harder.
             contrast: 1.0,
-            // + lifts, - crushes the darkest parts (about -0.05..0.05).
             shadows_lift: 0.0,
         ),
         vignette: (
-            // 0 off, 1 black corners.
             intensity: 0.3,
-            // Size of the untouched centre (0..2) and softness of the edge.
             radius: 0.75,
             smoothness: 5.0,
             color: (0.0, 0.0, 0.0),
         ),
-        // Colour fringes towards the edges as a fraction of the screen; 0 = off.
         chromatic_aberration: 0.003,
         film_grain: (
-            // Off for now. With true, zones can also set their own strength (`film_grain`).
             enabled: false,
-            // Strength in mid-grey.
             intensity: 0.02,
-            // Grain block size in screen pixels.
             block_size: 2.0,
-            // New grain pattern per second.
             fps: 24.0,
-            // 0.5 = one and a half times as strong in the shadows as in the lights.
             shadow_boost: 0.5,
         ),
-        // Peak of a CameraShock with strength 1 (hits, scares). 0 = that part stays off.
         shock: (
             vignette: 0.5,
             chromatic_aberration: 0.02,

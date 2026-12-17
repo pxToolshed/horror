@@ -12,3 +12,6 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 /screenshots
+
+# Dev builds: level picked last in the level panel (F2)
+/.dev_level

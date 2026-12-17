@@ -8,6 +8,7 @@
 //! - `character`: the character model from upstruct (Idle/Walk animations, facing)
 //! - `view`: prototype cycle between first person, shoulder and isometric views (V), placeholder
 //!   body
+//! - `view_settings`: start view and camera tuning values from `assets/settings/view.ron`
 //! - `shoulder_camera`: over-the-shoulder camera, pulled in front of walls
 //! - `iso_camera`: iso camera follow and mouse aim
 //! - `occlusion`: walls between iso camera and player turn see-through
@@ -28,14 +29,17 @@ mod settings;
 mod shoulder_camera;
 mod spawn;
 mod view;
+mod view_settings;
 
 use camera::PlayerCamera;
 use input::player_actions;
-// Only the dev tools (overlay, inspector) read these from outside the player module.
+// Only the dev tools (overlay, panels) read these from outside the player module.
 #[cfg(feature = "dev")]
 pub use settings::MovementSettings;
 #[cfg(feature = "dev")]
 pub use view::{IsoCameraSettings, ShoulderCameraSettings, ViewMode};
+#[cfg(feature = "dev")]
+pub use view_settings::{StartView, ViewSettings};
 
 // Body dimensions in metres. The capsule floats above the ground (Tnua's approach), so
 // small steps are climbed automatically.
@@ -56,6 +60,7 @@ pub(super) fn plugin(app: &mut App) {
         settings::plugin,
         camera::plugin,
         view::plugin,
+        view_settings::plugin,
         shoulder_camera::plugin,
         iso_camera::plugin,
         occlusion::plugin,

@@ -18,6 +18,10 @@
 //! )
 //! ```
 //!
+//! A level is either such a placement file or a bare level scene (`*.glb`), which behaves like
+//! a placement file with only `level` set. Which one is loaded: [`StartLevel`], then every
+//! [`LoadLevel`].
+//!
 //! If the level file is missing or broken, a plain floor is spawned instead so the game still
 //! runs.
 
@@ -29,17 +33,15 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::{Collision, spawn_model};
-use crate::level::LevelScene;
-
-/// The level that is currently loaded.
-const LEVEL_FILE: &str = "levels/test_level.placements.ron";
+use crate::level::{ActiveLevel, LevelScene, LoadLevel, StartLevel};
 /// Size of the stand-in floor when the level can't be loaded (metres).
 const FALLBACK_FLOOR_SIZE: f32 = 40.0;
 
 pub(super) fn plugin(app: &mut App) {
     app.init_asset::<Placements>()
         .init_asset_loader::<PlacementsLoader>()
-        .add_systems(Startup, load_level)
+        .add_observer(switch_level)
+        .add_systems(Startup, load_start_level)
         .add_systems(Update, (apply_placements, fallback_floor).chain());
 }
 
@@ -99,23 +101,58 @@ struct Placed;
 #[derive(Component)]
 struct FallbackFloor;
 
-fn load_level(mut commands: Commands, asset_server: Res<AssetServer>) {
-    commands.insert_resource(CurrentLevel(asset_server.load(LEVEL_FILE)));
+fn load_start_level(mut commands: Commands, start: Res<StartLevel>) {
+    commands.trigger(LoadLevel {
+        path: start.0.clone(),
+    });
 }
 
-/// Places all models again once the file has been loaded or changed.
+/// Whether `path` is a bare level scene rather than a placement file.
+pub(super) fn is_level_scene(path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    path.ends_with(".glb") || path.ends_with(".gltf")
+}
+
+/// Removes the current level and starts loading the requested one.
+fn switch_level(
+    load: On<LoadLevel>,
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut placements: ResMut<Assets<Placements>>,
+    placed: Query<Entity, With<Placed>>,
+    mut active: ResMut<ActiveLevel>,
+) {
+    for entity in &placed {
+        commands.entity(entity).despawn();
+    }
+    let path = load.path.clone();
+    let handle = if is_level_scene(&path) {
+        placements.add(Placements {
+            level: Some(path.clone()),
+            objects: Vec::new(),
+        })
+    } else {
+        asset_server.load(path.clone())
+    };
+    info!("Loading level {path}");
+    commands.insert_resource(CurrentLevel(handle));
+    active.0 = path;
+}
+
+/// Places all models again once a level was picked or its file has been loaded or changed.
 fn apply_placements(
     mut commands: Commands,
     mut events: MessageReader<AssetEvent<Placements>>,
     asset_server: Res<AssetServer>,
     level: Res<CurrentLevel>,
+    active: Res<ActiveLevel>,
     placements: Res<Assets<Placements>>,
     placed: Query<Entity, With<Placed>>,
 ) {
-    let changed = events
+    let file_changed = events
         .read()
         .any(|e| e.is_loaded_with_dependencies(&level.0) || e.is_modified(&level.0));
-    if !changed {
+    if !file_changed && !level.is_changed() {
         return;
     }
     let Some(level_data) = placements.get(&level.0) else {
@@ -146,7 +183,8 @@ fn apply_placements(
         commands.entity(entity).insert(Placed);
     }
     info!(
-        "{LEVEL_FILE}: level {:?}, {} objects placed",
+        "{}: level {:?}, {} objects placed",
+        active.0,
         level_data.level,
         level_data.objects.len()
     );
@@ -160,6 +198,7 @@ fn fallback_floor(
     floors: Query<Entity, With<FallbackFloor>>,
     placements: Res<Assets<Placements>>,
     level: Res<CurrentLevel>,
+    active: Res<ActiveLevel>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -173,7 +212,10 @@ fn fallback_floor(
     let needed = level_failed || no_level || scene_failed;
     match (needed, floors.is_empty()) {
         (true, true) => {
-            warn!("No level could be loaded from {LEVEL_FILE}; spawning a plain floor");
+            warn!(
+                "No level could be loaded from {}; spawning a plain floor",
+                active.0
+            );
             commands.spawn((
                 Name::new("Fallback floor"),
                 FallbackFloor,
@@ -228,6 +270,42 @@ impl AssetLoader for PlacementsLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn level_scenes_are_told_apart_from_placement_files() {
+        assert!(is_level_scene("levels/a.glb"));
+        assert!(is_level_scene("levels/A.GLTF"));
+        assert!(!is_level_scene("levels/a.placements.ron"));
+    }
+
+    #[test]
+    fn switching_to_a_bare_scene_replaces_the_level() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<bevy::world_serialization::WorldAsset>()
+            .init_asset::<Mesh>()
+            .init_asset::<StandardMaterial>()
+            .init_resource::<ActiveLevel>()
+            .insert_resource(StartLevel("levels/first.glb".into()))
+            .add_plugins(plugin);
+        app.update();
+        app.update();
+        let levels = |app: &mut App| {
+            app.world_mut()
+                .query_filtered::<&Name, With<LevelScene>>()
+                .iter(app.world())
+                .map(|name| name.as_str().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(levels(&mut app), ["levels/first.glb"]);
+
+        app.world_mut().trigger(LoadLevel {
+            path: "levels/second.glb".into(),
+        });
+        app.update();
+        assert_eq!(levels(&mut app), ["levels/second.glb"]);
+        assert_eq!(app.world().resource::<ActiveLevel>().0, "levels/second.glb");
+    }
 
     #[test]
     fn level_is_optional() {

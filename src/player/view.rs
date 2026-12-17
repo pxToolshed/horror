@@ -15,14 +15,15 @@ use std::f32::consts::FRAC_PI_4;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_enhanced_input::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use super::camera::{EYE_OFFSET_STANDING, PlayerCamera};
 use super::character::ModelReady;
 use super::input::ToggleView;
 use super::{CAPSULE_HALF_LENGTH, CAPSULE_RADIUS, LookAngles, Player};
 
-/// View at startup. Change to `ViewMode::Isometric` to start in the iso view.
-const DEFAULT_VIEW_MODE: ViewMode = ViewMode::FirstPerson;
+/// View at startup unless `assets/settings/view.ron` says otherwise.
+pub(super) const DEFAULT_VIEW_MODE: ViewMode = ViewMode::FirstPerson;
 /// Vertical field of view in first person (Bevy's default).
 const FIRST_PERSON_FOV: f32 = FRAC_PI_4;
 
@@ -48,13 +49,15 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 /// Which camera perspective the game uses right now.
-#[derive(Resource, Reflect, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Resource, Reflect, Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[reflect(Resource)]
 pub enum ViewMode {
+    /// Through the character's eyes.
     #[default]
     FirstPerson,
     /// Third person, close behind and to the right of the character.
     Shoulder,
+    /// From above at an angle, following the character; the mouse aims.
     Isometric,
 }
 
@@ -69,9 +72,10 @@ impl ViewMode {
     }
 }
 
-/// Shoulder camera tuning; tweakable live in the inspector (F4) or over BRP.
-#[derive(Resource, Reflect, Clone, Debug)]
+/// Shoulder camera tuning; tweakable live in the movement and view panel (F11) or over BRP.
+#[derive(Resource, Reflect, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[reflect(Resource)]
+#[serde(default, deny_unknown_fields)]
 pub struct ShoulderCameraSettings {
     /// Distance behind the eyes (meters).
     pub distance: f32,
@@ -101,9 +105,10 @@ impl Default for ShoulderCameraSettings {
     }
 }
 
-/// Iso camera tuning; tweakable live in the inspector (F4) or over BRP.
-#[derive(Resource, Reflect, Clone, Debug)]
+/// Iso camera tuning; tweakable live in the movement and view panel (F11) or over BRP.
+#[derive(Resource, Reflect, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[reflect(Resource)]
+#[serde(default, deny_unknown_fields)]
 pub struct IsoCameraSettings {
     /// Rotation around the vertical axis (radians). 45° looks along the room diagonal.
     pub yaw: f32,

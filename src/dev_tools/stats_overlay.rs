@@ -1,7 +1,8 @@
 //! Stats overlay in the top left: performance and player state.
 //!
 //! F3 cycles compact (FPS and GPU time only) -> full -> hidden. It starts compact so it
-//! covers as little of the view as possible.
+//! covers as little of the view as possible. Drawn as an egui window like the panels, but it
+//! only shows: clicks pass through and the cursor stays with the game.
 //!
 //! New values: add a line in `update_overlay`.
 
@@ -16,14 +17,18 @@ use bevy::diagnostic::{
 use bevy::prelude::*;
 use bevy::render::diagnostic::RenderDiagnosticsPlugin;
 use bevy::time::common_conditions::on_timer;
+use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_tnua::prelude::*;
 
+use super::panels::egui_context;
 use crate::atmosphere::{ExposureAdaptation, RenderSettings};
 use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, Player, ViewMode};
 
 /// How often the text is refreshed; every frame would be unreadable.
 const REFRESH_INTERVAL: Duration = Duration::from_millis(100);
-const FONT_SIZE: f32 = 14.0;
+/// Distance from the top left corner (logical pixels).
+const MARGIN: f32 = 8.0;
+const TEXT_COLOR: egui::Color32 = egui::Color32::from_rgb(153, 255, 153);
 /// Frames kept for the "1 % low" value (about 15 s at 60 FPS).
 const FRAME_HISTORY: usize = 1000;
 /// How many of the most expensive GPU passes are listed.
@@ -44,7 +49,7 @@ pub(super) fn plugin(app: &mut App) {
     }
     app.init_resource::<FrameTimes>()
         .init_resource::<OverlayMode>()
-        .add_systems(Startup, spawn_overlay)
+        .init_resource::<StatsText>()
         .add_systems(
             Update,
             (
@@ -52,11 +57,16 @@ pub(super) fn plugin(app: &mut App) {
                 record_frame_time,
                 update_overlay.run_if(on_timer(REFRESH_INTERVAL)),
             ),
+        )
+        .add_systems(
+            EguiPrimaryContextPass,
+            draw_overlay.run_if(not(resource_equals(OverlayMode::Hidden))),
         );
 }
 
-#[derive(Component)]
-struct StatsOverlay;
+/// The overlay text, refreshed every [`REFRESH_INTERVAL`].
+#[derive(Resource, Default)]
+struct StatsText(String);
 
 /// How much the overlay shows; F3 moves to the next mode.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,40 +113,26 @@ fn record_frame_time(time: Res<Time<Real>>, mut times: ResMut<FrameTimes>) {
     times.0.push_back(time.delta_secs() * 1000.0);
 }
 
-fn spawn_overlay(mut commands: Commands) {
-    commands.spawn((
-        Name::new("Stats overlay"),
-        StatsOverlay,
-        Text::default(),
-        TextFont {
-            font_size: FontSize::Px(FONT_SIZE),
-            ..default()
-        },
-        TextColor(Color::srgb(0.6, 1.0, 0.6)),
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(8),
-            left: px(8),
-            padding: UiRect::all(px(6)),
-            ..default()
-        },
-    ));
-}
-
-fn toggle_overlay(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut mode: ResMut<OverlayMode>,
-    mut overlay: Single<&mut Visibility, With<StatsOverlay>>,
-) {
+fn toggle_overlay(keys: Res<ButtonInput<KeyCode>>, mut mode: ResMut<OverlayMode>) {
     if keys.just_pressed(KeyCode::F3) {
         *mode = mode.next();
-        **overlay = if *mode == OverlayMode::Hidden {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        };
     }
+}
+
+fn draw_overlay(world: &mut World) {
+    let Some(mut context) = egui_context(world) else {
+        return;
+    };
+    let text = &world.resource::<StatsText>().0;
+    egui::Window::new("Stats (F3)")
+        .fixed_pos([MARGIN, MARGIN])
+        .resizable(false)
+        .collapsible(false)
+        // Display only: the pointer passes through, so egui never takes input from the game.
+        .interactable(false)
+        .show(context.get_mut(), |ui| {
+            ui.label(egui::RichText::new(text).monospace().color(TEXT_COLOR));
+        });
 }
 
 fn update_overlay(
@@ -155,7 +151,7 @@ fn update_overlay(
     exposure: Query<&ExposureAdaptation>,
     view: Res<ViewMode>,
     mode: Res<OverlayMode>,
-    mut overlay: Single<&mut Text, With<StatsOverlay>>,
+    mut overlay: ResMut<StatsText>,
 ) {
     if *mode == OverlayMode::Hidden {
         return;

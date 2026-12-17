@@ -3,9 +3,9 @@
 //!
 //! Flow like the render settings: the file is loaded as an asset and copied into the
 //! [`MovementSettings`] resource whenever it is loaded or modified (hot reload in dev builds).
-//! Systems only read the resource, so the F4 inspector can override values at runtime; its
-//! "Save" button writes them back to the file. Whenever the resource changes, the values are
-//! written into the player's Tnua config asset.
+//! Systems only read the resource, so the movement and view panel (F11) can override values at
+//! runtime; its Save button writes them back to the file. Whenever the resource changes, the
+//! values are written into the player's Tnua config asset.
 
 use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
@@ -103,8 +103,7 @@ impl MovementSettings {
         let body = ron::ser::to_string_pretty(self, ron::ser::PrettyConfig::default())?;
         Ok(format!(
             "// Player movement (src/player/settings.rs; units: metres, seconds, radians).\n\
-             // In dev builds every saved change is applied immediately; the Save button in the\n\
-             // F4 inspector overwrites this file.\n{body}\n"
+             // Saved from the movement and view panel (F11).\n{body}\n"
         ))
     }
 }

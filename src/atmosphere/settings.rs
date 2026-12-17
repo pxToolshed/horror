@@ -51,7 +51,7 @@
 //! Flow: the file is loaded as an asset; whenever it is loaded or modified, it is combined with
 //! the quality preset and the player's own settings ([`UserSettings`]) into the
 //! [`RenderSettings`] resource. Systems only read the resource, so dev tools
-//! (comparison keys, inspector) can override values at runtime until the file is saved again.
+//! (the rendering panel) can override values at runtime until the file is saved again.
 
 use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
 use bevy::asset::io::Reader;
@@ -66,7 +66,7 @@ use bevy::pbr::{
 };
 use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::prelude::*;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::quality::{Quality, UserSettings};
@@ -92,7 +92,7 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 /// How the image pipeline is set up. Applies to all 3D cameras.
-#[derive(Asset, Resource, Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Asset, Resource, Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[reflect(Resource)]
 #[serde(default, deny_unknown_fields)]
 pub struct RenderSettings {
@@ -101,27 +101,42 @@ pub struct RenderSettings {
     pub quality: Quality,
     /// Share of the window resolution the 3D scene renders at (0.5..1). Set by the preset.
     pub render_scale: f32,
+    /// Wait for the monitor's refresh (no tearing).
     pub vsync: bool,
     /// Frames per second cap; 0 = no cap (with vsync: the monitor's refresh rate).
     pub fps_limit: u32,
     /// Texels per meter of the level textures (decided by upstruct). A `texel_density` key in
     /// a glTF scene overrides it. Used for particle sizes and decal snapping.
     pub texel_density: f32,
+    /// How HDR brightness is mapped to the screen.
     pub tonemapping: ToneMapper,
+    /// Edge smoothing. SMAA keeps SSAO working, MSAA rules it out.
     pub anti_aliasing: AntiAliasing,
     /// Fine noise against banding in dark gradients (fog, light cones).
     pub deband: bool,
+    /// Exposure outside of exposure zones and how fast the eyes adapt.
     pub exposure: ExposureSettings,
+    /// Ambient light outside of ambient zones.
     pub ambient: AmbientSettings,
+    /// Shadow quality and how many lights cast shadows.
     pub shadows: ShadowSettings,
+    /// Glow around bright pixels.
     pub bloom: BloomSettings,
+    /// How glowing materials react to the exposure.
     pub emissive: EmissiveSettings,
+    /// Screen-space ambient occlusion (darker corners and contact areas).
     pub ssao: SsaoSettings,
+    /// Base haze that swallows the distance; fog zones override it.
     pub distance_fog: DistanceFogSettings,
+    /// Light cones and shafts inside fog volumes from upstruct.
     pub volumetric: VolumetricSettings,
+    /// Procedural pixel sky; zones override colours, clouds and stars.
     pub sky: SkySettings,
+    /// Particle budget and the dust around the camera.
     pub particles: ParticleSettings,
+    /// Budget for decals spawned at runtime.
     pub decals: DecalSettings,
+    /// Final image treatment: grading, vignette, colour fringes, grain, shock.
     pub post: PostSettings,
 }
 
@@ -152,8 +167,20 @@ impl Default for RenderSettings {
     }
 }
 
+impl RenderSettings {
+    /// The settings file text for these values (the render panel saves it).
+    #[cfg(any(feature = "dev", test))]
+    pub fn to_file_text(&self) -> Result<String, ron::Error> {
+        let body = ron::ser::to_string_pretty(self, ron::ser::PrettyConfig::default())?;
+        Ok(format!(
+            "// Render settings for all 3D cameras (src/atmosphere/settings.rs, presets in\n\
+             // src/atmosphere/quality.rs). Saved from the rendering panel (F12).\n{body}\n"
+        ))
+    }
+}
+
 /// Ambient light outside of zones and how fast it blends when switching zones.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AmbientSettings {
     /// Linear RGB tint of the ambient light outside of any ambient zone.
@@ -176,19 +203,21 @@ impl Default for AmbientSettings {
 }
 
 /// Shadow quality and the shadow budget.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ShadowSettings {
+    /// Gaussian (soft) or Hardware2x2 (cheaper, harder edge).
     pub filtering: ShadowFiltering,
-    /// Resolution of each point light shadow cube face.
+    /// Resolution of each point light shadow cube face. Set by the quality preset unless `quality` is `Custom`.
     pub point_map_size: usize,
-    /// Resolution of directional light cascades; Bevy uses the same size for spot lights.
+    /// Resolution of directional light cascades; Bevy uses the same size for spot lights. Set by the quality preset unless `quality` is `Custom`.
     pub directional_map_size: usize,
-    /// How many point lights may cast shadows at the same time (nearest to the camera first).
+    /// How many point lights with `shadows: true` may cast shadows at the same time (nearest
+    /// to the camera first). Set by the quality preset unless `quality` is `Custom`.
     pub max_point_shadows: usize,
-    /// How many spot lights may cast shadows at the same time.
+    /// How many spot lights may cast shadows at the same time. Set by the quality preset unless `quality` is `Custom`.
     pub max_spot_shadows: usize,
-    /// Screen-space contact shadows for every light that currently casts shadows.
+    /// Screen-space contact shadows for every light that currently casts shadows. Set by the quality preset unless `quality` is `Custom`.
     pub contact_shadows: bool,
 }
 
@@ -206,7 +235,7 @@ impl Default for ShadowSettings {
 }
 
 /// Shadow edge filtering. `Temporal` is left out on purpose: it needs TAA.
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 pub enum ShadowFiltering {
     /// Soft, clean edge; made for pipelines without TAA.
     #[default]
@@ -225,9 +254,10 @@ impl ShadowFiltering {
 }
 
 /// Glow around bright pixels (Bevy's `Bloom`). Defaults = Bevy's `Bloom::NATURAL`.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BloomSettings {
+    /// Bloom on or off.
     pub enabled: bool,
     /// Overall strength. To make a single surface glow more, raise its emissive value instead.
     pub intensity: f32,
@@ -242,8 +272,9 @@ pub struct BloomSettings {
     pub threshold: f32,
     /// Softness of the threshold edge (0..1).
     pub threshold_softness: f32,
+    /// EnergyConserving (physical) or Additive (with a threshold).
     pub composite: BloomComposite,
-    /// Resolution of the largest blur level. Lower is cheaper and softer.
+    /// Resolution of the largest blur level: 256 cheaper and softer, 1024 sharper. Set by the quality preset unless `quality` is `Custom`.
     pub max_mip_dimension: u32,
     /// Stretch per axis, e.g. (4.0, 1.0) for anamorphic streaks (then raise max_mip_dimension).
     pub scale: [f32; 2],
@@ -285,7 +316,7 @@ impl BloomSettings {
     }
 }
 
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 pub enum BloomComposite {
     /// Light is redistributed, not added; the image does not get brighter overall.
     #[default]
@@ -304,7 +335,7 @@ impl BloomComposite {
 }
 
 /// How emissive glTF materials are treated (see `emissive.rs`).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EmissiveSettings {
     /// How much the camera exposure affects emissive surfaces of glTF materials.
@@ -323,9 +354,10 @@ impl Default for EmissiveSettings {
 }
 
 /// Distance fog outside of fog zones and how fast it blends when switching zones.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DistanceFogSettings {
+    /// Distance fog on or off.
     pub enabled: bool,
     /// Linear RGB on-screen colour (fog is applied after exposure).
     pub color: [f32; 3],
@@ -355,11 +387,12 @@ impl Default for DistanceFogSettings {
 }
 
 /// Particle budget and the dust around the camera (see `particles.rs`).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ParticleSettings {
+    /// Particles on or off.
     pub enabled: bool,
-    /// Most particles alive at once; new ones are skipped beyond that.
+    /// Most particles alive at once; new ones are skipped beyond that. Set by the quality preset unless `quality` is `Custom`.
     pub max_particles: usize,
     /// Emitters from upstruct farther away than this (meters) pause.
     pub emitter_range: f32,
@@ -382,11 +415,11 @@ impl Default for ParticleSettings {
 }
 
 /// Projected decals (see `decals.rs`).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DecalSettings {
     /// Most decals spawned at runtime (blood, bullet holes); the oldest disappears first.
-    /// Decals placed in the level don't count.
+    /// Decals placed in the level don't count. Set by the quality preset unless `quality` is `Custom`.
     pub max_runtime: usize,
 }
 
@@ -398,19 +431,23 @@ impl Default for DecalSettings {
 
 /// Final image treatment (see `post_process.rs`). Zones override grading, vignette and grain.
 /// Every effect can be switched off on its own (intensity 0, or `film_grain.enabled`).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PostSettings {
     /// Master switch for everything below.
     pub enabled: bool,
     /// Seconds until a zone switch is mostly blended (about 95 %).
     pub blend_secs: f32,
+    /// Colour mood; neutral values change nothing.
     pub grading: GradingSettings,
+    /// Darkened screen edges.
     pub vignette: VignetteSettings,
     /// Size of the colour fringes towards the screen edges, as a fraction of the screen.
     /// The centre stays sharp. 0 = off.
     pub chromatic_aberration: f32,
+    /// Animated grain after tonemapping.
     pub film_grain: FilmGrainSettings,
+    /// Peak of a camera shock with strength 1 (hits, scares).
     pub shock: ShockSettings,
 }
 
@@ -429,7 +466,7 @@ impl Default for PostSettings {
 }
 
 /// Colour mood of the whole image (Bevy's `ColorGrading`). Neutral values change nothing.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GradingSettings {
     /// Positive = warmer (redder), negative = colder (bluer). About -0.3..0.3.
@@ -460,7 +497,7 @@ impl Default for GradingSettings {
 }
 
 /// Darkened screen edges (Bevy's `Vignette`).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct VignetteSettings {
     /// 0 = off, 1 = black corners.
@@ -485,9 +522,10 @@ impl Default for VignetteSettings {
 }
 
 /// Animated grain after tonemapping (custom shader `assets/shaders/film_grain.wesl`).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FilmGrainSettings {
+    /// Grain on or off. When on, zones can also set their own strength (`film_grain`).
     pub enabled: bool,
     /// Strength in mid-grey; 0.02 is subtle.
     pub intensity: f32,
@@ -513,10 +551,12 @@ impl Default for FilmGrainSettings {
 }
 
 /// What a `CameraShock` of strength 1 adds at its peak. 0 = that part stays off.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ShockSettings {
+    /// Extra vignette intensity.
     pub vignette: f32,
+    /// Extra colour fringes, as a fraction of the screen.
     pub chromatic_aberration: f32,
     /// Barrel distortion (Bevy's `LensDistortion`); never on outside of shocks.
     pub lens_distortion: f32,
@@ -533,12 +573,14 @@ impl Default for ShockSettings {
 }
 
 /// Procedural pixel sky (see `sky.rs`). Colours are linear on-screen values like the fog.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SkySettings {
+    /// Sky on or off. A `sky_texture` from upstruct replaces the procedural sky.
     pub enabled: bool,
     /// Sky texels per full 360° turn; about 512 matches the level textures.
     pub pixels_per_turn: u32,
+    /// Colour straight up.
     pub zenith_color: [f32; 3],
     /// `None` = follow the current distance fog colour (no seam at the horizon).
     pub horizon_color: Option<[f32; 3]>,
@@ -546,11 +588,13 @@ pub struct SkySettings {
     pub ground_color: [f32; 3],
     /// Disc of the sun or moon, pointing towards the first directional light.
     pub sun_size_deg: f32,
+    /// Colour of the disc.
     pub sun_color: [f32; 3],
     /// Glow around the disc.
     pub sun_glow: f32,
     /// Direction towards the sun when the level has no directional light.
     pub sun_direction: [f32; 3],
+    /// Colour of the clouds.
     pub cloud_color: [f32; 3],
     /// 0 = clear sky, 1 = overcast.
     pub cloud_coverage: f32,
@@ -560,6 +604,7 @@ pub struct SkySettings {
     pub cloud_wind: [f32; 2],
     /// 0..1, share of sky texels with a star (hidden by clouds).
     pub star_density: f32,
+    /// Brightness of a star texel.
     pub star_brightness: f32,
     /// Seconds until a zone switch is mostly blended (about 95 %).
     pub blend_secs: f32,
@@ -590,14 +635,16 @@ impl Default for SkySettings {
 }
 
 /// Volumetric fog (light cones and shafts inside fog volumes from upstruct).
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct VolumetricSettings {
+    /// Volumetric fog on or off. Only lights with `volumetric: true` scatter. Set by the quality preset unless `quality` is `Custom`.
     pub enabled: bool,
-    /// Raymarching steps per pixel: more = less banding, slower.
+    /// Raymarching steps per pixel: more = less banding, slower. Set by the quality preset unless `quality` is `Custom`.
     pub step_count: u32,
     /// Light that lights the fog everywhere, independent of volumetric lights (linear RGB).
     pub ambient_color: [f32; 3],
+    /// Strength of that light.
     pub ambient_intensity: f32,
 }
 
@@ -627,10 +674,12 @@ impl VolumetricSettings {
 
 /// Screen-space ambient occlusion: darker corners, gaps and contact areas.
 /// Needs anti-aliasing other than MSAA; with `Msaa4` it is skipped.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SsaoSettings {
+    /// SSAO on or off (always off with `Msaa4`). Set by the quality preset unless `quality` is `Custom`.
     pub enabled: bool,
+    /// Samples per pixel: Low 4, Medium 8, High 18, Ultra 54. Set by the quality preset unless `quality` is `Custom`.
     pub quality: SsaoQuality,
     /// Maximum sample distance in meters. Larger = broader occlusion, more halos and noise.
     pub radius: f32,
@@ -661,7 +710,7 @@ impl SsaoSettings {
 }
 
 /// Samples per pixel: Low 4, Medium 8, High 18, Ultra 54.
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 pub enum SsaoQuality {
     Low,
     Medium,
@@ -682,7 +731,7 @@ impl SsaoQuality {
 }
 
 /// Exposure outside of zones and how fast it adapts when switching zones.
-#[derive(Reflect, Debug, Clone, PartialEq, Deserialize)]
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExposureSettings {
     /// Exposure (EV100) outside of any [`ExposureZone`](super::ExposureZone).
@@ -708,7 +757,7 @@ impl Default for ExposureSettings {
 }
 
 /// The tonemappers that fit the look (see milestone M1 interview).
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 pub enum ToneMapper {
     #[default]
     TonyMcMapface,
@@ -747,7 +796,7 @@ impl ToneMapper {
 }
 
 /// Anti-aliasing. SMAA works with SSAO (coming in M5), MSAA does not.
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum AntiAliasing {
     Smaa(SmaaQuality),
     /// Smooths geometry edges only; textures stay pixel-exact. Rules out SSAO.
@@ -755,7 +804,7 @@ pub enum AntiAliasing {
     Off,
 }
 
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 pub enum SmaaQuality {
     Low,
     Medium,
@@ -805,8 +854,8 @@ fn copy_settings_from_file(
     }
 }
 
-/// File -> quality preset -> player's settings. Only runs when one of them changed, so dev
-/// keys and the inspector can override values until the next change.
+/// File -> quality preset -> player's settings. Only runs when one of them changed, so the dev
+/// panels can override values until the next change.
 fn resolve_settings(
     file: Res<FileSettings>,
     user: Res<UserSettings>,
@@ -956,6 +1005,19 @@ mod tests {
         assert_eq!(bloom.composite_mode, natural.composite_mode);
         assert_eq!(bloom.max_mip_dimension, natural.max_mip_dimension);
         assert_eq!(bloom.scale, natural.scale);
+    }
+
+    #[test]
+    fn saved_text_loads_back() {
+        let mut settings = RenderSettings {
+            tonemapping: ToneMapper::AgX,
+            anti_aliasing: AntiAliasing::Msaa4,
+            ..Default::default()
+        };
+        settings.bloom.enabled = false;
+        let text = settings.to_file_text().unwrap();
+        let loaded: RenderSettings = ron::from_str(&text).unwrap();
+        assert_eq!(loaded, settings);
     }
 
     #[test]
