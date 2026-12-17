@@ -26,9 +26,17 @@
 //!   reinterpreted as linear.
 //! - Spot lights get `radius = range`, which turns them into huge area-like lights for
 //!   specular highlights. The radius is reset to 0 (punctual, as the spec says).
+//!
+//! Light clustering (checked in `bevy_light`/`bevy_pbr` 0.20.1): by default the clusters end
+//! where the farthest light's range ends, but never before the first depth slice (5 m). In a
+//! small room every light ends closer than that, so the first and the last slice share one
+//! depth, the cluster factors become infinite and GPU clustering can drop lights whose centre is
+//! off screen (a lamp just outside the view stops lighting the wall in front of the camera).
+//! Every 3D camera therefore gets a fixed far plane for its clusters, see [`cluster_config`].
 
 use bevy::gltf::GltfExtras;
 use bevy::light::VolumetricLight;
+use bevy::light::cluster::{ClusterConfig, ClusterFarZMode, ClusterZConfig};
 use bevy::prelude::*;
 use serde::Deserialize;
 
@@ -45,6 +53,11 @@ const GLTF_DEFAULT_SHADOWS_POINT: bool = false;
 const GLTF_DEFAULT_SHADOWS_SPOT: bool = true;
 const GLTF_DEFAULT_SHADOWS_DIRECTIONAL: bool = true;
 
+/// Far end of the light clusters (meters from the camera). Lights farther away than this light
+/// nothing; the distance fog hides everything long before. Must stay above Bevy's first
+/// depth slice (5 m) so the slices never collapse.
+const CLUSTER_FAR_Z: f32 = 100.0;
+
 /// Assigns only on change, so Bevy's change detection doesn't fire every frame.
 macro_rules! set_if_changed {
     ($field:expr, $value:expr) => {{
@@ -56,7 +69,31 @@ macro_rules! set_if_changed {
 }
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Update, (configure_new_lights, update_shadow_budget).chain());
+    app.register_required_components_with::<Camera3d, ClusterConfig>(cluster_config)
+        .add_systems(Update, (configure_new_lights, update_shadow_budget).chain());
+}
+
+/// Bevy's default cluster layout with a fixed far plane instead of one that follows the
+/// lights' ranges (see the module docs).
+fn cluster_config() -> ClusterConfig {
+    let ClusterConfig::FixedZ {
+        total,
+        z_slices,
+        dynamic_resizing,
+        z_config,
+    } = ClusterConfig::default()
+    else {
+        unreachable!("Bevy's default cluster config is FixedZ");
+    };
+    ClusterConfig::FixedZ {
+        total,
+        z_slices,
+        dynamic_resizing,
+        z_config: ClusterZConfig {
+            far_z_mode: ClusterFarZMode::Constant(CLUSTER_FAR_Z),
+            ..z_config
+        },
+    }
 }
 
 /// The light may cast shadows; the shadow budget decides whether it currently does.
@@ -298,6 +335,21 @@ mod tests {
         assert_eq!(
             parse_extras(r#"{ "collision": "mesh" }"#),
             LightExtras::default()
+        );
+    }
+
+    #[test]
+    fn cameras_get_a_fixed_cluster_far_plane_beyond_the_first_slice() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins).add_plugins(plugin);
+        let camera = app.world_mut().spawn(Camera3d::default()).id();
+        let Some(ClusterConfig::FixedZ { z_config, .. }) =
+            app.world().entity(camera).get::<ClusterConfig>()
+        else {
+            panic!("camera has no FixedZ cluster config");
+        };
+        assert!(
+            matches!(z_config.far_z_mode, ClusterFarZMode::Constant(far) if far > z_config.first_slice_depth)
         );
     }
 
