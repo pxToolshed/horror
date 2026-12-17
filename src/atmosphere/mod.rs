@@ -14,7 +14,7 @@
 //! - `probes`: baked indirect light (irradiance volumes, reflection probes) from upstruct.
 //! - `distance_fog`: base haze per zone, blended like the exposure.
 //! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
-//! - `sky`: procedural pixel sky per zone, or a painted skybox from upstruct.
+//! - `sky`: procedural pixel sky per zone, with an optional painted sky map from upstruct over it.
 //! - `particles`: dust, embers, sparks, debris and smoke as lit pixel squares.
 //! - `decals`: projected stains, puddles, blood and bullet holes (runtime and from upstruct).
 //! - `post_process`: colour grading, vignette, lens effects and film grain per zone, plus
@@ -57,6 +57,9 @@ pub use zones::ZoneProbe;
 // Exposed only for the dev tools (overlay).
 #[cfg(feature = "dev")]
 pub use exposure::ExposureAdaptation;
+// Exposed only for the dev tools (sky switch in the level panel).
+#[cfg(feature = "dev")]
+pub use sky::{SkyFilter, SkyMap, SkyMapChoice, SkyMapOverride};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((

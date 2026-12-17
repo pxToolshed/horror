@@ -15,6 +15,8 @@
 //!   let it show through. Optional keys: `sky_texture_filter` (`"smooth"` = linear, default, or
 //!   `"pixel"` = nearest) and `sky_texture_brightness` (multiplier, 1 = as painted). The map
 //!   belongs to the node: it goes away with the level.
+//! - [`SkyMapOverride`] replaces the level's sky map with another file or none (dev tools: the
+//!   sky section of the level panel); it outlives level switches until set back to `Level`.
 //! - The distance file upstruct writes next to it (`<name>.depth.ktx2`, metres per pixel, 0
 //!   where nothing opaque was hit) lets the current distance fog cover far ridges more than
 //!   near ones. Its distances are scaled by `sky.map_fog_distance_scale`, so a 60 m fog does not
@@ -48,8 +50,10 @@ const SHADER_PATH: &str = "shaders/sky.wesl";
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<SkyMaterial>::default())
         .init_resource::<SkyBlend>()
+        .init_resource::<SkyMapOverride>()
+        .init_resource::<OverrideMap>()
         .add_systems(Startup, spawn_sky)
-        .add_systems(Update, sky_map_from_extras)
+        .add_systems(Update, (sky_map_from_extras, load_override))
         .add_systems(
             PostUpdate,
             (pick_target_sky, blend_sky, update_sky_material)
@@ -239,12 +243,18 @@ fn update_sky_material(
     suns: Query<&GlobalTransform, With<DirectionalLight>>,
     mut sky: Query<(&MeshMaterial3d<SkyMaterial>, &mut Visibility), With<ProceduralSky>>,
     maps: Query<&SkyMap>,
+    sky_override: Res<SkyMapOverride>,
+    override_map: Res<OverrideMap>,
     images: Res<Assets<Image>>,
     mut image_events: MessageReader<AssetEvent<Image>>,
     mut materials: ResMut<Assets<SkyMaterial>>,
     mut wind_offset: Local<Vec2>,
 ) {
-    let map = maps.iter().next();
+    let map = match sky_override.0 {
+        SkyMapChoice::Level => maps.iter().next(),
+        SkyMapChoice::None => None,
+        SkyMapChoice::File { .. } => override_map.0.as_ref(),
+    };
     let loaded = |handle: &Handle<Image>| images.contains(handle.id()).then(|| handle.clone());
     let map_color = map.and_then(|map| loaded(&map.color));
     let map_depth = map.and_then(|map| loaded(&map.depth));
@@ -329,14 +339,104 @@ fn update_sky_material(
     }
 }
 
+/// How a sky map is sampled; should match the export's `sky_sampling`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SkyFilter {
+    /// Linear filtering, for soft painted skies.
+    #[default]
+    Smooth,
+    /// Nearest filtering, for hard pixel skies.
+    Pixel,
+}
+
+impl SkyFilter {
+    #[cfg_attr(not(feature = "dev"), allow(dead_code))] // Used by the dev tools.
+    pub const ALL: [Self; 2] = [Self::Smooth, Self::Pixel];
+
+    #[cfg_attr(not(feature = "dev"), allow(dead_code))] // Used by the dev tools.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Smooth => "smooth",
+            Self::Pixel => "pixel",
+        }
+    }
+
+    fn sampler(self) -> ImageSampler {
+        match self {
+            Self::Smooth => ImageSampler::linear(),
+            Self::Pixel => ImageSampler::nearest(),
+        }
+    }
+}
+
+/// Which sky map the sky shows.
+#[cfg_attr(not(feature = "dev"), allow(dead_code))] // Used by the dev tools.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum SkyMapChoice {
+    /// The level's own (`sky_texture` on a level node), if it has one.
+    #[default]
+    Level,
+    /// None: only the procedural sky.
+    None,
+    /// This file instead of the level's (path relative to `assets/`, e.g.
+    /// `levels/skies/forest.ktx2`), with the distance file next to it.
+    File { path: String, filter: SkyFilter },
+}
+
+/// Replaces the level's sky map (set by the dev tools); stays across level switches.
+#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+pub struct SkyMapOverride(pub SkyMapChoice);
+
+/// The loaded map of a [`SkyMapChoice::File`] override.
+#[derive(Resource, Debug, Default)]
+struct OverrideMap(Option<SkyMap>);
+
 /// A painted sky map from a level node's `sky_texture`; lives on that node, so it goes away
 /// with the level. The sky shows the first one it finds.
 #[derive(Component, Debug, Clone)]
 pub struct SkyMap {
+    /// The map's asset path (relative to `assets/`).
+    path: String,
+    filter: SkyFilter,
     color: Handle<Image>,
     /// `<name>.depth.ktx2` next to the map; may be missing.
     depth: Handle<Image>,
     brightness: f32,
+}
+
+impl SkyMap {
+    fn load(
+        asset_server: &AssetServer,
+        color_path: AssetPath<'static>,
+        depth_path: AssetPath<'static>,
+        filter: SkyFilter,
+        brightness: f32,
+    ) -> Self {
+        let load = |path: AssetPath<'static>| -> Handle<Image> {
+            asset_server
+                .load_builder()
+                .with_settings::<ImageLoaderSettings>(move |s| s.sampler = filter.sampler())
+                .load(path)
+        };
+        Self {
+            path: color_path.to_string(),
+            filter,
+            color: load(color_path),
+            depth: load(depth_path),
+            brightness,
+        }
+    }
+
+    /// The map's asset path (relative to `assets/`).
+    #[cfg_attr(not(feature = "dev"), allow(dead_code))] // Used by the dev tools.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    #[cfg_attr(not(feature = "dev"), allow(dead_code))] // Used by the dev tools.
+    pub fn filter(&self) -> SkyFilter {
+        self.filter
+    }
 }
 
 #[derive(Deserialize)]
@@ -354,13 +454,13 @@ fn depth_file(file: &str) -> String {
     }
 }
 
-fn sampler_for(filter: Option<&str>, file: &str) -> ImageSampler {
+fn filter_from_key(filter: Option<&str>, file: &str) -> SkyFilter {
     match filter {
-        None | Some("smooth") => ImageSampler::linear(),
-        Some("pixel") => ImageSampler::nearest(),
+        None | Some("smooth") => SkyFilter::Smooth,
+        Some("pixel") => SkyFilter::Pixel,
         Some(other) => {
             warn!("Sky texture `{file}`: unknown sky_texture_filter `{other}`, using smooth");
-            ImageSampler::linear()
+            SkyFilter::Smooth
         }
     }
 }
@@ -396,20 +496,35 @@ fn sky_map_from_extras(
             warn!("Sky texture `{file}` could not be resolved");
             continue;
         };
-        let sampler = sampler_for(sky_texture_filter.as_deref(), &file);
-        let load = |path: AssetPath<'static>| -> Handle<Image> {
-            let sampler = sampler.clone();
-            asset_server
-                .load_builder()
-                .with_settings::<ImageLoaderSettings>(move |s| s.sampler = sampler.clone())
-                .load(path)
-        };
-        commands.entity(entity).insert(SkyMap {
-            color: load(color_path),
-            depth: load(depth_path),
-            brightness: sky_texture_brightness.unwrap_or(1.0),
-        });
+        commands.entity(entity).insert(SkyMap::load(
+            &asset_server,
+            color_path,
+            depth_path,
+            filter_from_key(sky_texture_filter.as_deref(), &file),
+            sky_texture_brightness.unwrap_or(1.0),
+        ));
     }
+}
+
+/// Loads the file of a [`SkyMapChoice::File`] override when the choice changes.
+fn load_override(
+    sky_override: Res<SkyMapOverride>,
+    mut override_map: ResMut<OverrideMap>,
+    asset_server: Res<AssetServer>,
+) {
+    if !sky_override.is_changed() {
+        return;
+    }
+    override_map.0 = match &sky_override.0 {
+        SkyMapChoice::File { path, filter } => Some(SkyMap::load(
+            &asset_server,
+            AssetPath::from(path.clone()),
+            AssetPath::from(depth_file(path)),
+            *filter,
+            1.0,
+        )),
+        SkyMapChoice::Level | SkyMapChoice::None => None,
+    };
 }
 
 #[cfg(test)]
