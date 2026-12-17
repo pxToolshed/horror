@@ -1,6 +1,7 @@
 //! What the dev panels share: their keys, the egui setup and saving to a settings file.
 //!
 //! - F2: level panel (`level_panel`)
+//! - F5: AI panel (`ai_panel`)
 //! - F11: movement and view panel (`player_panel`)
 //! - F12: rendering and app panel (`render_panel`)
 //!
@@ -39,16 +40,18 @@ pub(super) fn plugin(app: &mut App) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Panel {
     Level,
+    Ai,
     Player,
     Render,
 }
 
 impl Panel {
-    const ALL: [Self; 3] = [Self::Level, Self::Player, Self::Render];
+    const ALL: [Self; 4] = [Self::Level, Self::Ai, Self::Player, Self::Render];
 
     fn key(self) -> KeyCode {
         match self {
             Self::Level => KeyCode::F2,
+            Self::Ai => KeyCode::F5,
             Self::Player => KeyCode::F11,
             Self::Render => KeyCode::F12,
         }
@@ -59,6 +62,7 @@ impl Panel {
 #[derive(Resource, Debug, Default)]
 pub(super) struct OpenPanels {
     level: bool,
+    ai: bool,
     player: bool,
     render: bool,
 }
@@ -67,6 +71,7 @@ impl OpenPanels {
     fn flag(&mut self, panel: Panel) -> &mut bool {
         match panel {
             Panel::Level => &mut self.level,
+            Panel::Ai => &mut self.ai,
             Panel::Player => &mut self.player,
             Panel::Render => &mut self.render,
         }
@@ -75,6 +80,7 @@ impl OpenPanels {
     fn is_open(&self, panel: Panel) -> bool {
         match panel {
             Panel::Level => self.level,
+            Panel::Ai => self.ai,
             Panel::Player => self.player,
             Panel::Render => self.render,
         }

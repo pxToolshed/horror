@@ -1,0 +1,19 @@
+// NPC behaviour (src/npc/settings.rs; units: metres, seconds, radians).
+// Saved from the AI panel (F5).
+(
+    max_distance: 7.0,
+    min_distance: 5.0,
+    distance_weight: 4.0,
+    consistency_bonus: 1.0,
+    walk_speed: 2.0,
+    retreat_speed: 1.6,
+    acceleration: 20.0,
+    turn_speed: 6.0,
+    threat_min_speed: 4.0,
+    threat_miss_distance: 1.0,
+    threat_horizon: 1.5,
+    vision_half_angle: 1.05,
+    reaction_time: 0.2,
+    dodge_distance: 1.5,
+    dodge_speed: 7.0,
+)

@@ -19,6 +19,7 @@ mod dev_tools;
 mod interaction;
 mod level;
 mod models;
+mod npc;
 mod player;
 mod props;
 mod third_party;
@@ -41,6 +42,7 @@ impl Plugin for GamePlugin {
             player::plugin,
             props::plugin,
             interaction::plugin,
+            npc::plugin,
         ));
 
         #[cfg(feature = "dev")]

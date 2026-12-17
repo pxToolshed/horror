@@ -26,6 +26,7 @@ interview.
 
 - `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes,
   F2 = level panel (switches between the levels in `assets/levels/`), F3 = stats overlay (compact/full/off),
+  F5 = AI panel (NPC settings, decisions and scores, spawn stalker, navmesh),
   F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);
   Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
@@ -75,7 +76,8 @@ interview.
   character to `assets/characters/` (not shown in the dev preview row). Where they
   stand is set by `assets/levels/*.placements.ron` (data, not code), which also names the level
   `.glb` (`level`). A `.glb` in `assets/levels/` that no placement file names is a level of its
-  own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker. `models/collision.rs` builds
+  own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker,
+  each `"spawn": "enemy"` marker gets a stalker NPC (`npc/`, `assets/settings/ai.ron`). `models/collision.rs` builds
   collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`/`none`, export mode
   "Extras (Bevy)"), otherwise for the whole model as the placement file says (default: exact).
   A node with `"dynamic": true` (and `"mass"` in kg) becomes a physics prop (`props.rs`,
@@ -99,7 +101,7 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   `collision` hint, only the hints count; a model without any falls back to the placement file.
   A loose physics prop without a hint of its own gets a convex hull.
 - Characters get no collision; the player has a capsule.
-- Gameplay keys the game reads: `"spawn": "player"`, `"dynamic": true` with optional `"mass"`
+- Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"dynamic": true` with optional `"mass"`
   (kg), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
   `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others.
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera

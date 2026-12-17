@@ -20,6 +20,12 @@ thiserror = "2"
 bevy_framepace = "0.23"
 directories = "6"
 wgpu-types = "30"
+# NPC AI (src/npc/): decisions (utility scoring), navmesh from the level colliders, paths.
+bevy-yoetz = "0.8"
+bevy_landmass = "0.13"
+landmass_rerecast = "0.4"
+bevy_rerecast = { version = "0.6", default-features = false }
+avian_rerecast = "0.7"
 
 [features]
 # Development: `cargo run --features dev`

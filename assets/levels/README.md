@@ -32,3 +32,13 @@ up to `carry_mass_limit`, dragged above it) and throws with a left click. Give t
 `box` collision on its node or its parts; `mesh` inside a prop becomes a hull, and a prop
 without any collision hint gets one hull around all its meshes. Tuning values live in
 `assets/settings/interaction.ron` (F11 → Interaction in dev builds).
+
+## NPCs
+
+A point marker with `"spawn": "enemy"` in its extras gets a stalker (`src/npc/`): it stands on
+the marker's floor point and looks along the marker's -Z. The stalker follows the player at a
+distance, backs away when the player comes too close and sidesteps props thrown at it. NPCs walk
+on a navmesh that is built from the level's static colliders when the level loads, so a level
+needs nothing else for them. Tuning values live in `assets/settings/ai.ron` (F5 in dev builds,
+which can also spawn a stalker without a marker).
+
