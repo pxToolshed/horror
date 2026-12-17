@@ -19,6 +19,9 @@ mod dev_tools;
 mod level;
 mod models;
 mod player;
+/// Camera motion for gameplay code: `commands.trigger(CameraHit { from, strength })`,
+/// `commands.trigger(CameraTrauma(amount))` and the `FearLevel` resource.
+pub use player::{CameraHit, CameraTrauma, FearLevel};
 mod third_party;
 
 /// Bundles all plugins of the game.

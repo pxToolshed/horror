@@ -1,0 +1,61 @@
+// Camera motion (src/player/camera_motion/settings.rs; units: metres, seconds, radians).
+// Saved from the movement and view panel (F11).
+(
+    enabled: true,
+    intensity: 1.0,
+    bob: (
+        enabled: true,
+        step_rate: 1.8,
+        vertical: 0.025,
+        side: 0.015,
+        pitch: 0.004,
+        roll: 0.0,
+        fade: 6.0,
+    ),
+    breathing: (
+        enabled: true,
+        rate: 14.0,
+        fear_rate: 32.0,
+        vertical: 0.004,
+        pitch: 0.003,
+    ),
+    turn_sway: (
+        enabled: true,
+        roll_per_turn_speed: 0.008,
+        max_roll: 0.03,
+        stiffness: 80.0,
+        damping: 12.0,
+    ),
+    landing: (
+        enabled: true,
+        min_speed: 1.0,
+        dip_per_speed: 0.03,
+        max_dip: 0.15,
+        pitch_per_dip: 0.4,
+        stiffness: 120.0,
+        damping: 14.0,
+    ),
+    shake: (
+        enabled: true,
+        decay: 1.2,
+        frequency: 12.0,
+        max_angle: 0.04,
+        max_roll: 0.05,
+        max_offset: 0.03,
+    ),
+    hit: (
+        enabled: true,
+        kick: 1.5,
+        roll_share: 0.6,
+        trauma: 0.4,
+        stiffness: 150.0,
+        damping: 14.0,
+    ),
+    fear: (
+        enabled: true,
+        frequency: 18.0,
+        max_angle: 0.006,
+        max_offset: 0.002,
+        threshold: 0.2,
+    ),
+)
