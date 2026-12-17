@@ -22,7 +22,21 @@ z = 10) looking at the building (-Z).
 | Workshop (EV 4.5) | right door of the corridor | `embers`, `smoke` above the forge and `sparks` at the workbench; `scorch` decal; `pulse` beacon; glass window (`BLEND`); glow samples on the shelf: 200, 3,000 and 20,000 nits |
 | Test grounds (EV 7) | behind the spawn (+Z) | movement: 17° ramp with platform, stairs of 15 cm steps, crouch passage 1.4 m high; collision: arch (`mesh`, walk through), trough (`hull`, cannot step in), barrel (`box`, square collider), blue ghost (`none`, walk through); floodlight with shadows |
 
-Not in the level: light probes (no baker yet) and `sky_texture` (no cubemap yet).
+Not in the level: light probes (no baker yet) and `sky_texture`.
+
+## Sky maps
+
+`skies/` holds sky maps exported from UpStruct sky projects (`.ktx2` cube maps, with
+`<name>.depth.ktx2` next to them). A level uses one through a node with
+`"sky_texture": "skies/<name>.ktx2"` (relative to the level's `.glb`) and
+`"sky_texture_filter"` (`"smooth"` or `"pixel"`, as exported); `"sky_texture_brightness"`
+multiplies the painted colours (1 = as painted). The map lies over the procedural sky, and
+the distance fog covers it by the distances in the depth file, scaled by
+`sky.map_fog_distance_scale` in `render.ron` (see `src/atmosphere/sky.rs`).
+
+`skies/calibration.ktx2` is UpStruct's calibration sky (`examples/skies/calibration.upstruct`,
+128 px, `pixel`): N, E, S and W on the horizon at −Z, +X, +Z and −X, a cap with an arrow to −Z
+above, a plate below. Point a test level at it to check the cube face convention.
 
 ## Physics props
 
