@@ -1,11 +1,13 @@
-//! F5: AI panel. Edits the NPC values (Save writes `ai.ron`, the source file, not a copy in
-//! `target`), shows each NPC's current decision with the scores of all behaviours, and has
-//! buttons to spawn a stalker in front of the player, remove all NPCs and rebuild the navmesh.
+//! F5: AI panel. Edits each NPC kind's values (Save writes the kind's `.ron`, the source file,
+//! not a copy in `target`), shows each NPC's current decision with the scores of all its
+//! behaviours, and has buttons to spawn a stalker in front of the player or MOTTE-07 beside
+//! them, remove all NPCs and rebuild the navmesh.
 //!
-//! While the panel is open, gizmos show per stalker: the distance band (inner ring
-//! `min_distance`, outer ring `max_distance`), the field of view for thrown props, every
-//! noticed threat with its flight path to the closest point, and the dodge direction.
-//! "Show navmesh" draws the navmesh and the agents' paths (landmass debug drawing).
+//! While the panel is open, gizmos show per NPC: the field of view for thrown props, every
+//! noticed threat with its flight path to the closest point, and where it looks; per stalker
+//! the distance band (inner ring `min_distance`, outer ring `max_distance`); per companion its
+//! place behind the player (ring of `slot_tolerance`). "Show navmesh" draws the navmesh and the
+//! agents' paths (landmass debug drawing).
 
 use avian3d::prelude::*;
 use bevy::color::palettes::css;
@@ -14,29 +16,32 @@ use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_inspector_egui::bevy_inspector;
 use bevy_landmass::debug::{EnableLandmassDebug, Landmass3dDebugPlugin};
 use bevy_landmass::prelude::*;
-use bevy_yoetz::prelude::*;
 
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
 use crate::npc::{
-    AiSettings, FLOAT_HEIGHT as NPC_FLOAT_HEIGHT, LastScores, Npc, RebuildNavmesh, SpawnStalker,
-    Stalker, StalkerBehavior, StalkerBehaviorDodge, ThreatMemory,
+    BodyShape, CompanionSettings, CompanionSlot, LastScores, LookTarget, Npc, NpcKind, NpcSettings,
+    Perception, RebuildNavmesh, SpawnNpc, Stalker, StalkerSettings, ThreatMemory,
+    settings_file_path, settings_file_text,
 };
 use crate::player::{Player, PlayerCamera};
 
-const AI_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/ai.ron");
 /// Window size when first opened (logical pixels); freely resizable afterwards.
-const WINDOW_SIZE: [f32; 2] = [340.0, 480.0];
+const WINDOW_SIZE: [f32; 2] = [340.0, 520.0];
 /// Below the stats overlay in the top left corner.
 const WINDOW_TOP_OFFSET: f32 = 120.0;
 /// How far in front of the player the spawn button puts a stalker (m).
-const SPAWN_AHEAD: f32 = 6.0;
+const STALKER_AHEAD: f32 = 6.0;
+/// Where the spawn button puts a companion: this far in front of the player and to the right
+/// (m).
+const COMPANION_AHEAD: f32 = 1.5;
+const COMPANION_RIGHT: f32 = 1.0;
 /// Highest point above the spawn spot from which the floor is searched (m).
 const FLOOR_SEARCH_UP: f32 = 1.5;
 /// Deepest point below it (m).
 const FLOOR_SEARCH_DOWN: f32 = 6.0;
 /// Length of the field-of-view lines (m).
 const VIEW_LINE_LENGTH: f32 = 3.0;
-/// Height of the distance rings above the stalker's feet (m).
+/// Height of the rings above the floor (m).
 const RING_HEIGHT: f32 = 0.05;
 
 pub(super) fn plugin(app: &mut App) {
@@ -45,14 +50,14 @@ pub(super) fn plugin(app: &mut App) {
         ..Default::default()
     })
     .init_resource::<ShowGizmos>()
-    .add_observer(spawn_stalker_ahead)
+    .add_observer(spawn_ahead)
     .add_systems(
         EguiPrimaryContextPass,
         ai_panel.run_if(panel_open(Panel::Ai)),
     )
     .add_systems(
         Update,
-        draw_gizmos
+        (draw_npc_gizmos, draw_stalker_gizmos, draw_companion_gizmos)
             .run_if(panel_open(Panel::Ai))
             .run_if(|show: Res<ShowGizmos>| show.0),
     );
@@ -68,9 +73,9 @@ impl Default for ShowGizmos {
     }
 }
 
-/// Spawns a stalker on the floor [`SPAWN_AHEAD`] metres in front of the player, facing them.
+/// Spawns an NPC of a kind near the player (see the constants).
 #[derive(Event, Debug, Clone, Copy)]
-struct SpawnStalkerAhead;
+struct SpawnAhead(NpcKind);
 
 fn ai_panel(world: &mut World) {
     let Some(mut context) = egui_context(world) else {
@@ -79,7 +84,7 @@ fn ai_panel(world: &mut World) {
     let ctx = context.get_mut();
     let screen = ctx.content_rect();
     let npcs = npc_reports(world);
-    let mut spawn = false;
+    let mut spawn = None;
     let mut remove = false;
     let mut rebuild = false;
     egui::Window::new("AI (F5)")
@@ -93,10 +98,22 @@ fn ai_panel(world: &mut World) {
         .show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    spawn = ui
+                    if ui
                         .button("Spawn stalker")
-                        .on_hover_text(format!("{SPAWN_AHEAD} m in front of the player"))
-                        .clicked();
+                        .on_hover_text(format!("{STALKER_AHEAD} m in front of the player"))
+                        .clicked()
+                    {
+                        spawn = Some(NpcKind::Stalker);
+                    }
+                    if ui
+                        .button("Spawn companion")
+                        .on_hover_text("MOTTE-07, just in front of the player to the right")
+                        .clicked()
+                    {
+                        spawn = Some(NpcKind::Companion);
+                    }
+                });
+                ui.horizontal(|ui| {
                     remove = ui.button("Remove NPCs").clicked();
                     rebuild = ui
                         .button("Rebuild navmesh")
@@ -105,35 +122,38 @@ fn ai_panel(world: &mut World) {
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut world.resource_mut::<ShowGizmos>().0, "Show gizmos");
-                    ui.checkbox(&mut world.resource_mut::<EnableLandmassDebug>().0, "Show navmesh");
+                    ui.checkbox(
+                        &mut world.resource_mut::<EnableLandmassDebug>().0,
+                        "Show navmesh",
+                    );
                 });
 
                 ui.separator();
                 if npcs.is_empty() {
-                    ui.label("No NPCs. Place a \"spawn\": \"enemy\" marker in upstruct or use the button.");
+                    ui.label(
+                        "No NPCs. Place a \"spawn\": \"enemy\" or \"spawn\": \"companion\" \
+                         marker in upstruct or use the buttons.",
+                    );
                 }
                 for (index, npc) in npcs.iter().enumerate() {
-                    egui::CollapsingHeader::new(format!("Stalker {}: {}", index + 1, npc.decision))
-                        .id_salt(("npc", index))
-                        .default_open(true)
-                        .show(ui, |ui| npc_section(ui, npc));
+                    egui::CollapsingHeader::new(format!(
+                        "{} {}: {}",
+                        npc.name,
+                        index + 1,
+                        npc.scores.decision
+                    ))
+                    .id_salt(("npc", index))
+                    .default_open(true)
+                    .show(ui, |ui| npc_section(ui, npc));
                 }
 
                 ui.separator();
-                egui::CollapsingHeader::new("Settings")
-                    .default_open(true)
-                    .show(ui, |ui| {
-                        ui.push_id("ai_settings", |ui| {
-                            bevy_inspector::ui_for_resource::<AiSettings>(world, ui);
-                        });
-                        if save_button(ui, AI_FILE) {
-                            save_file(AI_FILE, world.resource::<AiSettings>().to_file_text());
-                        }
-                    });
+                settings_section::<StalkerSettings>(world, ui, "Stalker settings");
+                settings_section::<CompanionSettings>(world, ui, "Companion settings");
             });
         });
-    if spawn {
-        world.trigger(SpawnStalkerAhead);
+    if let Some(kind) = spawn {
+        world.trigger(SpawnAhead(kind));
     }
     if remove {
         let npcs: Vec<Entity> = world
@@ -149,9 +169,23 @@ fn ai_panel(world: &mut World) {
     }
 }
 
+fn settings_section<S: NpcSettings>(world: &mut World, ui: &mut egui::Ui, title: &str) {
+    egui::CollapsingHeader::new(title)
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.push_id(title, |ui| {
+                bevy_inspector::ui_for_resource::<S>(world, ui);
+            });
+            let path = settings_file_path::<S>();
+            if save_button(ui, &path) {
+                save_file(&path, settings_file_text(world.resource::<S>()));
+            }
+        });
+}
+
 /// What the panel shows about one NPC.
 struct NpcReport {
-    decision: String,
+    name: String,
     scores: LastScores,
     path: String,
     threats: usize,
@@ -160,29 +194,18 @@ struct NpcReport {
 fn npc_reports(world: &mut World) -> Vec<NpcReport> {
     world
         .query_filtered::<(
-            &YoetzAdvisor<StalkerBehavior>,
-            Option<&LastScores>,
+            Option<&Name>,
+            &LastScores,
             Option<&AgentState>,
             Option<&ThreatMemory>,
-        ), With<Stalker>>()
+        ), With<Npc>>()
         .iter(world)
-        .map(|(advisor, scores, state, memory)| NpcReport {
-            decision: advisor.active_key().as_ref().map_or_else(
-                || "undecided".to_owned(),
-                |key| behavior_name(&format!("{key:?}")),
-            ),
-            scores: scores.cloned().unwrap_or_default(),
+        .map(|(name, scores, state, memory)| NpcReport {
+            name: name.map_or_else(|| "NPC".to_owned(), |name| name.to_string()),
+            scores: scores.clone(),
             path: state.map_or_else(|| "no navigation".to_owned(), |s| format!("{s:?}")),
             threats: memory.map_or(0, |m| m.threats.len()),
         })
-        .collect()
-}
-
-/// The behaviour's name without its fields: `Approach { target: 5v1 }` -> `Approach`.
-fn behavior_name(debug: &str) -> String {
-    debug
-        .chars()
-        .take_while(char::is_ascii_alphanumeric)
         .collect()
 }
 
@@ -191,16 +214,11 @@ fn npc_section(ui: &mut egui::Ui, npc: &NpcReport) {
     egui::Grid::new(ui.next_auto_id())
         .num_columns(2)
         .show(ui, |ui| {
-            let row = |ui: &mut egui::Ui, name: &str, score: Option<f32>| {
+            for (name, score) in &scores.scores {
                 ui.label(name);
                 ui.label(score.map_or_else(|| "-".to_owned(), |s| format!("{s:.1}")));
                 ui.end_row();
-            };
-            row(ui, "Idle", Some(scores.idle));
-            row(ui, "Approach", scores.approach);
-            row(ui, "Hold", scores.hold);
-            row(ui, "Retreat", scores.retreat);
-            row(ui, "Dodge", scores.dodge);
+            }
             ui.label("Distance");
             ui.label(
                 scores
@@ -217,8 +235,8 @@ fn npc_section(ui: &mut egui::Ui, npc: &NpcReport) {
         });
 }
 
-fn spawn_stalker_ahead(
-    _: On<SpawnStalkerAhead>,
+fn spawn_ahead(
+    spawn: On<SpawnAhead>,
     mut commands: Commands,
     spatial: SpatialQuery,
     player: Single<(Entity, &GlobalTransform), With<Player>>,
@@ -229,7 +247,14 @@ fn spawn_stalker_ahead(
     let forward = Vec3::new(forward.x, 0.0, forward.z)
         .try_normalize()
         .unwrap_or(Vec3::NEG_Z);
-    let spot = player_transform.translation() + forward * SPAWN_AHEAD;
+    let right = forward.cross(Vec3::Y);
+    let (offset, facing) = match spawn.0 {
+        // Facing the player.
+        NpcKind::Stalker => (forward * STALKER_AHEAD, -forward),
+        // Looking the same way as the player.
+        NpcKind::Companion => (forward * COMPANION_AHEAD + right * COMPANION_RIGHT, forward),
+    };
+    let spot = player_transform.translation() + offset;
     let filter = SpatialQueryFilter::from_excluded_entities([player]);
     let floor = spatial
         .cast_ray(
@@ -241,46 +266,47 @@ fn spawn_stalker_ahead(
         )
         .map(|hit| spot + Vec3::Y * (FLOOR_SEARCH_UP - hit.distance));
     let Some(position) = floor else {
-        warn!("No floor {SPAWN_AHEAD} m in front of the player; no stalker spawned");
+        warn!("No floor at the spawn spot; no {} spawned", spawn.0.label());
         return;
     };
-    commands.trigger(SpawnStalker {
+    commands.trigger(SpawnNpc {
+        kind: spawn.0,
         position,
-        forward: -forward,
+        forward: facing,
         marker: None,
     });
 }
 
-fn draw_gizmos(
+/// A circle lying flat at `centre`.
+fn flat_circle(centre: Vec3) -> Isometry3d {
+    Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+}
+
+/// Field of view, threats and where it looks, for every NPC.
+fn draw_npc_gizmos(
     mut gizmos: Gizmos,
-    settings: Res<AiSettings>,
-    stalkers: Query<
+    npcs: Query<
         (
             &GlobalTransform,
+            &Perception,
+            &LookTarget,
             Option<&ThreatMemory>,
-            Option<&StalkerBehaviorDodge>,
         ),
-        With<Stalker>,
+        With<Npc>,
     >,
 ) {
-    for (transform, memory, dodge) in &stalkers {
+    for (transform, perception, look, memory) in &npcs {
         let centre = transform.translation();
-        let feet = centre - Vec3::Y * (NPC_FLOAT_HEIGHT - RING_HEIGHT);
-        let flat = Isometry3d::new(feet, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
-        gizmos.circle(flat, settings.min_distance, css::ORANGE_RED);
-        gizmos.circle(flat, settings.max_distance, css::GOLD);
-
         let forward = transform.forward().as_vec3();
         let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or_zero();
         for side in [-1.0, 1.0] {
-            let edge = Quat::from_rotation_y(side * settings.vision_half_angle) * forward;
+            let edge = Quat::from_rotation_y(side * perception.vision_half_angle) * forward;
             gizmos.line(
                 centre,
                 centre + edge * VIEW_LINE_LENGTH,
                 css::LIGHT_SKY_BLUE,
             );
         }
-
         for threat in memory.into_iter().flat_map(|m| &m.threats) {
             let color = if threat.dodged { css::GRAY } else { css::RED };
             let start = threat.closest_point - threat.velocity * threat.time_to_closest;
@@ -291,12 +317,35 @@ fn draw_gizmos(
                 color,
             );
         }
-        if let Some(dodge) = dodge {
-            gizmos.arrow(
-                centre,
-                centre + dodge.away * settings.dodge_distance,
-                css::LIME,
-            );
+        if let Some(point) = look.0 {
+            gizmos.line(centre, point, css::ORANGE);
         }
+    }
+}
+
+fn draw_stalker_gizmos(
+    mut gizmos: Gizmos,
+    settings: Res<StalkerSettings>,
+    stalkers: Query<(&GlobalTransform, &BodyShape), With<Stalker>>,
+) {
+    for (transform, shape) in &stalkers {
+        let feet = transform.translation() - Vec3::Y * (shape.0.float_height - RING_HEIGHT);
+        gizmos.circle(flat_circle(feet), settings.min_distance, css::ORANGE_RED);
+        gizmos.circle(flat_circle(feet), settings.max_distance, css::GOLD);
+    }
+}
+
+fn draw_companion_gizmos(
+    mut gizmos: Gizmos,
+    settings: Res<CompanionSettings>,
+    companions: Query<(&GlobalTransform, &CompanionSlot)>,
+) {
+    for (transform, slot) in &companions {
+        let Some(point) = slot.point else {
+            continue;
+        };
+        let spot = point + Vec3::Y * RING_HEIGHT;
+        gizmos.circle(flat_circle(spot), settings.slot_tolerance, css::LIME);
+        gizmos.line(transform.translation(), spot, css::LIME);
     }
 }

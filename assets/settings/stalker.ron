@@ -1,4 +1,4 @@
-// NPC behaviour (src/npc/settings.rs; units: metres, seconds, radians).
+// Stalker behaviour (src/npc/; units: metres, seconds, radians).
 // Saved from the AI panel (F5).
 (
     max_distance: 7.0,

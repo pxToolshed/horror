@@ -6,22 +6,50 @@
 //! view (`vision_half_angle` around its forward direction). Every threat is remembered with the
 //! time it was first noticed, so the brain can wait out the reaction time, and whether it has
 //! already been dodged, so one throw causes one dodge.
+//!
+//! The thresholds are per NPC ([`Perception`]); each kind's settings fill them in.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
 use super::Npc;
-use super::settings::AiSettings;
 use crate::props::Prop;
 
 pub(super) fn plugin(app: &mut App) {
     app.register_type::<ThreatMemory>()
+        .register_type::<Perception>()
         .add_systems(FixedUpdate, notice_threats.in_set(PerceptionSystems));
 }
 
 /// Perception runs before the brain makes its suggestions.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct PerceptionSystems;
+
+/// What an NPC notices. Units: metres, seconds, radians.
+#[derive(Component, Reflect, Debug, Clone, Copy, PartialEq)]
+#[reflect(Component)]
+pub struct Perception {
+    /// A prop counts as a threat only when it flies at least this fast (m/s).
+    pub threat_min_speed: f32,
+    /// A prop counts as a threat only when its flight path would pass the body centre closer
+    /// than this (m).
+    pub threat_miss_distance: f32,
+    /// A prop counts as a threat only when it would arrive within this time (s).
+    pub threat_horizon: f32,
+    /// Half the opening angle of the cone in which flying props are noticed (rad).
+    pub vision_half_angle: f32,
+}
+
+impl Default for Perception {
+    fn default() -> Self {
+        Self {
+            threat_min_speed: 4.0,
+            threat_miss_distance: 1.0,
+            threat_horizon: 1.5,
+            vision_half_angle: 1.05,
+        }
+    }
+}
 
 /// The props an NPC currently sees flying at it.
 #[derive(Component, Reflect, Debug, Default, Clone)]
@@ -87,15 +115,37 @@ pub(super) fn in_view(eye: Vec3, forward: Vec3, half_angle: f32, point: Vec3) ->
     }
 }
 
+/// Direction of a dodge: across the flight path, to the side the prop would miss on anyway,
+/// so the step widens the gap. A dead-centre throw goes to the right of the flight.
+pub(super) fn dodge_direction(velocity: Vec3, centre: Vec3, closest_point: Vec3) -> Vec3 {
+    let flight = Vec3::new(velocity.x, 0.0, velocity.z)
+        .try_normalize()
+        .unwrap_or(Vec3::NEG_Z);
+    let right = flight.cross(Vec3::Y);
+    let offset = Vec3::new(centre.x - closest_point.x, 0.0, centre.z - closest_point.z);
+    if offset.dot(right) < 0.0 {
+        -right
+    } else {
+        right
+    }
+}
+
 fn notice_threats(
     mut commands: Commands,
     time: Res<Time>,
-    settings: Res<AiSettings>,
-    mut npcs: Query<(Entity, &GlobalTransform, Option<&mut ThreatMemory>), With<Npc>>,
+    mut npcs: Query<
+        (
+            Entity,
+            &GlobalTransform,
+            &Perception,
+            Option<&mut ThreatMemory>,
+        ),
+        With<Npc>,
+    >,
     props: Query<(Entity, &GlobalTransform, &LinearVelocity), With<Prop>>,
 ) {
     let now = time.elapsed_secs();
-    for (npc, transform, memory) in &mut npcs {
+    for (npc, transform, settings, memory) in &mut npcs {
         let centre = transform.translation();
         let forward = transform.forward().as_vec3();
         let mut next = Vec::new();
@@ -182,5 +232,20 @@ mod tests {
         assert!(in_view(eye, Vec3::NEG_Z, half, Vec3::new(2.0, 0.0, -5.0)));
         assert!(!in_view(eye, Vec3::NEG_Z, half, Vec3::new(5.0, 0.0, -1.0)));
         assert!(!in_view(eye, Vec3::NEG_Z, half, Vec3::new(0.0, 0.0, 5.0)));
+    }
+
+    #[test]
+    fn dodge_goes_to_the_side_the_prop_misses_on() {
+        // Prop flies along -Z and passes to the left (-X) of the NPC: step right (+X).
+        let away = dodge_direction(Vec3::NEG_Z * 8.0, Vec3::ZERO, Vec3::new(-0.4, 0.0, 0.0));
+        assert!(away.distance(Vec3::X) < 1e-5);
+        // Passes to the right: step left.
+        let away = dodge_direction(Vec3::NEG_Z * 8.0, Vec3::ZERO, Vec3::new(0.4, 0.0, 0.0));
+        assert!(away.distance(Vec3::NEG_X) < 1e-5);
+        // Always across the flight and horizontal.
+        let away = dodge_direction(Vec3::new(3.0, -2.0, 4.0), Vec3::ZERO, Vec3::ZERO);
+        assert!(away.dot(Vec3::new(3.0, 0.0, 4.0)).abs() < 1e-5);
+        assert!(away.y.abs() < 1e-6);
+        assert!((away.length() - 1.0).abs() < 1e-5);
     }
 }

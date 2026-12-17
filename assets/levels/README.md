@@ -54,10 +54,17 @@ without any collision hint gets one hull around all its meshes. Tuning values li
 
 ## NPCs
 
-A point marker with `"spawn": "enemy"` in its extras gets a stalker (`src/npc/`): it stands on
-the marker's floor point and looks along the marker's -Z. The stalker follows the player at a
-distance, backs away when the player comes too close and sidesteps props thrown at it. NPCs walk
-on a navmesh that is built from the level's static colliders when the level loads, so a level
-needs nothing else for them. Tuning values live in `assets/settings/ai.ron` (F5 in dev builds,
-which can also spawn a stalker without a marker).
+A point marker's `spawn` key names the NPC that starts there (`src/npc/`); the NPC stands on the
+marker's floor point and looks along the marker's -Z:
+
+- `"spawn": "enemy"`: a stalker. It follows the player at a distance, backs away when the player
+  comes too close and sidesteps props thrown at it. Tuning values: `assets/settings/stalker.ron`.
+- `"spawn": "companion"`: MOTTE-07 (`assets/characters/motte_07.glb`), a friendly robot that
+  follows the player a little behind and to the right, catches up when it falls behind and is
+  put back behind the player when it gets lost out of sight. It does not collide with the
+  player. Tuning values: `assets/settings/companion.ron`.
+
+NPCs move on a navmesh that is built from the level's static colliders when the level loads, so
+a level needs nothing else for them. F5 in dev builds edits the tuning values and spawns NPCs
+without a marker.
 
