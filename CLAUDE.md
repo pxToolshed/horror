@@ -97,8 +97,13 @@ for Bevy 0.19; where they differ, the source in `~/.cargo/registry` wins.
 
 `.claude/skills/upstruct*` are the skills for driving the UpStruct editor through its MCP server
 (`upstruct`, `upstruct-game-level`, `upstruct-model-from-reference`, `upstruct-game-asset`).
-They are copies: the source is `skills/` in pxToolshed/upstruct, and a workflow there opens a
-sync PR here whenever they change. Never edit them in this repository; change them in upstruct.
+They are copies: the source is `skills/` in pxToolshed/upstruct. So is `.claude/skills/game-keys.json`,
+the editor's list of game keys. Never edit them in this repository; change them in upstruct.
+The `editor-sync` skill brings both over, runs `tests/upstruct_keys.rs` (every editor key is
+read or ignored, every key the game needs from the editor has an issue in upstruct) and reports.
+Run it before work on levels, models or anything through the UpStruct MCP tools, when the user
+asks, and when that test fails. When the game starts to read a new key or expect anything new
+from the editor, add it to `tests/upstruct_keys.rs` in the same change.
 Any work through the UpStruct MCP tools must follow the matching skill: load it before the first
 UpStruct call. Where a skill and the server's `guide`/`help` disagree, the server wins.
 
@@ -112,7 +117,8 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"dynamic": true` with optional `"mass"`
   (kg), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
-  `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others.
+  `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
+  `tests/upstruct_keys.rs`.
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
   markers. Exporting them does no harm, but the game ignores them; only the clips `Idle` and
   `Walk` are played (by name).
