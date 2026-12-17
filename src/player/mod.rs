@@ -5,6 +5,7 @@
 //! - `movement`: turns input into commands for the Tnua controller
 //! - `settings`: movement tuning values from `assets/settings/movement.ron`
 //! - `camera`: mouse look, eye height while crouching, cursor grab
+//! - `camera_motion`: head bob, breathing, turn sway, landing dip, shake, hits and fear tremor
 //! - `character`: the character model from upstruct (Idle/Walk animations, facing)
 //! - `view`: prototype cycle between first person, shoulder and isometric views (V), placeholder
 //!   body
@@ -22,6 +23,7 @@ use bevy_tnua_avian3d::prelude::*;
 use crate::props::GameLayer;
 
 mod camera;
+mod camera_motion;
 mod character;
 mod input;
 mod iso_camera;
@@ -34,6 +36,9 @@ mod view;
 mod view_settings;
 
 pub(crate) use camera::{EYE_OFFSET_STANDING, PlayerCamera};
+pub use camera_motion::{CameraHit, CameraTrauma, FearLevel};
+#[cfg(feature = "dev")]
+pub use camera_motion::{CameraMotionSettings, CameraMotionState};
 use input::player_actions;
 pub(crate) use input::{Grab, Move, Throw};
 pub use view::ViewMode;
@@ -63,6 +68,7 @@ pub(super) fn plugin(app: &mut App) {
         movement::plugin,
         settings::plugin,
         camera::plugin,
+        camera_motion::plugin,
         view::plugin,
         view_settings::plugin,
         shoulder_camera::plugin,

@@ -1,15 +1,16 @@
 //! F11: movement and view panel. Edits the player movement values, pushing/carrying/throwing
-//! props, the current and start view and the shoulder and iso camera; the Save buttons write
-//! `movement.ron`, `interaction.ron` and `view.ron` (the source files, not copies in `target`).
-//! Saved files are applied again through hot reload.
+//! props, the current and start view and the shoulder and iso camera, and the camera motion
+//! (`camera_motion_panel`); the Save buttons write `movement.ron`, `interaction.ron`,
+//! `view.ron` and `camera_motion.ron` (the source files, not copies in `target`). Saved files
+//! are applied again through hot reload.
 
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_inspector_egui::bevy_inspector;
 
-use crate::interaction::InteractionSettings;
-
+use super::camera_motion_panel::camera_motion_section;
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
+use crate::interaction::InteractionSettings;
 use crate::player::{
     IsoCameraSettings, MovementSettings, ShoulderCameraSettings, StartView, ViewMode, ViewSettings,
 };
@@ -102,6 +103,9 @@ fn player_panel(world: &mut World) {
                             save_file(VIEW_FILE, view_settings(world).to_file_text());
                         }
                     });
+                egui::CollapsingHeader::new("Camera motion")
+                    .default_open(true)
+                    .show(ui, |ui| camera_motion_section(world, ui));
             });
         });
 }
