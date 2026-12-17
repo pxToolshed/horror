@@ -4,7 +4,7 @@
 //! ```ron
 //! (
 //!     quality: High,                // Low | Medium | High | Ultra | Custom (see `quality.rs`)
-//!     render_scale: 1.0, vsync: true, fps_limit: 0,
+//!     render_scale: 1.0, vsync: true, fps_limit: 60,
 //!     texel_density: 32.0,          // texels per meter of the level textures
 //!     tonemapping: TonyMcMapface,   // TonyMcMapface | AgX | AcesFitted | KhronosPbrNeutral | BlenderFilmic
 //!     anti_aliasing: Smaa(High),    // Smaa(Low | Medium | High | Ultra) | Msaa4 | Off
@@ -19,8 +19,8 @@
 //!         filtering: Gaussian,      // Gaussian | Hardware2x2
 //!         point_map_size: 1024,
 //!         directional_map_size: 2048, // also used by spot lights
-//!         max_point_shadows: 4,
-//!         max_spot_shadows: 8,
+//!         max_point_shadows: 2,
+//!         max_spot_shadows: 4,
 //!         contact_shadows: true,
 //!     ),
 //!     bloom: (
@@ -36,10 +36,10 @@
 //!         scale: (1.0, 1.0),
 //!     ),
 //!     emissive: (exposure_weight: 1.0),
-//!     ssao: (enabled: true, quality: High, radius: 0.73, object_thickness: 0.25),
+//!     ssao: (enabled: true, quality: Medium, radius: 0.73, object_thickness: 0.25),
 //!     distance_fog: (enabled: true, color: (0.012, 0.014, 0.018), visibility: 60.0,
 //!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
-//!     volumetric: (enabled: true, step_count: 32, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
+//!     volumetric: (enabled: true, step_count: 16, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //!     decals: (max_runtime: 64),
@@ -131,7 +131,7 @@ impl Default for RenderSettings {
             quality: Quality::High,
             render_scale: 1.0,
             vsync: true,
-            fps_limit: 0,
+            fps_limit: 60,
             texel_density: 32.0,
             tonemapping: ToneMapper::TonyMcMapface,
             anti_aliasing: AntiAliasing::Smaa(SmaaQuality::High),
@@ -198,8 +198,8 @@ impl Default for ShadowSettings {
             filtering: ShadowFiltering::Gaussian,
             point_map_size: 1024,
             directional_map_size: 2048,
-            max_point_shadows: 4,
-            max_spot_shadows: 8,
+            max_point_shadows: 2,
+            max_spot_shadows: 4,
             contact_shadows: true,
         }
     }
@@ -605,7 +605,7 @@ impl Default for VolumetricSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            step_count: 32,
+            step_count: 16,
             ambient_color: [1.0; 3],
             ambient_intensity: 0.1,
         }
@@ -643,7 +643,7 @@ impl Default for SsaoSettings {
         let bevy = ScreenSpaceAmbientOcclusion::default();
         Self {
             enabled: true,
-            quality: SsaoQuality::High,
+            quality: SsaoQuality::Medium,
             radius: bevy.radius,
             object_thickness: bevy.constant_object_thickness,
         }
