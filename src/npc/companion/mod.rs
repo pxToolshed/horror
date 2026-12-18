@@ -11,7 +11,8 @@
 //! - `settings`: tuning values from `assets/settings/companion.ron`
 //!
 //! The model is `assets/characters/motte.glb` (upstruct project
-//! `horror/characters/motte/motte.upstruct`, exported on every save): idle clip `Lauschen`,
+//! `horror/characters/motte/motte.upstruct`, exported on every save with one mesh per bone, so
+//! that many NPCs stay cheap): idle clip `Lauschen`,
 //! driving clip `Folgen`.
 
 use bevy::prelude::*;
