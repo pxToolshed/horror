@@ -52,7 +52,11 @@ with `export`, `set_export` or a command type, and `guide` topics
    `clips`; `list_clips` lists them). Something that animates on its own
    (a door) is a top-level node of its own so its clip moves only it.
    Characters export as skinned meshes with their bones; check bending
-   with `check_joints` and a bent pose first. Clips should use few keys
+   with `check_joints` and a bent pose first. Export characters for a
+   game with `split: "bones"`: the rigid parts of each bone become one
+   mesh on the bone, which keeps its name, so the game has far fewer
+   nodes and draw calls. A part the game must find or hide on its own
+   needs a bone of its own or a property. Clips should use few keys
    with easing (`interpolation`) rather than dense keys; springs and
    eased curves are baked into the glTF keys on export, so the game
    needs nothing extra for them.
@@ -105,7 +109,8 @@ with `export`, `set_export` or a command type, and `guide` topics
 - `remember: true` stores the export in the project; with `on_save: true`
   every save exports again, so a running game with hot reload updates.
   Paths outside the working folder need an allowed export root (`status`
-  lists them).
+  lists them); in the app the user adds them once under File ›
+  Preferences › Export folders for agents.
 - Read the result: written file, `renamed` nodes, warnings. An export
   that fails writes nothing and says why.
 

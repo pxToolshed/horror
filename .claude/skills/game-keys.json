@@ -1,271 +1,270 @@
 {
   "format": "upstruct-game-keys",
-  "version": 1,
   "keys": [
     {
+      "default": 0,
+      "description": "Where zones overlap, the higher one wins (default 0)",
+      "max": 10,
+      "min": 0,
       "name": "zone_priority",
       "role": "zone",
-      "type": "integer",
-      "min": 0,
-      "max": 10,
-      "default": 0,
-      "description": "Where zones overlap, the higher one wins (default 0)"
+      "type": "integer"
     },
     {
+      "default": 7,
+      "description": "Exposure inside the zone, higher is darker: 7 indoor, 9.7 default, 12 overcast, 15 sun",
+      "max": 16.0,
+      "min": 0.0,
       "name": "exposure_ev100",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 16.0,
-      "default": 7,
-      "description": "Exposure inside the zone, higher is darker: 7 indoor, 9.7 default, 12 overcast, 15 sun"
+      "type": "number"
     },
     {
+      "default": 20,
+      "description": "Ambient light inside the zone (the game's default outside zones is 80)",
+      "max": 200.0,
+      "min": 0.0,
       "name": "ambient_brightness",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 200.0,
-      "default": 20,
-      "description": "Ambient light inside the zone (the game's default outside zones is 80)"
+      "type": "number"
     },
     {
-      "name": "ambient_color",
-      "role": "zone",
-      "type": "colour",
       "default": [
         1,
         1,
         1
       ],
-      "description": "Tint of the ambient light, used with ambient_brightness"
+      "description": "Tint of the ambient light, used with ambient_brightness",
+      "name": "ambient_color",
+      "role": "zone",
+      "type": "colour"
     },
     {
-      "name": "distance_fog_color",
-      "role": "zone",
-      "type": "colour",
       "default": [
         0.02,
         0.025,
         0.03
       ],
-      "description": "On-screen colour of the distance fog (exposure does not change it)"
+      "description": "On-screen colour of the distance fog (exposure does not change it)",
+      "name": "distance_fog_color",
+      "role": "zone",
+      "type": "colour"
     },
     {
+      "default": 15,
+      "description": "Metres at which things are barely visible: 15 in a smoky room",
+      "max": 200.0,
+      "min": 1.0,
       "name": "distance_fog_visibility",
       "role": "zone",
-      "type": "number",
-      "min": 1.0,
-      "max": 200.0,
-      "default": 15,
-      "description": "Metres at which things are barely visible: 15 in a smoky room"
+      "type": "number"
     },
     {
+      "default": 0,
+      "description": "Haze glow around the sun or moon, 0 off (indoors)",
+      "max": 2.0,
+      "min": 0.0,
       "name": "distance_fog_sun_scattering",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 2.0,
-      "default": 0,
-      "description": "Haze glow around the sun or moon, 0 off (indoors)"
+      "type": "number"
     },
     {
-      "name": "sky_zenith_color",
-      "role": "zone",
-      "type": "colour",
       "default": [
         0.02,
         0.03,
         0.05
       ],
-      "description": "Sky colour straight up"
+      "description": "Sky colour straight up",
+      "name": "sky_zenith_color",
+      "role": "zone",
+      "type": "colour"
     },
     {
-      "name": "sky_horizon_color",
-      "role": "zone",
-      "type": "colour",
       "default": [
         0.05,
         0.06,
         0.07
       ],
-      "description": "Sky colour at the horizon; leave it out to follow the fog colour"
+      "description": "Sky colour at the horizon; leave it out to follow the fog colour",
+      "name": "sky_horizon_color",
+      "role": "zone",
+      "type": "colour"
     },
     {
-      "name": "sky_cloud_color",
-      "role": "zone",
-      "type": "colour",
       "default": [
         0.1,
         0.1,
         0.12
       ],
-      "description": "Colour of the clouds"
+      "description": "Colour of the clouds",
+      "name": "sky_cloud_color",
+      "role": "zone",
+      "type": "colour"
     },
     {
+      "default": 0.5,
+      "description": "Clouds: 0 clear, 1 overcast",
+      "max": 1.0,
+      "min": 0.0,
       "name": "sky_cloud_coverage",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.5,
-      "description": "Clouds: 0 clear, 1 overcast"
+      "type": "number"
     },
     {
+      "default": 0.3,
+      "description": "Star density: 0 none, 1 many",
+      "max": 1.0,
+      "min": 0.0,
       "name": "sky_stars",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.3,
-      "description": "Star density: 0 none, 1 many"
+      "type": "number"
     },
     {
+      "default": 0.5,
+      "description": "Dust in the air around the player: 0 none (rain), 1 an old attic",
+      "max": 1.0,
+      "min": 0.0,
       "name": "particles_dust",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.5,
-      "description": "Dust in the air around the player: 0 none (rain), 1 an old attic"
+      "type": "number"
     },
     {
+      "default": 0,
+      "description": "Colour grading: + warmer, − colder",
+      "max": 0.3,
+      "min": -0.3,
       "name": "grading_temperature",
       "role": "zone",
-      "type": "number",
-      "min": -0.3,
-      "max": 0.3,
-      "default": 0,
-      "description": "Colour grading: + warmer, − colder"
+      "type": "number"
     },
     {
+      "default": 0,
+      "description": "Colour grading: + magenta, − greener",
+      "max": 0.3,
+      "min": -0.3,
       "name": "grading_tint",
       "role": "zone",
-      "type": "number",
-      "min": -0.3,
-      "max": 0.3,
-      "default": 0,
-      "description": "Colour grading: + magenta, − greener"
+      "type": "number"
     },
     {
+      "default": 1,
+      "description": "Colour grading: 0 grey, 1 unchanged, above 1 more colourful",
+      "max": 2.0,
+      "min": 0.0,
       "name": "grading_saturation",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 2.0,
-      "default": 1,
-      "description": "Colour grading: 0 grey, 1 unchanged, above 1 more colourful"
+      "type": "number"
     },
     {
+      "default": 1,
+      "description": "Colour grading: 1 unchanged, below 1 flatter, above 1 harder",
+      "max": 2.0,
+      "min": 0.0,
       "name": "grading_contrast",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 2.0,
-      "default": 1,
-      "description": "Colour grading: 1 unchanged, below 1 flatter, above 1 harder"
+      "type": "number"
     },
     {
+      "default": 0,
+      "description": "Colour grading: + lifts, − crushes the darkest parts",
+      "max": 0.05,
+      "min": -0.05,
       "name": "grading_shadows_lift",
       "role": "zone",
-      "type": "number",
-      "min": -0.05,
-      "max": 0.05,
-      "default": 0,
-      "description": "Colour grading: + lifts, − crushes the darkest parts"
+      "type": "number"
     },
     {
+      "default": 0.3,
+      "description": "Darker corners: 0 off, 1 black corners",
+      "max": 1.0,
+      "min": 0.0,
       "name": "vignette",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.3,
-      "description": "Darker corners: 0 off, 1 black corners"
+      "type": "number"
     },
     {
+      "default": 0.02,
+      "description": "Film grain strength, 0 none (default 0.02)",
+      "max": 0.2,
+      "min": 0.0,
       "name": "film_grain",
       "role": "zone",
-      "type": "number",
-      "min": 0.0,
-      "max": 0.2,
-      "default": 0.02,
-      "description": "Film grain strength, 0 none (default 0.02)"
+      "type": "number"
     },
     {
+      "default": 0.1,
+      "description": "Makes the box a fog volume: 0.05 light haze, 0.2 dense, 0.5 smoke",
+      "max": 1.0,
+      "min": 0.0,
       "name": "fog_density",
       "role": "fog",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.1,
-      "description": "Makes the box a fog volume: 0.05 light haze, 0.2 dense, 0.5 smoke"
+      "type": "number"
     },
     {
-      "name": "fog_color",
-      "role": "fog",
-      "type": "colour",
       "default": [
         1,
         1,
         1
       ],
-      "description": "Colour of the fog particles"
+      "description": "Colour of the fog particles",
+      "name": "fog_color",
+      "role": "fog",
+      "type": "colour"
     },
     {
+      "default": 0.3,
+      "description": "Higher is darker fog",
+      "max": 1.0,
+      "min": 0.0,
       "name": "fog_absorption",
       "role": "fog",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.3,
-      "description": "Higher is darker fog"
+      "type": "number"
     },
     {
+      "default": 0.3,
+      "description": "Higher gives brighter light cones",
+      "max": 1.0,
+      "min": 0.0,
       "name": "fog_scattering",
       "role": "fog",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.3,
-      "description": "Higher gives brighter light cones"
+      "type": "number"
     },
     {
+      "default": 0.8,
+      "description": "Higher makes shafts stand out when looking towards the light",
+      "max": 1.0,
+      "min": -1.0,
       "name": "fog_asymmetry",
       "role": "fog",
-      "type": "number",
-      "min": -1.0,
-      "max": 1.0,
-      "default": 0.8,
-      "description": "Higher makes shafts stand out when looking towards the light"
+      "type": "number"
     },
     {
+      "default": 0.3,
+      "description": "How patchy the fog is: 0 even, 1 very patchy",
+      "max": 1.0,
+      "min": 0.0,
       "name": "fog_noise",
       "role": "fog",
-      "type": "number",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.3,
-      "description": "How patchy the fog is: 0 even, 1 very patchy"
+      "type": "number"
     },
     {
-      "name": "fog_wind",
-      "role": "fog",
-      "type": "vector",
-      "len": 3,
-      "min": -5.0,
-      "max": 5.0,
       "default": [
         0.2,
         0,
         0
       ],
-      "description": "Drift of the fog patches in m/s (x, y, z)"
+      "description": "Drift of the fog patches in m/s (x, y, z)",
+      "len": 3,
+      "max": 5.0,
+      "min": -5.0,
+      "name": "fog_wind",
+      "role": "fog",
+      "type": "vector"
     },
     {
+      "default": "dust",
+      "description": "Makes the box an emitter of this kind while the player is within 30 m",
       "name": "particles",
-      "role": "particles",
-      "type": "choice",
       "options": [
         "dust",
         "embers",
@@ -273,22 +272,22 @@
         "debris",
         "smoke"
       ],
-      "default": "dust",
-      "description": "Makes the box an emitter of this kind while the player is within 30 m"
+      "role": "particles",
+      "type": "choice"
     },
     {
+      "default": 20,
+      "description": "Particles per second (defaults: dust 20, embers 8, sparks 15, debris 2, smoke 4)",
+      "max": 100.0,
+      "min": 0.0,
       "name": "particles_rate",
       "role": "particles",
-      "type": "number",
-      "min": 0.0,
-      "max": 100.0,
-      "default": 20,
-      "description": "Particles per second (defaults: dust 20, embers 8, sparks 15, debris 2, smoke 4)"
+      "type": "number"
     },
     {
+      "default": "dirt",
+      "description": "Projects a built-in decal along the box's −Z axis onto what it touches",
       "name": "decal",
-      "role": "decal",
-      "type": "choice",
       "options": [
         "blood",
         "bullet_hole",
@@ -296,215 +295,233 @@
         "puddle",
         "dirt"
       ],
-      "default": "dirt",
-      "description": "Projects a built-in decal along the box's −Z axis onto what it touches"
+      "role": "decal",
+      "type": "choice"
     },
     {
+      "default": "decals/my_decal.png",
+      "description": "Projects this image instead (path relative to the .glb)",
       "name": "decal_texture",
       "role": "decal",
-      "type": "text",
-      "default": "decals/my_decal.png",
-      "description": "Projects this image instead (path relative to the .glb)"
+      "type": "text"
     },
     {
-      "name": "decal_size",
-      "role": "decal",
-      "type": "vector",
-      "len": 2,
-      "min": 0.05,
-      "max": 4.0,
       "default": [
         1,
         1
       ],
-      "description": "Width and height in metres, if the game does not take the box's size"
+      "description": "Width and height in metres, if the game does not take the box's size",
+      "len": 2,
+      "max": 4.0,
+      "min": 0.05,
+      "name": "decal_size",
+      "role": "decal",
+      "type": "vector"
     },
     {
+      "default": 0.25,
+      "description": "Projection depth in metres, if the game does not take the box's size",
+      "max": 2.0,
+      "min": 0.01,
       "name": "decal_depth",
       "role": "decal",
-      "type": "number",
-      "min": 0.01,
-      "max": 2.0,
-      "default": 0.25,
-      "description": "Projection depth in metres, if the game does not take the box's size"
+      "type": "number"
     },
     {
+      "default": "light/room.ktx2",
+      "description": "Baked indirect light of the box (KTX2 file relative to the .glb)",
       "name": "irradiance_volume",
       "role": "probe",
-      "type": "text",
-      "default": "light/room.ktx2",
-      "description": "Baked indirect light of the box (KTX2 file relative to the .glb)"
+      "type": "text"
     },
     {
-      "name": "reflection_probe",
-      "role": "probe",
-      "type": "object",
       "default": {
         "diffuse": "light/room_diffuse.ktx2",
         "specular": "light/room_specular.ktx2"
       },
-      "description": "Baked reflections of the box: diffuse and specular cubemaps (KTX2)"
+      "description": "Baked reflections of the box: diffuse and specular cubemaps (KTX2)",
+      "name": "reflection_probe",
+      "role": "probe",
+      "type": "object"
     },
     {
+      "default": 1,
+      "description": "Scales the baked light, for artistic correction",
+      "max": 4.0,
+      "min": 0.0,
       "name": "probe_intensity",
       "role": "probe",
-      "type": "number",
-      "min": 0.0,
-      "max": 4.0,
-      "default": 1,
-      "description": "Scales the baked light, for artistic correction"
+      "type": "number"
     },
     {
-      "name": "probe_falloff",
-      "role": "probe",
-      "type": "vector",
-      "len": 3,
-      "min": 0.0,
-      "max": 1.0,
       "default": [
         0.1,
         0.1,
         0.1
       ],
-      "description": "Blend into neighbouring probes over this part of the box (0.1 at doorways)"
+      "description": "Blend into neighbouring probes over this part of the box (0.1 at doorways)",
+      "len": 3,
+      "max": 1.0,
+      "min": 0.0,
+      "name": "probe_falloff",
+      "role": "probe",
+      "type": "vector"
     },
     {
+      "default": "candle",
+      "description": "Flicker with the lamp's glow: candle wavers, fluorescent stutters, pulse breathes, off_on drops out now and then",
       "name": "flicker",
-      "role": "light",
-      "type": "choice",
       "options": [
         "candle",
         "fluorescent",
         "pulse",
         "off_on"
       ],
-      "default": "candle",
-      "description": "Flicker with the lamp's glow: candle wavers, fluorescent stutters, pulse breathes, off_on drops out now and then"
+      "role": "light",
+      "type": "choice"
     },
     {
+      "default": true,
+      "description": "Scatters in fog volumes: light shafts while it casts shadows (keep to a few per room)",
       "name": "volumetric",
       "role": "light",
-      "type": "yes_no",
-      "default": true,
-      "description": "Scatters in fog volumes: light shafts while it casts shadows (keep to a few per room)"
+      "type": "yes_no"
     },
     {
+      "default": false,
+      "description": "Off: the light baker leaves it out (lights that story events switch off)",
       "name": "bake",
       "role": "light",
-      "type": "yes_no",
-      "default": false,
-      "description": "Off: the light baker leaves it out (lights that story events switch off)"
+      "type": "yes_no"
     },
     {
+      "default": "skies/night.ktx2",
+      "description": "A sky map laid over the game's sky: a .ktx2 cube map exported from a sky project (relative to the .glb); transparent pixels show the game's own sky",
       "name": "sky_texture",
       "role": "level",
-      "type": "text",
-      "default": "skies/night.ktx2",
-      "description": "A sky map laid over the game's sky: a .ktx2 cube map exported from a sky project (relative to the .glb); transparent pixels show the game's own sky"
+      "type": "text"
     },
     {
+      "default": 1000,
+      "description": "Brightness of the sky map in cd/m² (1,000 is white at EV100 9.7)",
+      "max": 5000.0,
+      "min": 0.0,
       "name": "sky_texture_brightness",
       "role": "level",
-      "type": "number",
-      "min": 0.0,
-      "max": 5000.0,
-      "default": 1000,
-      "description": "Brightness of the sky map in cd/m² (1,000 is white at EV100 9.7)"
+      "type": "number"
     },
     {
+      "default": "smooth",
+      "description": "How the sky map is sampled: smooth (linear) or pixel (nearest); match the sky export's sampling",
       "name": "sky_texture_filter",
-      "role": "level",
-      "type": "choice",
       "options": [
         "smooth",
         "pixel"
       ],
-      "default": "smooth",
-      "description": "How the sky map is sampled: smooth (linear) or pixel (nearest); match the sky export's sampling"
+      "role": "level",
+      "type": "choice"
     },
     {
+      "default": "player",
+      "description": "Where the player, an enemy or the companion starts, standing on the floor; −Z is the view direction",
       "name": "spawn",
-      "role": "gameplay",
-      "type": "choice",
       "options": [
         "player",
-        "enemy"
+        "enemy",
+        "companion"
       ],
-      "default": "player",
-      "description": "Where the player or one enemy starts, standing on the floor; −Z is the view direction"
+      "role": "gameplay",
+      "type": "choice"
     },
     {
+      "default": true,
+      "description": "A loose physics prop the player pushes, grabs and throws (absent: fixed in place)",
+      "name": "dynamic",
+      "role": "physics",
+      "type": "yes_no"
+    },
+    {
+      "default": 5,
+      "description": "Mass of a loose physics prop in kg, with dynamic (default 5); heavy props are dragged, not carried",
+      "max": 200.0,
+      "min": 0.1,
+      "name": "mass",
+      "role": "physics",
+      "type": "number"
+    },
+    {
+      "default": "hand_r",
+      "description": "A socket where the game hangs a weapon or prop (hand_r, hand_l, back, hip_r, hip_l); −Z points forward",
       "name": "socket",
       "role": "character",
-      "type": "text",
-      "default": "hand_r",
-      "description": "A socket where the game hangs a weapon or prop (hand_r, hand_l, back, hip_r, hip_l); −Z points forward"
+      "type": "text"
     },
     {
+      "default": true,
+      "description": "Where a hand holds this weapon or prop; export with the origin at it to fit a socket",
       "name": "grip",
       "role": "character",
-      "type": "yes_no",
-      "default": true,
-      "description": "Where a hand holds this weapon or prop; export with the origin at it to fit a socket"
+      "type": "yes_no"
     },
     {
+      "default": "outfit",
+      "description": "The slot this part belongs to (outfit, right_hand, ...); one variant per slot is worn",
       "name": "slot",
       "role": "outfit",
-      "type": "text",
-      "default": "outfit",
-      "description": "The slot this part belongs to (outfit, right_hand, ...); one variant per slot is worn"
+      "type": "text"
     },
     {
+      "default": "jacket",
+      "description": "The variant of its slot this part belongs to (jacket, pistol, ...)",
       "name": "variant",
       "role": "outfit",
-      "type": "text",
-      "default": "jacket",
-      "description": "The variant of its slot this part belongs to (jacket, pistol, ...)"
+      "type": "text"
     },
     {
-      "name": "hides",
-      "role": "outfit",
-      "type": "text_list",
       "default": [
         "Chest part"
       ],
-      "description": "Names of body parts hidden while this variant is worn"
+      "description": "Names of body parts hidden while this variant is worn",
+      "name": "hides",
+      "role": "outfit",
+      "type": "text_list"
     },
     {
+      "default": true,
+      "description": "A camera the game looks through for scripted moments: −Z forward, +Y up; View › Look through",
       "name": "camera",
       "role": "camera",
-      "type": "yes_no",
-      "default": true,
-      "description": "A camera the game looks through for scripted moments: −Z forward, +Y up; View › Look through"
+      "type": "yes_no"
     },
     {
+      "default": 70,
+      "description": "The camera's vertical field of view in degrees (Bevy's PerspectiveProjection::fov)",
+      "max": 170.0,
+      "min": 5.0,
       "name": "fov",
       "role": "camera",
-      "type": "number",
-      "min": 5.0,
-      "max": 170.0,
-      "default": 70,
-      "description": "The camera's vertical field of view in degrees (Bevy's PerspectiveProjection::fov)"
+      "type": "number"
     },
     {
+      "default": 0.05,
+      "description": "The camera's near plane in metres: closer things are cut off",
+      "max": 1.0,
+      "min": 0.001,
       "name": "near",
       "role": "camera",
-      "type": "number",
-      "min": 0.001,
-      "max": 1.0,
-      "default": 0.05,
-      "description": "The camera's near plane in metres: closer things are cut off"
+      "type": "number"
     },
     {
+      "default": "show",
+      "description": "Whether the character's own camera shows this part and what is below it (default: hides the head)",
       "name": "first_person",
-      "role": "first_person",
-      "type": "choice",
       "options": [
         "hide",
         "show"
       ],
-      "default": "show",
-      "description": "Whether the character's own camera shows this part and what is below it (default: hides the head)"
+      "role": "first_person",
+      "type": "choice"
     }
-  ]
+  ],
+  "version": 1
 }

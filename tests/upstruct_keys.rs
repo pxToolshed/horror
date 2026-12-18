@@ -62,6 +62,9 @@ const READ: &[&str] = &[
     "sky_texture_filter",
     // Spawn points (`player/spawn.rs`, `npc/spawn.rs`).
     "spawn",
+    // Physics props (`models/hints.rs`, `props.rs`).
+    "dynamic",
+    "mass",
 ];
 
 /// Keys of the editor's list that the game does not read yet (see CLAUDE.md).
@@ -81,10 +84,7 @@ const IGNORED: &[&str] = &[
 /// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in
 /// pxToolshed/upstruct (the `editor-sync` skill opens it); once the editor offers the key, the
 /// test below asks to move it to [`READ`].
-const EXPECTED_FROM_EDITOR: &[&str] = &[
-    // Physics props (`models/hints.rs`, `props.rs`).
-    "dynamic", "mass",
-];
+const EXPECTED_FROM_EDITOR: &[&str] = &[];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:
 /// collision hints, a light's shadow switch, the texel density and the level lighting.

@@ -62,7 +62,11 @@ game uses (ask, or read its docs) and set them first.
 - **Gameplay markers** are point markers standing on the floor, facing
   along their −Z (rotate about Y to aim them): `{"spawn": "player"}` where
   the player starts (one per level), `{"spawn": "enemy"}` where one enemy
-  starts (one marker per enemy).
+  starts (one marker per enemy), `{"spawn": "companion"}` where a friendly
+  companion starts.
+- **Loose props** the player can push, grab and throw get
+  `{"dynamic": true}` and optionally `"mass"` in kg (default 5) on their
+  part or group, with `hull` or `box` collision (`collision` topic).
 - **Enemies need room to walk.** Games often build a navigation mesh
   from the level's static collision: floors with collision `none` are not
   walkable for enemies, and narrow gaps, low ceilings and high steps
