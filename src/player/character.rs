@@ -4,8 +4,9 @@
 //! - The model faces +Z in upstruct; it is turned half around so it faces the game's -Z.
 //! - First person: the body follows the look direction and the camera sits at its eye height,
 //!   just in front of the chest (the body is shifted back a little; the camera itself stays
-//!   above the capsule centre, so it never pokes into walls). Head and neck are hidden, so the
-//!   camera does not look out through them; looking down shows belly, legs and slippers.
+//!   above the capsule centre, so it never pokes into walls). Parts marked `"first_person":
+//!   "hide"` in upstruct (head and neck) are hidden, so the camera does not look out through
+//!   them; looking down shows hands, belly, legs and boots.
 //! - Shoulder: the body always faces the camera's look direction, like in first person; walking
 //!   sideways or backwards slides the Walk clip until there are strafe animations.
 //! - Isometric: the body turns smoothly towards the walking direction and keeps facing that way
@@ -19,29 +20,31 @@ use std::f32::consts::PI;
 use std::time::Duration;
 
 use avian3d::prelude::*;
-use bevy::gltf::Gltf;
+use bevy::gltf::{Gltf, GltfExtras};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use bevy_enhanced_input::prelude::*;
+use serde::Deserialize;
 
 use super::input::Crouch;
 use super::view::ViewMode;
 use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
 
 /// The character's glTF file, relative to `assets/`.
-const MODEL_PATH: &str = "characters/old_man.glb";
+const MODEL_PATH: &str = "characters/henry.glb";
 const IDLE_CLIP: &str = "Idle";
 const WALK_CLIP: &str = "Walk";
-/// Nodes whose meshes are hidden in first person (with everything below them): the head bone
-/// and the neck, which would otherwise sit right in front of the camera.
-const HIDDEN_IN_FIRST_PERSON: [&str; 2] = ["Head", "Neck part"];
+/// Nodes hidden in first person (with everything below them) when the model marks nothing with
+/// `first_person`: they would otherwise sit right in front of the camera.
+const FALLBACK_HIDDEN_IN_FIRST_PERSON: [&str; 2] = ["Head", "Neck"];
 
-/// Eye height of the model above its soles (measured in upstruct). The first-person camera
-/// sits at this height.
-pub(super) const MODEL_EYE_HEIGHT: f32 = 1.46;
+/// Eye height of the model above its soles: the height of its `eye` camera marker in upstruct.
+/// The first-person camera sits at this height.
+pub(super) const MODEL_EYE_HEIGHT: f32 = 1.685;
 /// First person: how far the body sits behind the camera, so the camera is just in front of
-/// the chest and looking down shows the body.
-const FIRST_PERSON_BODY_SHIFT: f32 = 0.2;
+/// the chest and looking down shows the body. The `eye` marker's distance in front of the
+/// model's origin.
+const FIRST_PERSON_BODY_SHIFT: f32 = 0.19;
 /// How far the body sinks while crouching (on top of the capsule sinking), until there is a
 /// crouch animation.
 pub(super) const CROUCH_MODEL_DROP: f32 = 0.15;
@@ -65,7 +68,7 @@ const HEIGHT_SMOOTHING: f32 = 10.0;
 pub(super) fn plugin(app: &mut App) {
     app.add_observer(spawn_model).add_systems(
         Update,
-        (pose_model, hide_head_in_first_person, play_locomotion),
+        (pose_model, hide_parts_in_first_person, play_locomotion),
     );
 }
 
@@ -85,10 +88,33 @@ pub struct PlayerModel {
 #[reflect(Component)]
 pub(super) struct ModelReady;
 
-/// A mesh of the character's head or neck (hidden in first person).
+/// A mesh of the character that is hidden in first person (head and neck).
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
-struct HeadPart;
+struct HiddenInFirstPerson;
+
+/// The `first_person` key of a node: whether it and everything below it shows in first person.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum FirstPerson {
+    Show,
+    Hide,
+}
+
+#[derive(Deserialize)]
+struct FirstPersonExtras {
+    first_person: Option<FirstPerson>,
+}
+
+fn parse_first_person(json: &str) -> Option<FirstPerson> {
+    match serde_json::from_str::<FirstPersonExtras>(json) {
+        Ok(extras) => extras.first_person,
+        Err(error) => {
+            warn!("{MODEL_PATH}: unreadable first_person extras ({error}): {json}");
+            None
+        }
+    }
+}
 
 /// On the model's `AnimationPlayer`: the two clips and which one is playing.
 #[derive(Component, Reflect, Clone)]
@@ -129,7 +155,7 @@ fn spawn_model(add: On<Add<Player>>, mut commands: Commands, asset_server: Res<A
 }
 
 /// Runs once the scene has spawned (also after a hot reload): hooks up the animations and
-/// marks head and neck.
+/// marks the parts hidden in first person.
 fn setup_model(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
@@ -137,6 +163,7 @@ fn setup_model(
     children: Query<&Children>,
     names: Query<&Name>,
     meshes: Query<(), With<Mesh3d>>,
+    extras: Query<&GltfExtras>,
     animation_players: Query<(), With<AnimationPlayer>>,
     gltf: Res<CharacterGltf>,
     gltfs: Res<Assets<Gltf>>,
@@ -147,21 +174,39 @@ fn setup_model(
         commands.entity(parent.parent()).insert(ModelReady);
     }
 
-    for hidden in HIDDEN_IN_FIRST_PERSON {
-        let Some(node) = children
-            .iter_descendants(scene)
-            .find(|entity| names.get(*entity).is_ok_and(|name| name.as_str() == hidden))
-        else {
-            warn!("{MODEL_PATH}: no '{hidden}' node; it stays visible in first person");
-            continue;
-        };
-        for part in std::iter::once(node).chain(children.iter_descendants(node)) {
-            if meshes.contains(part) {
-                commands.entity(part).insert(HeadPart);
-            }
+    let first_person_key = |entity: Entity| {
+        extras
+            .get(entity)
+            .ok()
+            .and_then(|extras| parse_first_person(&extras.value))
+    };
+    let marked = children
+        .iter_descendants(scene)
+        .any(|entity| first_person_key(entity) == Some(FirstPerson::Hide));
+    if !marked {
+        warn!("{MODEL_PATH}: nothing marked \"first_person\": \"hide\"; hiding head and neck");
+    }
+    // Bending parts are skinned meshes next to the skeleton rather than below their bone, so each
+    // carries its own key. The nearest key on the way up to the scene decides.
+    let hidden = |mesh: Entity| {
+        let mut path = std::iter::once(mesh)
+            .chain(parents.iter_ancestors(mesh))
+            .take_while(|entity| *entity != scene);
+        if marked {
+            path.find_map(first_person_key) == Some(FirstPerson::Hide)
+        } else {
+            path.any(|entity| {
+                names
+                    .get(entity)
+                    .is_ok_and(|name| FALLBACK_HIDDEN_IN_FIRST_PERSON.contains(&name.as_str()))
+            })
+        }
+    };
+    for part in children.iter_descendants(scene) {
+        if meshes.contains(part) && hidden(part) {
+            commands.entity(part).insert(HiddenInFirstPerson);
         }
     }
-
     let Some(player) = children
         .iter_descendants(scene)
         .find(|entity| animation_players.contains(*entity))
@@ -242,16 +287,16 @@ fn turn_towards(from: f32, to: f32, smoothing: f32, dt: f32) -> f32 {
     from + difference * (1.0 - (-smoothing * dt).exp())
 }
 
-fn hide_head_in_first_person(
+fn hide_parts_in_first_person(
     mode: Res<ViewMode>,
-    mut heads: Query<&mut Visibility, With<HeadPart>>,
+    mut parts: Query<&mut Visibility, With<HiddenInFirstPerson>>,
 ) {
     let visibility = match *mode {
         ViewMode::FirstPerson => Visibility::Hidden,
         ViewMode::Shoulder | ViewMode::Isometric => Visibility::Inherited,
     };
-    for mut head in &mut heads {
-        head.set_if_neq(visibility);
+    for mut part in &mut parts {
+        part.set_if_neq(visibility);
     }
 }
 
@@ -291,6 +336,19 @@ fn play_locomotion(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_first_person_key() {
+        assert_eq!(
+            parse_first_person(r#"{"first_person":"hide","region":"torso"}"#),
+            Some(FirstPerson::Hide)
+        );
+        assert_eq!(
+            parse_first_person(r#"{"first_person":"show"}"#),
+            Some(FirstPerson::Show)
+        );
+        assert_eq!(parse_first_person(r#"{"region":"torso"}"#), None);
+    }
 
     #[test]
     fn turns_the_short_way_round() {

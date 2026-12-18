@@ -42,8 +42,8 @@ marker. If the level is missing, a plain floor stands in.
 
 ## The player character
 
-`assets/characters/old_man.glb` is the player's body, exported from the upstruct project
-`old-man.upstruct` (character `Orbit95`, clips `Idle` and `Walk`). It plays Idle while standing
+`assets/characters/henry.glb` is the player's body, exported from the upstruct project
+`henry.upstruct` (character `Henry`, clips `Idle` and `Walk`). It plays Idle while standing
 and Walk while moving (crossfade 0.2 s, faster the faster the player moves). In first person the
 head is hidden and the camera sits at the model's eye height; looking down shows the body. In the
 iso view the body turns towards the walking direction. Exporting the file again updates the

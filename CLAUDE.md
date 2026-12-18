@@ -126,7 +126,8 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   A loose physics prop without a hint of its own gets a convex hull.
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"spawn": "companion"`, `"dynamic": true` with optional `"mass"`
-  (kg), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
+  (kg), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
+  a bone's key does not reach its skinned parts), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
   `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
   `tests/upstruct_keys.rs`.
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
