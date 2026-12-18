@@ -123,6 +123,31 @@ pub(super) struct NavProjection<'w, 's> {
 }
 
 impl NavProjection<'_, '_> {
+    /// Whether an agent at `from` can walk to `to`. Places at about the same height count as
+    /// reachable without looking for a path (walls in between are the caller's business), so
+    /// this only costs something near steps, furniture tops and other floors. Also true when
+    /// `from` is off the navmesh: then nothing can be said.
+    pub fn reachable(&self, from: Vec3, to: Vec3) -> bool {
+        let Some(archipelago) = self
+            .nav
+            .as_ref()
+            .and_then(|nav| self.archipelagos.get(nav.archipelago).ok())
+        else {
+            return true;
+        };
+        let distance = sample_distance();
+        let Ok(start) = archipelago.sample_point(from, &distance) else {
+            return true;
+        };
+        let Ok(end) = archipelago.sample_point(to, &distance) else {
+            return false;
+        };
+        (start.point().y - end.point().y).abs() <= WALKABLE_CLIMB
+            || archipelago
+                .find_path(&start, &end, &Default::default(), Default::default())
+                .is_ok()
+    }
+
     /// The navmesh point nearest to `point` (searched a little above and below it, as for an
     /// agent's body centre), or `None` without a navmesh or when nothing is near.
     pub fn project(&self, point: Vec3) -> Option<Vec3> {
