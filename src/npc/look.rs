@@ -13,6 +13,8 @@ use bevy::app::AnimationSystems;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
+use super::detail::Detail;
+
 /// How fast the look is blended in and out (share per second, higher = faster).
 const BLEND_SPEED: f32 = 4.0;
 
@@ -112,13 +114,17 @@ fn approach_angle(from: f32, to: f32, step: f32) -> f32 {
 
 fn turn_rigs(
     time: Res<Time>,
-    mut npcs: Query<(&LookTarget, &mut LookRig)>,
+    mut npcs: Query<(&LookTarget, &mut LookRig, &Detail)>,
     parents: Query<&ChildOf>,
     globals: Query<&GlobalTransform>,
     mut transforms: Query<&mut Transform>,
 ) {
     let dt = time.delta_secs();
-    for (target, mut rig) in &mut npcs {
+    for (target, mut rig, detail) in &mut npcs {
+        // Away from the player the head rests (see `detail`).
+        if !detail.is_near() {
+            continue;
+        }
         let goal_weight = if target.0.is_some() { 1.0 } else { 0.0 };
         rig.weight += (goal_weight - rig.weight).clamp(-BLEND_SPEED * dt, BLEND_SPEED * dt);
         if rig.weight <= 0.0 {

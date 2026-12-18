@@ -19,6 +19,7 @@ use bevy::prelude::*;
 use bevy_yoetz::prelude::*;
 
 use super::super::brain::{LastScores, past_limit, record_decision};
+use super::super::detail::Detail;
 use super::super::look::LookTarget;
 use super::super::motion::{DodgeRequest, Facing, MoveGoal, Steering};
 use super::super::navigation::NavProjection;
@@ -134,13 +135,18 @@ fn suggest(
             &mut CompanionSlot,
             Option<&ThreatMemory>,
             &mut LastScores,
+            &Detail,
         ),
         With<Companion>,
     >,
 ) {
     let now = time.elapsed_secs();
     let player = player.single().ok();
-    for (transform, mut advisor, mut slot, memory, mut last) in &mut companions {
+    for (transform, mut advisor, mut slot, memory, mut last, detail) in &mut companions {
+        // Between decisions the last one keeps running (see `npc::detail`).
+        if !detail.thinks() {
+            continue;
+        }
         let centre = transform.translation();
         advisor.suggest(0.0, CompanionBehavior::Idle);
         let mut scores = vec![("Idle".to_owned(), Some(0.0))];

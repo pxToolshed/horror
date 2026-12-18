@@ -6,6 +6,7 @@ use bevy_tnua::builtins::{TnuaBuiltinDashConfig, TnuaBuiltinWalkConfig};
 use serde::{Deserialize, Serialize};
 
 use super::super::body::NpcSchemeConfig;
+use super::super::detail::DetailRanges;
 use super::super::perception::Perception;
 use super::super::settings::NpcSettings;
 use super::brain::StalkerBehavior;
@@ -52,6 +53,8 @@ pub struct StalkerSettings {
     pub dodge_distance: f32,
     /// Speed of a dodge step (m/s).
     pub dodge_speed: f32,
+    /// How much of it runs by its distance from the player (see `npc/detail.rs`).
+    pub detail: DetailRanges,
 }
 
 impl Default for StalkerSettings {
@@ -72,6 +75,7 @@ impl Default for StalkerSettings {
             reaction_time: 0.2,
             dodge_distance: 1.5,
             dodge_speed: 7.0,
+            detail: DetailRanges::default(),
         }
     }
 }
@@ -123,6 +127,10 @@ impl NpcSettings for StalkerSettings {
 
     fn consistency_bonus(&self) -> f32 {
         self.consistency_bonus
+    }
+
+    fn detail(&self) -> DetailRanges {
+        self.detail
     }
 }
 

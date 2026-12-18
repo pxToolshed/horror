@@ -68,3 +68,10 @@ NPCs move on a navmesh that is built from the level's static colliders when the 
 a level needs nothing else for them. F5 in dev builds edits the tuning values and spawns NPCs
 without a marker.
 
+A level can hold many NPCs: far from the player they cost little. Up to 25 m everything runs;
+farther away an NPC decides only 4 times a second and its animation pauses; beyond 50 m it
+sleeps, frozen where it is, until the player comes back. Models fade out from about 55 m to
+60 m. Each kind sets these distances in its settings file (`detail`); Motte never sleeps. Only
+a few NPCs light up the scene with their own lights at once (the quality preset sets how many:
+Motte first, then the nearest in view); the others still glow.
+

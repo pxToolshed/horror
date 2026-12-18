@@ -13,6 +13,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 
 use super::Npc;
+use super::detail::Detail;
 use crate::props::Prop;
 
 pub(super) fn plugin(app: &mut App) {
@@ -138,6 +139,7 @@ fn notice_threats(
             Entity,
             &GlobalTransform,
             &Perception,
+            &Detail,
             Option<&mut ThreatMemory>,
         ),
         With<Npc>,
@@ -145,7 +147,11 @@ fn notice_threats(
     props: Query<(Entity, &GlobalTransform, &LinearVelocity), With<Prop>>,
 ) {
     let now = time.elapsed_secs();
-    for (npc, transform, settings, memory) in &mut npcs {
+    for (npc, transform, settings, detail, memory) in &mut npcs {
+        // Threats only matter up close (see `detail`).
+        if !detail.is_near() {
+            continue;
+        }
         let centre = transform.translation();
         let forward = transform.forward().as_vec3();
         let mut next = Vec::new();

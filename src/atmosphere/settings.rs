@@ -43,6 +43,7 @@
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //!     decals: (max_runtime: 64),
+//!     npc_lights: (max_lit: 6, fade_time: 0.3),
 //!     post: (enabled: true, blend_secs: 2.0, grading: (...), vignette: (...),
 //!         chromatic_aberration: 0.003, film_grain: (...), shock: (...)), // see `PostSettings`
 //! )
@@ -136,6 +137,8 @@ pub struct RenderSettings {
     pub particles: ParticleSettings,
     /// Budget for decals spawned at runtime.
     pub decals: DecalSettings,
+    /// How many NPCs light up their surroundings at the same time.
+    pub npc_lights: NpcLightSettings,
     /// Final image treatment: grading, vignette, colour fringes, grain, shock.
     pub post: PostSettings,
 }
@@ -162,6 +165,7 @@ impl Default for RenderSettings {
             sky: SkySettings::default(),
             particles: ParticleSettings::default(),
             decals: DecalSettings::default(),
+            npc_lights: NpcLightSettings::default(),
             post: PostSettings::default(),
         }
     }
@@ -426,6 +430,27 @@ pub struct DecalSettings {
 impl Default for DecalSettings {
     fn default() -> Self {
         Self { max_runtime: 64 }
+    }
+}
+
+/// Budget for the lights NPCs carry (an eye, a lamp): see `npc/lights.rs`.
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct NpcLightSettings {
+    /// Most NPCs whose lights are on at the same time: the companion first, then the nearest
+    /// ones in view. The others still glow through their materials but light nothing. Set by
+    /// the quality preset unless `quality` is `Custom`.
+    pub max_lit: usize,
+    /// Time an NPC's lights take to fade in or out (s).
+    pub fade_time: f32,
+}
+
+impl Default for NpcLightSettings {
+    fn default() -> Self {
+        Self {
+            max_lit: 6,
+            fade_time: 0.3,
+        }
     }
 }
 

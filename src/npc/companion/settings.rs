@@ -6,6 +6,7 @@ use bevy_tnua::builtins::{TnuaBuiltinDashConfig, TnuaBuiltinWalkConfig};
 use serde::{Deserialize, Serialize};
 
 use super::super::body::NpcSchemeConfig;
+use super::super::detail::DetailRanges;
 use super::super::perception::Perception;
 use super::super::settings::NpcSettings;
 use super::brain::CompanionBehavior;
@@ -74,6 +75,8 @@ pub struct CompanionSettings {
     pub dodge_distance: f32,
     /// Speed of a dodge (m/s).
     pub dodge_speed: f32,
+    /// How much of it runs by its distance from the player (see `npc/detail.rs`).
+    pub detail: DetailRanges,
 }
 
 impl Default for CompanionSettings {
@@ -105,6 +108,11 @@ impl Default for CompanionSettings {
             reaction_time: 0.15,
             dodge_distance: 1.0,
             dodge_speed: 6.0,
+            // Always close to the player (it is put back when lost), so it never sleeps.
+            detail: DetailRanges {
+                sleep_distance: None,
+                ..DetailRanges::default()
+            },
         }
     }
 }
@@ -165,6 +173,10 @@ impl NpcSettings for CompanionSettings {
 
     fn consistency_bonus(&self) -> f32 {
         self.consistency_bonus
+    }
+
+    fn detail(&self) -> DetailRanges {
+        self.detail
     }
 }
 

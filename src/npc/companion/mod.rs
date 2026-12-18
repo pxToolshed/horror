@@ -18,6 +18,7 @@ use bevy::prelude::*;
 use bevy_yoetz::prelude::*;
 
 use super::body::{BodySpec, NpcBody, NpcSchemeConfig, spawn_body};
+use super::lights::KeepsLight;
 use super::model::NpcModel;
 use super::navigation::NavWorld;
 use super::settings::{NpcSettings, settings_plugin};
@@ -58,7 +59,7 @@ pub(super) fn plugin(app: &mut App) {
 /// Motte, the friendly robot that follows the player.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
-#[require(CompanionSlot, brain::Glance, regroup::Unseen)]
+#[require(CompanionSlot, brain::Glance, regroup::Unseen, KeepsLight)]
 pub struct Companion;
 
 fn spawn_companion(

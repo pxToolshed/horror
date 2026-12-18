@@ -19,6 +19,7 @@ use bevy::prelude::*;
 use bevy_yoetz::prelude::*;
 
 use super::super::brain::{LastScores, past_limit, record_decision};
+use super::super::detail::Detail;
 use super::super::motion::{DodgeRequest, Facing, MoveGoal, Steering};
 use super::super::perception::{ThreatMemory, dodge_direction};
 use super::Stalker;
@@ -97,13 +98,18 @@ fn suggest(
             &mut YoetzAdvisor<StalkerBehavior>,
             Option<&ThreatMemory>,
             &mut LastScores,
+            &Detail,
         ),
         With<Stalker>,
     >,
 ) {
     let now = time.elapsed_secs();
     let player = player.single().ok();
-    for (transform, mut advisor, memory, mut last) in &mut stalkers {
+    for (transform, mut advisor, memory, mut last, detail) in &mut stalkers {
+        // Between decisions the last one keeps running (see `npc::detail`).
+        if !detail.thinks() {
+            continue;
+        }
         let centre = transform.translation();
         let mut scores = vec![("Idle".to_owned(), Some(0.0))];
         advisor.suggest(0.0, StalkerBehavior::Idle);

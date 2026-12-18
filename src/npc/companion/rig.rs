@@ -14,6 +14,7 @@ use bevy::light::VolumetricLight;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
+use super::super::lights::NpcLight;
 use super::super::look::LookRig;
 use super::super::model::NpcModelReady;
 use super::Companion;
@@ -57,11 +58,9 @@ struct Wheels {
     angle: f32,
 }
 
-/// On the eye's spotlight: its brightness as modelled.
+/// On the eye's spotlight.
 #[derive(Component, Debug, Clone, Copy)]
-struct EyeLight {
-    modelled: f32,
-}
+struct EyeLight;
 
 fn rig_model(
     ready: On<NpcModelReady>,
@@ -102,10 +101,8 @@ fn rig_model(
         angle: 0.0,
     });
     for light in children.iter_descendants(ready.scene) {
-        if let Ok(spot) = spots.get(light) {
-            commands.entity(light).insert(EyeLight {
-                modelled: spot.intensity,
-            });
+        if spots.contains(light) {
+            commands.entity(light).insert(EyeLight);
         }
     }
 }
@@ -131,18 +128,20 @@ fn turn_wheels(
     }
 }
 
-/// Dims the eye's spotlight and keeps it out of the volumetric fog.
+/// Dims the eye's spotlight (the NPC light budget applies the scale) and keeps it out of the
+/// volumetric fog.
 fn dim_eye_light(
     mut commands: Commands,
     settings: Res<CompanionSettings>,
-    mut lights: Query<(Entity, Ref<EyeLight>, &mut SpotLight, Has<VolumetricLight>)>,
+    mut lights: Query<(Entity, &mut NpcLight, Has<VolumetricLight>), With<EyeLight>>,
 ) {
-    for (entity, eye, mut spot, volumetric) in &mut lights {
+    for (entity, mut light, volumetric) in &mut lights {
         if volumetric {
             commands.entity(entity).remove::<VolumetricLight>();
         }
-        if settings.is_changed() || eye.is_added() {
-            spot.intensity = eye.modelled * settings.eye_light.max(0.0);
+        let scale = settings.eye_light.max(0.0);
+        if light.scale != scale {
+            light.scale = scale;
         }
     }
 }

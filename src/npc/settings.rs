@@ -4,7 +4,8 @@
 //! settings resource whenever it is loaded or modified (hot reload in dev builds). Systems only
 //! read the resource, so the AI panel (F5) can override values at runtime; its Save button
 //! writes them back to the file. Whenever the resource changes or an NPC of the kind appears,
-//! the values are written into the NPCs' Tnua config, perception and decision making.
+//! the values are written into the NPCs' Tnua config, perception, detail ranges and decision
+//! making.
 //!
 //! [`settings_plugin`] does all of this for any type implementing [`NpcSettings`].
 
@@ -13,6 +14,7 @@ use std::marker::PhantomData;
 use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::ecs::component::Mutable;
+use bevy::ecs::entity_disabling::Disabled;
 use bevy::prelude::*;
 use bevy_tnua::prelude::*;
 use bevy_yoetz::prelude::*;
@@ -21,6 +23,7 @@ use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use super::body::{NpcScheme, NpcSchemeConfig};
+use super::detail::DetailRanges;
 use super::perception::Perception;
 
 /// The tuning values of one NPC kind.
@@ -53,6 +56,8 @@ pub trait NpcSettings:
     /// Bonus score for the behaviour that is already running, so an NPC does not flicker
     /// between two behaviours at a boundary.
     fn consistency_bonus(&self) -> f32;
+    /// How much of an NPC runs by its distance from the player.
+    fn detail(&self) -> DetailRanges;
 }
 
 /// Loads `S` from its file and applies it to the kind's NPCs.
@@ -117,14 +122,16 @@ fn apply_to_npcs<S: NpcSettings>(
             Ref<S::Kind>,
             &TnuaConfig<NpcScheme>,
             &mut Perception,
+            &mut DetailRanges,
             Option<&mut YoetzAdvisor<S::Behavior>>,
         ),
-        With<S::Kind>,
+        // Sleeping NPCs too: their sleep distance may have changed.
+        (With<S::Kind>, Allow<Disabled>),
     >,
     mut configs: ResMut<Assets<NpcSchemeConfig>>,
 ) {
     let changed = settings.is_changed();
-    for (kind, config, mut perception, advisor) in &mut npcs {
+    for (kind, config, mut perception, mut detail, advisor) in &mut npcs {
         if !changed && !kind.is_added() {
             continue;
         }
@@ -132,6 +139,7 @@ fn apply_to_npcs<S: NpcSettings>(
             *asset = settings.controller_config();
         }
         perception.set_if_neq(settings.perception());
+        detail.set_if_neq(settings.detail());
         if let Some(mut advisor) = advisor {
             advisor.consistency_bonus = settings.consistency_bonus();
         }

@@ -252,8 +252,8 @@ fn reinterpret_as_linear(color: Color) -> Color {
 fn update_shadow_budget(
     settings: Res<RenderSettings>,
     camera: Query<&GlobalTransform, With<Camera3d>>,
-    mut points: Query<(&GlobalTransform, &mut PointLight), With<ShadowCandidate>>,
-    mut spots: Query<(&GlobalTransform, &mut SpotLight), With<ShadowCandidate>>,
+    mut points: Query<(&GlobalTransform, &mut PointLight, &Visibility), With<ShadowCandidate>>,
+    mut spots: Query<(&GlobalTransform, &mut SpotLight, &Visibility), With<ShadowCandidate>>,
     mut directionals: Query<&mut DirectionalLight, With<ShadowCandidate>>,
 ) {
     let Some(camera) = camera.iter().next() else {
@@ -264,20 +264,20 @@ fn update_shadow_budget(
 
     let point_scores: Vec<f32> = points
         .iter()
-        .map(|(t, l)| score(eye, t, l.range, l.shadow_maps_enabled))
+        .map(|(t, l, v)| score(eye, t, l.range, l.shadow_maps_enabled, v))
         .collect();
     let enabled = pick_nearest(&point_scores, shadows.max_point_shadows);
-    for ((_, mut light), on) in points.iter_mut().zip(enabled) {
+    for ((_, mut light, _), on) in points.iter_mut().zip(enabled) {
         set_if_changed!(light.shadow_maps_enabled, on);
         set_if_changed!(light.contact_shadows_enabled, on && shadows.contact_shadows);
     }
 
     let spot_scores: Vec<f32> = spots
         .iter()
-        .map(|(t, l)| score(eye, t, l.range, l.shadow_maps_enabled))
+        .map(|(t, l, v)| score(eye, t, l.range, l.shadow_maps_enabled, v))
         .collect();
     let enabled = pick_nearest(&spot_scores, shadows.max_spot_shadows);
-    for ((_, mut light), on) in spots.iter_mut().zip(enabled) {
+    for ((_, mut light, _), on) in spots.iter_mut().zip(enabled) {
         set_if_changed!(light.shadow_maps_enabled, on);
         set_if_changed!(light.contact_shadows_enabled, on && shadows.contact_shadows);
     }
@@ -288,8 +288,18 @@ fn update_shadow_budget(
     }
 }
 
-/// Lower = more deserving of a shadow: distance from the camera to the light's reach.
-fn score(eye: Vec3, transform: &GlobalTransform, range: f32, currently_on: bool) -> f32 {
+/// Lower = more deserving of a shadow: distance from the camera to the light's reach. A
+/// hidden light (e.g. an NPC light switched off by its budget) gets none.
+fn score(
+    eye: Vec3,
+    transform: &GlobalTransform,
+    range: f32,
+    currently_on: bool,
+    visibility: &Visibility,
+) -> f32 {
+    if *visibility == Visibility::Hidden {
+        return f32::INFINITY;
+    }
     let distance = eye.distance(transform.translation());
     let to_reach = (distance - range).max(0.0);
     // Tie-break by distance so the closest light wins among lights that all reach the camera.
@@ -307,7 +317,7 @@ fn pick_nearest(scores: &[f32], budget: usize) -> Vec<bool> {
     order.sort_by(|&a, &b| scores[a].total_cmp(&scores[b]));
     let mut enabled = vec![false; scores.len()];
     for &index in order.iter().take(budget) {
-        enabled[index] = true;
+        enabled[index] = scores[index].is_finite();
     }
     enabled
 }
@@ -367,8 +377,8 @@ mod tests {
     fn active_shadow_keeps_its_place_unless_clearly_beaten() {
         let at = |z: f32| GlobalTransform::from_xyz(0.0, 0.0, z);
         // Both lights reach the camera; the active one is 1 m farther away but keeps the shadow.
-        let active = score(Vec3::ZERO, &at(4.0), 10.0, true);
-        let newcomer = score(Vec3::ZERO, &at(3.0), 10.0, false);
+        let active = score(Vec3::ZERO, &at(4.0), 10.0, true, &Visibility::Inherited);
+        let newcomer = score(Vec3::ZERO, &at(3.0), 10.0, false, &Visibility::Inherited);
         assert!(active < newcomer);
     }
 

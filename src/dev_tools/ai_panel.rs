@@ -11,6 +11,7 @@
 
 use avian3d::prelude::*;
 use bevy::color::palettes::css;
+use bevy::ecs::entity_disabling::Disabled;
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_inspector_egui::bevy_inspector;
@@ -19,9 +20,9 @@ use bevy_landmass::prelude::*;
 
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
 use crate::npc::{
-    BodyShape, CompanionSettings, CompanionSlot, LastScores, LookTarget, Npc, NpcKind, NpcSettings,
-    Perception, RebuildNavmesh, SpawnNpc, Stalker, StalkerSettings, ThreatMemory,
-    settings_file_path, settings_file_text,
+    BodyShape, CompanionSettings, CompanionSlot, Detail, DetailLevel, LastScores, LightBudget,
+    LookTarget, Npc, NpcKind, NpcSettings, Perception, RebuildNavmesh, SpawnNpc, Stalker,
+    StalkerSettings, ThreatMemory, settings_file_path, settings_file_text,
 };
 use crate::player::{Player, PlayerCamera};
 
@@ -129,6 +130,17 @@ fn ai_panel(world: &mut World) {
                 });
 
                 ui.separator();
+                if !npcs.is_empty() {
+                    let count = |level| npcs.iter().filter(|npc| npc.level == level).count();
+                    ui.label(format!(
+                        "{} NPCs: {} near, {} mid, {} asleep; {} lit",
+                        npcs.len(),
+                        count(DetailLevel::Near),
+                        count(DetailLevel::Mid),
+                        count(DetailLevel::Asleep),
+                        npcs.iter().filter(|npc| npc.lit).count(),
+                    ));
+                }
                 if npcs.is_empty() {
                     ui.label(
                         "No NPCs. Place a \"spawn\": \"enemy\" or \"spawn\": \"companion\" \
@@ -157,7 +169,7 @@ fn ai_panel(world: &mut World) {
     }
     if remove {
         let npcs: Vec<Entity> = world
-            .query_filtered::<Entity, With<Npc>>()
+            .query_filtered::<Entity, (With<Npc>, Allow<Disabled>)>()
             .iter(world)
             .collect();
         for npc in npcs {
@@ -189,6 +201,8 @@ struct NpcReport {
     scores: LastScores,
     path: String,
     threats: usize,
+    level: DetailLevel,
+    lit: bool,
 }
 
 fn npc_reports(world: &mut World) -> Vec<NpcReport> {
@@ -198,13 +212,17 @@ fn npc_reports(world: &mut World) -> Vec<NpcReport> {
             &LastScores,
             Option<&AgentState>,
             Option<&ThreatMemory>,
-        ), With<Npc>>()
+            &Detail,
+            &LightBudget,
+        ), (With<Npc>, Allow<Disabled>)>()
         .iter(world)
-        .map(|(name, scores, state, memory)| NpcReport {
+        .map(|(name, scores, state, memory, detail, light)| NpcReport {
             name: name.map_or_else(|| "NPC".to_owned(), |name| name.to_string()),
             scores: scores.clone(),
             path: state.map_or_else(|| "no navigation".to_owned(), |s| format!("{s:?}")),
             threats: memory.map_or(0, |m| m.threats.len()),
+            level: detail.level,
+            lit: light.lit,
         })
         .collect()
 }
@@ -231,6 +249,12 @@ fn npc_section(ui: &mut egui::Ui, npc: &NpcReport) {
             ui.end_row();
             ui.label("Threats");
             ui.label(npc.threats.to_string());
+            ui.end_row();
+            ui.label("Detail");
+            ui.label(format!("{:?}", npc.level));
+            ui.end_row();
+            ui.label("Lights");
+            ui.label(if npc.lit { "on" } else { "off" });
             ui.end_row();
         });
 }

@@ -85,7 +85,8 @@ interview.
   `.glb` (`level`). A `.glb` in `assets/levels/` that no placement file names is a level of its
   own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker,
   each `"spawn": "enemy"` marker gets a stalker NPC and each `"spawn": "companion"` marker Motte (`npc/`, one
-  settings file per kind: `assets/settings/stalker.ron`, `companion.ron`). `models/collision.rs` builds
+  settings file per kind: `assets/settings/stalker.ron`, `companion.ron`; far NPCs think less
+  and sleep, `npc/detail.rs`; only `npc_lights.max_lit` NPCs keep their lights on, `npc/lights.rs`). `models/collision.rs` builds
   collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`/`none`, export mode
   "Extras (Bevy)"), otherwise for the whole model as the placement file says (default: exact).
   A node with `"dynamic": true` (and `"mass"` in kg) becomes a physics prop (`props.rs`,

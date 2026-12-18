@@ -16,4 +16,10 @@
     reaction_time: 0.2,
     dodge_distance: 1.5,
     dodge_speed: 7.0,
+    detail: (
+        near_distance: 25.0,
+        sleep_distance: Some(50.0),
+        mid_think_rate: 4.0,
+        fade_out_distance: 60.0,
+    ),
 )
