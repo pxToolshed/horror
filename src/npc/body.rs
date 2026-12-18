@@ -1,6 +1,7 @@
-//! The physics body every NPC gets: a capsule that floats above the floor on a Tnua
-//! controller (like the player), a landmass agent for paths, sized per kind.
+//! The physics body every NPC gets: a capsule or a flat cylinder that floats above the floor
+//! on a Tnua controller (like the player), a landmass agent for paths, sized per kind.
 
+use avian3d::parry::shape::SharedShape;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy_landmass::prelude::*;
@@ -21,27 +22,62 @@ pub(super) fn plugin(app: &mut App) {
         .add_plugins(TnuaControllerPlugin::<NpcScheme>::new(FixedUpdate));
 }
 
+/// Shape of a kind's body.
+#[derive(Reflect, Debug, Clone, Copy, PartialEq)]
+pub enum BodyForm {
+    /// A capsule: `half_length` is half its straight part, the round ends add `radius` above
+    /// and below.
+    Capsule,
+    /// An upright cylinder with rounded edges, for bodies wider than they are high:
+    /// `half_length` is half its full height.
+    RoundCylinder {
+        /// Radius of the rounded edges (m), less than the radius and the half length.
+        border: f32,
+    },
+}
+
 /// Dimensions of a kind's body in metres.
 #[derive(Reflect, Debug, Clone, Copy, PartialEq)]
 pub struct NpcBody {
-    /// Capsule radius.
+    pub form: BodyForm,
+    /// Radius of the body.
     pub radius: f32,
-    /// Half the length of the capsule's straight part.
+    /// Half the length of the capsule's straight part, or half the cylinder's height.
     pub half_length: f32,
-    /// Distance from the capsule centre to the floor when standing. Must exceed radius plus
-    /// half length; the gap below the capsule is the highest step the body walks up.
+    /// Distance from the body's centre to the floor when standing. Must exceed the half
+    /// height; the gap below the body is the highest step it walks up.
     pub float_height: f32,
 }
 
 impl NpcBody {
-    /// Highest step the body walks up (m): the gap below the floating capsule.
-    pub const fn climb(&self) -> f32 {
-        self.float_height - self.half_length - self.radius
+    /// Half the body's full height (m).
+    pub const fn half_height(&self) -> f32 {
+        match self.form {
+            BodyForm::Capsule => self.half_length + self.radius,
+            BodyForm::RoundCylinder { .. } => self.half_length,
+        }
     }
 
-    /// Height of the capsule's top above the floor (m).
+    /// Highest step the body walks up (m): the gap below the floating body.
+    pub const fn climb(&self) -> f32 {
+        self.float_height - self.half_height()
+    }
+
+    /// Height of the body's top above the floor (m).
     pub const fn height(&self) -> f32 {
-        self.float_height + self.half_length + self.radius
+        self.float_height + self.half_height()
+    }
+
+    /// The body's collider, centred on the body.
+    fn collider(&self) -> Collider {
+        match self.form {
+            BodyForm::Capsule => Collider::capsule(self.radius, self.half_length * 2.0),
+            BodyForm::RoundCylinder { border } => Collider::from(SharedShape::round_cylinder(
+                self.half_length - border,
+                self.radius - border,
+                border,
+            )),
+        }
     }
 }
 
@@ -90,7 +126,7 @@ pub(super) fn spawn_body(
         Visibility::default(),
         // Physics: a dynamic body that only turns about Y (Tnua turns it).
         RigidBody::Dynamic,
-        Collider::capsule(body.radius, body.half_length * 2.0),
+        body.collider(),
         LockedAxes::new().lock_rotation_x().lock_rotation_z(),
         spec.layers,
         TransformInterpolation,
@@ -126,11 +162,37 @@ mod tests {
     #[test]
     fn climb_is_the_gap_below_the_capsule() {
         let body = NpcBody {
+            form: BodyForm::Capsule,
             radius: 0.3,
             half_length: 0.35,
             float_height: 1.0,
         };
         assert!((body.climb() - 0.35).abs() < 1e-6);
         assert!((body.height() - 1.65).abs() < 1e-6);
+    }
+
+    #[test]
+    fn climb_is_the_gap_below_the_cylinder() {
+        let body = NpcBody {
+            form: BodyForm::RoundCylinder { border: 0.04 },
+            radius: 0.3,
+            half_length: 0.1,
+            float_height: 0.4,
+        };
+        assert!((body.climb() - 0.3).abs() < 1e-6);
+        assert!((body.height() - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn round_cylinder_collider_keeps_the_outer_size() {
+        let body = NpcBody {
+            form: BodyForm::RoundCylinder { border: 0.04 },
+            radius: 0.3,
+            half_length: 0.1,
+            float_height: 0.4,
+        };
+        let aabb = body.collider().aabb(Vec3::ZERO, Quat::IDENTITY);
+        assert!((aabb.max.y - 0.1).abs() < 1e-4);
+        assert!((aabb.max.x - 0.3).abs() < 1e-4);
     }
 }
