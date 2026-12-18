@@ -59,7 +59,7 @@ marker's floor point and looks along the marker's -Z:
 
 - `"spawn": "enemy"`: a stalker. It follows the player at a distance, backs away when the player
   comes too close and sidesteps props thrown at it. Tuning values: `assets/settings/stalker.ron`.
-- `"spawn": "companion"`: MOTTE-07 (`assets/characters/motte_07.glb`), a friendly robot that
+- `"spawn": "companion"`: Motte (`assets/characters/motte.glb`), a friendly robot that
   follows the player a little behind and to the right, catches up when it falls behind and is
   put back behind the player when it gets lost out of sight. It does not collide with the
   player. Tuning values: `assets/settings/companion.ron`.

@@ -1,4 +1,4 @@
-//! MOTTE-07's decisions (utility AI with `bevy-yoetz`) and what it then asks for.
+//! Motte's decisions (utility AI with `bevy-yoetz`) and what it then asks for.
 //!
 //! Its place ([`CompanionSlot`]) is `slot_behind` behind and `slot_side` to the right of the
 //! player, measured along the player's walking direction (the last one while the player
@@ -35,7 +35,7 @@ const DODGE_SCORE: f32 = 100.0;
 const PLAYER_WALKING_SPEED: f32 = 0.5;
 /// It counts as driving above this speed (m/s); slower, it looks at the player.
 const DRIVING_SPEED: f32 = 0.3;
-/// Height of MOTTE-07's eye above the floor (m), measured in upstruct.
+/// Height of Motte's eye above the floor (m), measured in upstruct.
 const EYE_HEIGHT: f32 = 0.38;
 /// While driving, the eye looks at a point this far ahead (m).
 const LOOK_AHEAD: f32 = 3.0;
@@ -50,7 +50,7 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, aim_eye);
 }
 
-/// What MOTTE-07 can do.
+/// What Motte can do.
 #[derive(YoetzSuggestion, Debug, Clone, PartialEq)]
 #[yoetz(key_enum(derive(Debug, Copy)), strategy_structs(derive(Debug)))]
 pub enum CompanionBehavior {
@@ -76,7 +76,7 @@ pub enum CompanionBehavior {
     },
 }
 
-/// Where MOTTE-07 belongs right now.
+/// Where Motte belongs right now.
 #[derive(Component, Reflect, Debug, Clone, Copy, Default)]
 #[reflect(Component)]
 pub struct CompanionSlot {

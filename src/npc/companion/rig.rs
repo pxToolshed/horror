@@ -1,4 +1,4 @@
-//! The moving parts of MOTTE-07's model, found by their node names in upstruct:
+//! The moving parts of Motte's model, found by their node names in upstruct:
 //!
 //! - `Radar` (turns about Y) and `Optik` (tilts about X): the eye turret, a [`LookRig`]
 //! - `Rad_L` and `Rad_R`: the wheels, turned to match the real speed over the floor (the
@@ -49,7 +49,7 @@ fn tune_look_rig(settings: Res<CompanionSettings>, mut rigs: Query<&mut LookRig,
     }
 }
 
-/// On MOTTE-07: its wheel nodes and how far they have turned.
+/// On Motte: its wheel nodes and how far they have turned.
 #[derive(Component, Debug, Clone)]
 struct Wheels {
     nodes: Vec<Entity>,
@@ -82,7 +82,7 @@ fn rig_model(
             .iter_descendants(ready.scene)
             .find(|entity| names.get(*entity).is_ok_and(|name| name.as_str() == wanted));
         if node.is_none() {
-            warn!("MOTTE-07: no '{wanted}' node in the model");
+            warn!("Motte: no '{wanted}' node in the model");
         }
         node
     };

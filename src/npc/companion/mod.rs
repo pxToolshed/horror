@@ -1,4 +1,4 @@
-//! MOTTE-07: a friendly little robot that follows the player.
+//! Motte: a friendly little robot that follows the player.
 //!
 //! It drives to its place a little behind and to the right of the player (along the navmesh),
 //! speeds up when it falls behind and is moved back behind the player when it is far away and
@@ -10,7 +10,7 @@
 //! - `regroup`: moving it back when it got lost
 //! - `settings`: tuning values from `assets/settings/companion.ron`
 //!
-//! The model is `assets/characters/motte_07.glb` (upstruct project `MOTTE-07.upstruct`): idle
+//! The model is `assets/characters/motte.glb` (upstruct project `Motte.upstruct`): idle
 //! clip `Lauschen`, driving clip `Folgen`.
 
 use bevy::prelude::*;
@@ -31,14 +31,14 @@ mod settings;
 pub use brain::CompanionSlot;
 pub use settings::CompanionSettings;
 
-/// MOTTE-07's body: a small capsule around the 0.5 m high model; the gap below it lets it
+/// Motte's body: a small capsule around the 0.5 m high model; the gap below it lets it
 /// drive up low steps.
 pub(super) const BODY: NpcBody = NpcBody {
     radius: 0.24,
     half_length: 0.02,
     float_height: 0.5,
 };
-const MODEL_PATH: &str = "characters/motte_07.glb";
+const MODEL_PATH: &str = "characters/motte.glb";
 const IDLE_CLIP: &str = "Lauschen";
 const MOVING_CLIP: &str = "Folgen";
 
@@ -54,7 +54,7 @@ pub(super) fn plugin(app: &mut App) {
         .add_observer(spawn_companion);
 }
 
-/// MOTTE-07, the friendly robot that follows the player.
+/// Motte, the friendly robot that follows the player.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 #[require(CompanionSlot, brain::Glance, regroup::Unseen)]
@@ -82,7 +82,7 @@ fn spawn_companion(
         nav.as_deref(),
     );
     commands.entity(npc).insert((
-        Name::new("MOTTE-07"),
+        Name::new("Motte"),
         Companion,
         YoetzAdvisor::<brain::CompanionBehavior>::new(settings.consistency_bonus),
         NpcModel {
