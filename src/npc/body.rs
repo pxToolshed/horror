@@ -191,7 +191,7 @@ mod tests {
             half_length: 0.1,
             float_height: 0.4,
         };
-        let aabb = body.collider().aabb(Vec3::ZERO, Quat::IDENTITY);
+        let aabb = body.collider().aabb(Vec3::ZERO, Quat::IDENTITY, 0.0);
         assert!((aabb.max.y - 0.1).abs() < 1e-4);
         assert!((aabb.max.x - 0.3).abs() < 1e-4);
     }
