@@ -23,12 +23,10 @@ use avian3d::prelude::*;
 use bevy::gltf::{Gltf, GltfExtras};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
-use bevy_enhanced_input::prelude::*;
 use serde::Deserialize;
 
-use super::input::Crouch;
 use super::view::ViewMode;
-use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
+use super::{CROUCH_OFFSET, Crouching, FLOAT_HEIGHT, LookAngles, Player};
 
 /// The character's glTF file, relative to `assets/`.
 const MODEL_PATH: &str = "characters/henry.glb";
@@ -45,9 +43,10 @@ pub(super) const MODEL_EYE_HEIGHT: f32 = 1.685;
 /// the chest and looking down shows the body. The `eye` marker's distance in front of the
 /// model's origin.
 const FIRST_PERSON_BODY_SHIFT: f32 = 0.19;
-/// How far the body sinks while crouching (on top of the capsule sinking), until there is a
-/// crouch animation.
-pub(super) const CROUCH_MODEL_DROP: f32 = 0.15;
+/// Eye height above the ground while crouching: a little below the top of the crouched capsule.
+const CROUCHED_EYE_HEIGHT: f32 = 1.25;
+/// How far the body sinks into the ground while crouching, until there is a crouch animation.
+pub(super) const CROUCH_MODEL_DROP: f32 = MODEL_EYE_HEIGHT - CROUCHED_EYE_HEIGHT;
 
 /// Crossfade between Idle and Walk.
 const CROSSFADE: Duration = Duration::from_millis(200);
@@ -243,11 +242,10 @@ fn setup_model(
 fn pose_model(
     time: Res<Time>,
     mode: Res<ViewMode>,
-    player: Single<(&LookAngles, &LinearVelocity), With<Player>>,
-    crouch: Single<&Action<Crouch>>,
+    player: Single<(&LookAngles, &LinearVelocity, &Crouching), With<Player>>,
     model: Single<(&mut PlayerModel, &mut Transform)>,
 ) {
-    let (look, velocity) = player.into_inner();
+    let (look, velocity, crouching) = player.into_inner();
     let (mut model, mut transform) = model.into_inner();
     let dt = time.delta_secs();
 
@@ -262,7 +260,7 @@ fn pose_model(
         }
     }
 
-    let feet_target = if ***crouch {
+    let feet_target = if crouching.0 {
         FLOAT_HEIGHT + CROUCH_OFFSET + CROUCH_MODEL_DROP
     } else {
         FLOAT_HEIGHT
@@ -335,7 +333,18 @@ fn play_locomotion(
 
 #[cfg(test)]
 mod tests {
+    use super::super::{CAPSULE_HALF_LENGTH, CAPSULE_RADIUS, CROUCHED_CAPSULE_HALF_LENGTH};
     use super::*;
+
+    /// Otherwise the camera could look into a ceiling the capsule fits under.
+    #[test]
+    fn eyes_are_inside_the_capsule() {
+        let standing_top = FLOAT_HEIGHT + CAPSULE_HALF_LENGTH + CAPSULE_RADIUS;
+        let crouched_top =
+            FLOAT_HEIGHT + CROUCH_OFFSET + CROUCHED_CAPSULE_HALF_LENGTH + CAPSULE_RADIUS;
+        assert!(standing_top - MODEL_EYE_HEIGHT > 0.09);
+        assert!(crouched_top - CROUCHED_EYE_HEIGHT > 0.09);
+    }
 
     #[test]
     fn reads_the_first_person_key() {

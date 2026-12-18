@@ -53,11 +53,17 @@ pub use view_settings::{StartView, ViewSettings};
 // Body dimensions in metres. The capsule floats above the ground (Tnua's approach), so
 // small steps are climbed automatically.
 const CAPSULE_RADIUS: f32 = 0.3;
-const CAPSULE_HALF_LENGTH: f32 = 0.35;
-/// Distance from capsule centre to ground when standing. Must exceed radius + half length.
-pub(super) const FLOAT_HEIGHT: f32 = 1.0;
-/// How far the capsule sinks when crouching.
-const CROUCH_OFFSET: f32 = -0.3;
+/// Half the straight part when standing: the top is 1.8 m above the ground, so the eyes
+/// (`character::MODEL_EYE_HEIGHT`) are inside with a little headroom.
+const CAPSULE_HALF_LENGTH: f32 = 0.425;
+/// Half the straight part when crouching: the top is 1.35 m above the ground.
+const CROUCHED_CAPSULE_HALF_LENGTH: f32 = 0.2;
+/// Distance from capsule centre to ground when standing. Must exceed radius + half length; the
+/// gap below the capsule (0.35 m) is the highest step the player walks up.
+pub(super) const FLOAT_HEIGHT: f32 = 1.075;
+/// How far the capsule centre sinks when crouching: as much as the capsule gets shorter, so the
+/// gap below it stays the same.
+const CROUCH_OFFSET: f32 = CROUCHED_CAPSULE_HALF_LENGTH - CAPSULE_HALF_LENGTH;
 /// Start position when the level has no spawn marker (see `spawn`).
 const SPAWN_POINT: Vec3 = Vec3::new(0.0, 1.5, 6.0);
 
@@ -83,7 +89,7 @@ pub(super) fn plugin(app: &mut App) {
 /// Marks the player character.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
-#[require(SpeedFactor)]
+#[require(SpeedFactor, Crouching)]
 pub struct Player;
 
 /// Scales the walking speed, e.g. while pushing or dragging something (1 = normal). Set by
@@ -106,6 +112,12 @@ pub struct LookAngles {
     pub yaw: f32,
     pub pitch: f32,
 }
+
+/// Whether the player is crouched. Stays true after letting go of the key while there is no room
+/// to stand up (set by `movement`).
+#[derive(Component, Reflect, Default, Clone, Copy, Debug, PartialEq)]
+#[reflect(Component)]
+pub struct Crouching(pub bool);
 
 /// Movements the Tnua controller can perform.
 #[derive(TnuaScheme)]

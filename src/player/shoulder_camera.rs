@@ -14,14 +14,12 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use bevy_enhanced_input::prelude::*;
 
 use super::camera::{
     EYE_HEIGHT_SMOOTHING, EYE_OFFSET_CROUCHED, EYE_OFFSET_STANDING, MouseLook, PlayerCamera,
 };
-use super::input::Crouch;
 use super::view::{ShoulderCameraSettings, in_shoulder};
-use super::{LookAngles, Player};
+use super::{Crouching, LookAngles, Player};
 use crate::ZoneProbe;
 
 pub(super) fn plugin(app: &mut App) {
@@ -43,15 +41,14 @@ fn place_camera(
     time: Res<Time>,
     settings: Res<ShoulderCameraSettings>,
     spatial_query: SpatialQuery,
-    crouch: Single<&Action<Crouch>>,
-    player: Single<(Entity, &GlobalTransform, &LookAngles), With<Player>>,
+    player: Single<(Entity, &GlobalTransform, &LookAngles, &Crouching), With<Player>>,
     mut camera: Single<(Entity, &mut Transform, &mut Projection), With<PlayerCamera>>,
 ) {
     let dt = time.delta_secs();
-    let (player_entity, player_transform, angles) = *player;
+    let (player_entity, player_transform, angles, crouching) = *player;
     let (camera_entity, transform, projection) = &mut *camera;
 
-    let target_height = if ***crouch {
+    let target_height = if crouching.0 {
         EYE_OFFSET_CROUCHED
     } else {
         EYE_OFFSET_STANDING
