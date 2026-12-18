@@ -24,6 +24,17 @@ z = 10) looking at the building (-Z).
 
 Not in the level: light probes (no baker yet) and `sky_texture`.
 
+## Henry's bunk
+
+`henrys_koje.glb` is the first room of the game (A1 in the design document), so far a blockout of
+plain boxes. It is exported from the UpStruct project `horror/levels/henrys_koje/henrys_koje.upstruct`
+on every save there. Pick it in the level panel (F2).
+
+North is -Z, the origin is the middle of the floor. The room is 4 x 5 m and 2.6 m high with a
+1.2 x 2.2 m door opening in the east wall; behind it is a closed 2 m stub of the corridor. Bed, dock,
+locker and shelf stand where the floor plan has them. The player starts near the door looking at
+the bed, MOP next to the bed.
+
 ## Sky maps
 
 `skies/` holds sky maps exported from UpStruct sky projects (`.ktx2` cube maps, with
