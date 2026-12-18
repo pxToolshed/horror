@@ -3,6 +3,8 @@
 //! Its place ([`CompanionSlot`]) is `slot_behind` behind and `slot_side` to the right of the
 //! player, measured along the player's walking direction (the last one while the player
 //! stands, so turning the camera does not send it round in circles), moved onto the navmesh.
+//! Where that is blocked (inside or behind a wall, or out of reach) it takes a free place near
+//! the player instead: closer to them first, then further round (`SEARCH_ANGLES`).
 //!
 //! | Behaviour | Score | Steering |
 //! |-----------|-------|----------|
@@ -36,6 +38,16 @@ const DODGE_SCORE: f32 = 100.0;
 const PLAYER_WALKING_SPEED: f32 = 0.5;
 /// It counts as driving above this speed (m/s); slower, it looks at the player.
 const DRIVING_SPEED: f32 = 0.3;
+/// Where it looks for a free place when its own is blocked: turned round the player by these
+/// angles (degrees), the side behind the player first and the one in front last.
+const SEARCH_ANGLES: [f32; 10] = [
+    0.0, -30.0, 30.0, -60.0, 60.0, -90.0, 90.0, -135.0, 135.0, 180.0,
+];
+/// At each angle it tries these shares of its usual distance to the player.
+const SEARCH_DISTANCES: [f32; 2] = [1.0, 0.6];
+/// Walls between the player and its place are looked for this high above its floor (m), above
+/// furniture.
+const WALL_CHECK_HEIGHT: f32 = 1.0;
 /// Height of MOP's eye above the floor (m), measured in upstruct.
 const EYE_HEIGHT: f32 = 0.38;
 /// While driving, the eye looks at a point this far ahead (m).
@@ -109,6 +121,16 @@ pub(super) fn slot_point(player: Vec3, heading: Vec3, behind: f32, side: f32) ->
     player - heading * behind + right * side
 }
 
+/// The places it may take, best first: its own (`wanted`), then closer to and further round the
+/// player.
+pub(super) fn slot_candidates(player: Vec3, wanted: Vec3) -> impl Iterator<Item = Vec3> {
+    let offset = wanted - player;
+    SEARCH_ANGLES.into_iter().flat_map(move |angle| {
+        let turned = Quat::from_rotation_y(angle.to_radians()) * offset;
+        SEARCH_DISTANCES.map(|share| player + turned * share)
+    })
+}
+
 /// Metres it is off: how far beyond the tolerance from its place, or beyond `max_distance`
 /// from the player, whichever is more.
 pub(super) fn off_by(
@@ -127,6 +149,9 @@ fn suggest(
     time: Res<Time>,
     settings: Res<CompanionSettings>,
     nav: NavProjection,
+    spatial: SpatialQuery,
+    colliders: Query<&ColliderOf>,
+    bodies: Query<&RigidBody>,
     player: Query<(Entity, &GlobalTransform, &LinearVelocity, &LookAngles), With<Player>>,
     mut companions: Query<
         (
@@ -142,6 +167,18 @@ fn suggest(
 ) {
     let now = time.elapsed_secs();
     let player = player.single().ok();
+    let is_wall = |collider: Entity| {
+        let body = colliders.get(collider).map_or(collider, |of| of.body);
+        bodies.get(body).is_ok_and(RigidBody::is_static)
+    };
+    let wall_between = |from: Vec3, to: Vec3| {
+        Dir3::new(to - from).is_ok_and(|direction| {
+            let filter = SpatialQueryFilter::default();
+            spatial
+                .cast_ray_predicate(from, direction, from.distance(to), true, &filter, &is_wall)
+                .is_some()
+        })
+    };
     for (transform, mut advisor, mut slot, memory, mut last, detail) in &mut companions {
         // Between decisions the last one keeps running (see `npc::detail`).
         if !detail.thinks() {
@@ -161,7 +198,18 @@ fn suggest(
             }
             let heading = *slot.heading.get_or_insert_with(|| yaw_forward(look.yaw));
             let wanted = slot_point(position, heading, settings.slot_behind, settings.slot_side);
-            let point = nav.project(wanted).unwrap_or(wanted);
+            let mut free = slot_candidates(position, wanted)
+                .filter_map(|candidate| nav.project(candidate))
+                .filter(|point| !wall_between(position, *point + Vec3::Y * WALL_CHECK_HEIGHT))
+                .peekable();
+            // Without a way there from here, the best place still serves `regroup`.
+            let best = free.peek().copied();
+            let point = free
+                .find(|point| nav.reachable(centre, *point))
+                .or(best)
+                // Nothing free around the player: to the player themselves.
+                .or_else(|| nav.project(position))
+                .unwrap_or(wanted);
             let player_distance = flat_distance(centre, position);
             slot.point = Some(point);
             slot.player_distance = player_distance;
@@ -303,6 +351,22 @@ mod tests {
         // Walking along +X: behind is -X, right is +Z.
         let slot = slot_point(Vec3::ZERO, Vec3::X, 2.0, 1.0);
         assert!((slot - Vec3::new(-2.0, 0.0, 1.0)).length() < 1e-6);
+    }
+
+    #[test]
+    fn its_own_place_comes_first_and_the_others_stay_near_the_player() {
+        let player = Vec3::new(3.0, 1.0, -2.0);
+        let wanted = slot_point(player, Vec3::NEG_Z, 1.6, 0.7);
+        let candidates: Vec<Vec3> = slot_candidates(player, wanted).collect();
+        assert!(candidates[0].distance(wanted) < 1e-5);
+        let reach = player.distance(wanted) + 1e-4;
+        for candidate in &candidates {
+            assert!(candidate.distance(player) <= reach);
+            assert!((candidate.y - player.y).abs() < 1e-5);
+        }
+        // The first place on another bearing is behind the player (+Z), to the left (-X).
+        let turned = candidates[SEARCH_DISTANCES.len()];
+        assert!(turned.z > player.z && turned.x < player.x);
     }
 
     #[test]
