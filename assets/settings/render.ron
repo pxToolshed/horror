@@ -87,6 +87,13 @@
         emitter_range: 30.0,
         dust_density: 0.5,
         dust_radius: 6.0,
+        dust_mote_size: 0.0015,
+        dust_max_pixels: 2.0,
+        dust_brightness: 1.0,
+        dust_forward_scatter: 0.8,
+        dust_twinkle: 0.5,
+        dust_stir: 0.6,
+        dust_stir_radius: 0.8,
     ),
     decals: (
         max_runtime: 64,
