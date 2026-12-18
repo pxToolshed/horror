@@ -35,6 +35,15 @@ North is -Z, the origin is the middle of the floor. The room is 4 x 5 m and 2.6 
 locker and shelf stand where the floor plan has them. The player starts near the door looking at
 the bed, MOP next to the bed.
 
+## Day 1
+
+`tag1.glb` joins every room day 1 needs into one blockout level: A1 bunk, A2 corridor, A3 mess,
+A4 workshop, A5 control room, B1 pump room and B2 tank room, in the sizes of the design document.
+A1 is the same as in `henrys_koje.glb`, which stays a level of its own. B1 and B2 lie 1.5 m lower, at
+the end of a ramp behind the workshop. Dark door panels mark ways that stay closed on day 1, the
+blue one leads to C1. It is exported from the UpStruct project `horror/levels/tag1/tag1.upstruct` on
+every save there.
+
 ## Sky maps
 
 `skies/` holds sky maps exported from UpStruct sky projects (`.ktx2` cube maps, with
