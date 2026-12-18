@@ -411,6 +411,9 @@ pub struct ParticleSettings {
     pub dust_max_pixels: f32,
     /// Brightness of the dust where light hits it (1 = like a light grey surface).
     pub dust_brightness: f32,
+    /// 0..1, share of a mote's light that comes from lights behind it, as seen from the camera.
+    /// Real dust scatters forward, so it shines against the light (0.5 = same from both sides).
+    pub dust_forward_scatter: f32,
     /// 0..1, how much motes twinkle as they turn (0 = steady).
     pub dust_twinkle: f32,
     /// 0..1, share of a moving body's speed (player, NPCs, props) that the dust around it takes on.
@@ -430,6 +433,7 @@ impl Default for ParticleSettings {
             dust_mote_size: 0.0015,
             dust_max_pixels: 2.0,
             dust_brightness: 1.0,
+            dust_forward_scatter: 0.8,
             dust_twinkle: 0.5,
             dust_stir: 0.6,
             dust_stir_radius: 0.8,

@@ -16,7 +16,12 @@
 //! (`dust_mote_size`) drawn as at least one screen pixel, and dimmed by how much of that pixel
 //! it would really cover, so far motes vanish. Its material adds light instead of covering
 //! what is behind and ignores ambient and baked light, so dust only shows where a lamp (or the
-//! sun) actually hits it, shadows included. Lit from behind it shows too (diffuse transmission).
+//! sun) actually hits it, shadows included.
+//!
+//! Like real dust, motes are brighter against the light (forward scattering). No own shader:
+//! a mote's quad turns its back to the camera, so its shading normal points away from the
+//! viewer and the main (Lambert) lobe catches lights behind the mote. Diffuse transmission
+//! adds the weaker share of light from the camera's side (`dust_forward_scatter`).
 //!
 //! Particles fade in and out through a few shared materials per preset ([`FADE_LEVELS`]
 //! brightness steps), so they still batch. Only debris cubes are opaque and shrink away.
@@ -48,9 +53,6 @@ const FLOOR_SEARCH: f32 = 5.0;
 const SHADES: usize = 3;
 /// Brightness steps for fading; one shared material per preset, shade and step.
 pub const FADE_LEVELS: usize = 16;
-/// Share of a dust mote's light that passes through it (lit from behind). 0.5 lights it the
-/// same from both sides; the rest of the transmitted light ignores the black occlusion map.
-const DUST_TRANSMISSION: f32 = 0.5;
 /// Twinkle speed range of dust (radians per second of the brightness wave).
 const DUST_TWINKLE_SPEED: (f32, f32) = (1.5, 5.0);
 /// Bodies slower than this (m/s) don't stir up dust.
@@ -221,7 +223,13 @@ impl EffectKind {
                     reflectance: 0.0,
                     // Light adds up, so unlit motes are invisible instead of dark specks.
                     alpha_mode: AlphaMode::Add,
-                    diffuse_transmission: DUST_TRANSMISSION,
+                    // The quad shows its back to the camera (see `update_looks`): not culled,
+                    // and not double-sided, so the normal keeps pointing away from the viewer.
+                    // The front lobe then catches light from behind the mote, the transmitted
+                    // lobe light from the camera's side.
+                    cull_mode: None,
+                    double_sided: false,
+                    diffuse_transmission: 1.0 - settings.dust_forward_scatter.clamp(0.0, 1.0),
                     // Black occlusion: no ambient, light probe or environment light.
                     occlusion_texture: Some(no_ambient.clone()),
                     ..default()
@@ -486,7 +494,10 @@ fn refresh_materials(
             // Only touch materials that really changed, so the GPU copies stay.
             if materials
                 .get(handle)
-                .is_some_and(|current| current.base_color != wanted.base_color)
+                .is_some_and(|current| {
+                    current.base_color != wanted.base_color
+                        || current.diffuse_transmission != wanted.diffuse_transmission
+                })
                 && let Some(mut material) = materials.get_mut(handle)
             {
                 *material = wanted;
@@ -947,7 +958,12 @@ fn update_looks(
         if !preset.cube
             && let Some((eye, ..)) = camera
         {
-            transform.rotation = eye.rotation();
+            transform.rotation = if particle.kind == EffectKind::Dust {
+                // Back to the camera, for forward scattering (see the module docs).
+                eye.rotation() * Quat::from_rotation_y(std::f32::consts::PI)
+            } else {
+                eye.rotation()
+            };
         }
 
         let level = if preset.fade_in > 0.0 || preset.fade_out > 0.0 {
