@@ -33,11 +33,18 @@
 //! depth, the cluster factors become infinite and GPU clustering can drop lights whose centre is
 //! off screen (a lamp just outside the view stops lighting the wall in front of the camera).
 //! Every 3D camera therefore gets a fixed far plane for its clusters, see [`cluster_config`].
+//!
+//! Shadow views (checked in `bevy_pbr` 0.20.1): Bevy removes a point or spot light's shadow views
+//! only while it still extracts the light. A light that is hidden or leaves the view while it
+//! casts a shadow keeps them, and they are rendered every frame for nothing. See
+//! [`remove_stale_shadow_views`].
 
 use bevy::gltf::GltfExtras;
 use bevy::light::VolumetricLight;
 use bevy::light::cluster::{ClusterConfig, ClusterFarZMode, ClusterZConfig};
+use bevy::pbr::{ExtractedPointLight, PointAndSpotLightViewEntities};
 use bevy::prelude::*;
+use bevy::render::{Render, RenderApp, RenderSystems};
 use serde::Deserialize;
 
 use super::RenderSettings;
@@ -71,6 +78,32 @@ macro_rules! set_if_changed {
 pub(super) fn plugin(app: &mut App) {
     app.register_required_components_with::<Camera3d, ClusterConfig>(cluster_config)
         .add_systems(Update, (configure_new_lights, update_shadow_budget).chain());
+    if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
+        render_app.add_systems(
+            Render,
+            remove_stale_shadow_views.in_set(RenderSystems::PrepareAssets),
+        );
+    }
+}
+
+/// Removes the shadow views of lights that are no longer extracted (see the module docs). Bevy's
+/// own observer despawns the views with the component, and the component comes back with the
+/// light.
+fn remove_stale_shadow_views(
+    mut commands: Commands,
+    lights: Query<
+        Entity,
+        (
+            With<PointAndSpotLightViewEntities>,
+            Without<ExtractedPointLight>,
+        ),
+    >,
+) {
+    for light in &lights {
+        commands
+            .entity(light)
+            .remove::<PointAndSpotLightViewEntities>();
+    }
 }
 
 /// Bevy's default cluster layout with a fixed far plane instead of one that follows the
