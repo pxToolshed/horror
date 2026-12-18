@@ -327,9 +327,9 @@ fn update_sky_material(
         ),
         map_fog: fog_color.extend(1.0),
     };
-    let changed = materials
-        .get(&material.0)
-        .is_some_and(|m| m.sky != uniform || m.map != map_color || m.map_depth != map_depth);
+    let changed = materials.get(&material.0).is_some_and(|m| {
+        m.sky != uniform || m.map != map_color || m.map_depth != map_depth
+    });
     if (changed || reloaded)
         && let Some(mut material) = materials.get_mut(&material.0)
     {
