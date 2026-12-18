@@ -7,10 +7,10 @@ use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_enhanced_input::prelude::*;
 
 use super::character::{CROUCH_MODEL_DROP, MODEL_EYE_HEIGHT};
-use super::input::{Crouch, Look};
+use super::input::Look;
 use super::settings::MovementSettings;
 use super::view::{in_first_person, in_isometric};
-use super::{CROUCH_OFFSET, FLOAT_HEIGHT, LookAngles, Player};
+use super::{CROUCH_OFFSET, Crouching, FLOAT_HEIGHT, LookAngles, Player};
 
 /// Eye height relative to the capsule centre: at the character model's eyes (see `character`).
 pub(crate) const EYE_OFFSET_STANDING: f32 = MODEL_EYE_HEIGHT - FLOAT_HEIGHT;
@@ -63,13 +63,13 @@ fn update_look_angles(
 
 fn apply_camera_transform(
     time: Res<Time>,
-    angles: Single<&LookAngles, With<Player>>,
-    crouch: Single<&Action<Crouch>>,
+    player: Single<(&LookAngles, &Crouching), With<Player>>,
     mut camera: Single<&mut Transform, With<PlayerCamera>>,
 ) {
+    let (angles, crouching) = *player;
     camera.rotation = Quat::from_euler(EulerRot::YXZ, angles.yaw, angles.pitch, 0.0);
 
-    let target = if ***crouch {
+    let target = if crouching.0 {
         EYE_OFFSET_CROUCHED
     } else {
         EYE_OFFSET_STANDING

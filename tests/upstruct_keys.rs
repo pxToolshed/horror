@@ -65,20 +65,13 @@ const READ: &[&str] = &[
     // Physics props (`models/hints.rs`, `props.rs`).
     "dynamic",
     "mass",
+    // First-person body (`player/character.rs`).
+    "first_person",
 ];
 
 /// Keys of the editor's list that the game does not read yet (see CLAUDE.md).
 const IGNORED: &[&str] = &[
-    "bake",
-    "socket",
-    "grip",
-    "slot",
-    "variant",
-    "hides",
-    "camera",
-    "fov",
-    "near",
-    "first_person",
+    "bake", "socket", "grip", "slot", "variant", "hides", "camera", "fov", "near",
 ];
 
 /// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in

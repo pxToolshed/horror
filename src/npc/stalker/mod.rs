@@ -21,8 +21,8 @@ pub use settings::StalkerSettings;
 /// The stalker's body: the same capsule as the player's, so the navmesh fits both.
 pub(super) const BODY: NpcBody = NpcBody {
     radius: 0.3,
-    half_length: 0.35,
-    float_height: 1.0,
+    half_length: 0.425,
+    float_height: 1.075,
 };
 /// Colour of the placeholder body.
 const BODY_COLOR: Color = Color::srgb(0.08, 0.07, 0.07);
