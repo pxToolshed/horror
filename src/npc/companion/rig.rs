@@ -1,9 +1,9 @@
-//! The moving parts of Motte's model, found by their node names in upstruct:
+//! The moving parts of MOP's model, found by their node names in upstruct:
 //!
 //! - `Radar` (turns about Y) and `Optik` (tilts about X): the eye turret, a [`LookRig`]
 //! - `Rad_L` and `Rad_R`: the wheels, turned to match the real speed over the floor (the
 //!   driving clip's own wheel turn is overridden), so they never slide
-//! - the spotlight in the eye (`Motte_Eye`): dimmed to `eye_light` of its modelled brightness and
+//! - the spotlight in the eye (`MOP_Eye`): dimmed to `eye_light` of its modelled brightness and
 //!   kept out of the volumetric fog (cheaper, and it does not light up the whole room)
 
 use std::f32::consts::TAU;
@@ -50,7 +50,7 @@ fn tune_look_rig(settings: Res<CompanionSettings>, mut rigs: Query<&mut LookRig,
     }
 }
 
-/// On Motte: its wheel nodes and how far they have turned.
+/// On MOP: its wheel nodes and how far they have turned.
 #[derive(Component, Debug, Clone)]
 struct Wheels {
     nodes: Vec<Entity>,
@@ -81,7 +81,7 @@ fn rig_model(
             .iter_descendants(ready.scene)
             .find(|entity| names.get(*entity).is_ok_and(|name| name.as_str() == wanted));
         if node.is_none() {
-            warn!("Motte: no '{wanted}' node in the model");
+            warn!("MOP: no '{wanted}' node in the model");
         }
         node
     };

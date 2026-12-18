@@ -1,6 +1,6 @@
 //! F5: AI panel. Edits each NPC kind's values (Save writes the kind's `.ron`, the source file,
 //! not a copy in `target`), shows each NPC's current decision with the scores of all its
-//! behaviours, and has buttons to spawn a stalker in front of the player or Motte beside
+//! behaviours, and has buttons to spawn a stalker in front of the player or MOP beside
 //! them, remove all NPCs and rebuild the navmesh.
 //!
 //! While the panel is open, gizmos show per NPC: the field of view for thrown props, every
@@ -108,7 +108,7 @@ fn ai_panel(world: &mut World) {
                     }
                     if ui
                         .button("Spawn companion")
-                        .on_hover_text("Motte, just in front of the player to the right")
+                        .on_hover_text("MOP, just in front of the player to the right")
                         .clicked()
                     {
                         spawn = Some(NpcKind::Companion);

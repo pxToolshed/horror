@@ -1,4 +1,4 @@
-//! Motte's tuning values, loaded from `assets/settings/companion.ron` (see
+//! MOP's tuning values, loaded from `assets/settings/companion.ron` (see
 //! `npc/settings.rs` for how they are loaded and applied).
 
 use bevy::prelude::*;
@@ -12,7 +12,7 @@ use super::super::settings::NpcSettings;
 use super::brain::CompanionBehavior;
 use super::{BODY, Companion};
 
-/// How Motte behaves. Units: metres, seconds, radians.
+/// How MOP behaves. Units: metres, seconds, radians.
 #[derive(Asset, Resource, Reflect, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[reflect(Resource)]
 #[serde(default, deny_unknown_fields)]
@@ -143,7 +143,7 @@ impl NpcSettings for CompanionSettings {
     type Behavior = CompanionBehavior;
     const FILE: &'static str = "settings/companion.ron";
     const EXTENSION: &'static str = "companion.ron";
-    const DESCRIPTION: &'static str = "Companion (Motte) behaviour";
+    const DESCRIPTION: &'static str = "Companion (MOP) behaviour";
 
     fn controller_config(&self) -> NpcSchemeConfig {
         NpcSchemeConfig {

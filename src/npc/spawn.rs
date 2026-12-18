@@ -1,7 +1,7 @@
 //! Where NPCs start: the level's spawn markers, and [`SpawnNpc`].
 //!
 //! upstruct marks an NPC's start with a point marker whose `spawn` key names the kind (like
-//! `"spawn": "player"` for the player): `"enemy"` for a stalker, `"companion"` for Motte. The
+//! `"spawn": "player"` for the player): `"enemy"` for a stalker, `"companion"` for MOP. The
 //! marker stands on the floor; its -Z is the NPC's view direction. Each marker spawns one NPC
 //! once its transform is known; the NPC goes away with its marker (hot reload of the level
 //! replaces both). Switching the level removes all NPCs, also those spawned from the AI panel.
@@ -30,7 +30,7 @@ pub(super) fn plugin(app: &mut App) {
 pub enum NpcKind {
     /// An enemy that keeps its distance and dodges thrown props (`npc/stalker`).
     Stalker,
-    /// Motte, the friendly robot that follows the player (`npc/companion`).
+    /// MOP, the friendly robot that follows the player (`npc/companion`).
     Companion,
 }
 
