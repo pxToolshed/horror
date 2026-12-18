@@ -6,7 +6,8 @@
 //!   just in front of the chest (the body is shifted back a little; the camera itself stays
 //!   above the capsule centre, so it never pokes into walls). Parts marked `"first_person":
 //!   "hide"` in upstruct (head and neck) are hidden, so the camera does not look out through
-//!   them; looking down shows hands, belly, legs and boots.
+//!   them; looking down shows hands, belly, legs and boots. They still cast shadows: they move
+//!   to a render layer that only the lights see.
 //! - Shoulder: the body always faces the camera's look direction, like in first person; walking
 //!   sideways or backwards slides the Walk clip until there are strafe animations.
 //! - Isometric: the body turns smoothly towards the walking direction and keeps facing that way
@@ -20,6 +21,7 @@ use std::f32::consts::PI;
 use std::time::Duration;
 
 use avian3d::prelude::*;
+use bevy::camera::visibility::{Layer, RenderLayers};
 use bevy::gltf::{Gltf, GltfExtras};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
@@ -35,6 +37,9 @@ const WALK_CLIP: &str = "Walk";
 /// Nodes hidden in first person (with everything below them) when the model marks nothing with
 /// `first_person`: they would otherwise sit right in front of the camera.
 const FALLBACK_HIDDEN_IN_FIRST_PERSON: [&str; 2] = ["Head", "Neck"];
+/// Render layer of the parts hidden in first person. Every light is on it and on the default
+/// layer, the camera only on the default layer, so these parts cast shadows without being seen.
+const SHADOW_ONLY_LAYER: Layer = 1;
 
 /// Eye height of the model above its soles: the height of its `eye` camera marker in upstruct.
 /// The first-person camera sits at this height.
@@ -65,10 +70,19 @@ const TURN_SMOOTHING: f32 = 10.0;
 const HEIGHT_SMOOTHING: f32 = 10.0;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_observer(spawn_model).add_systems(
-        Update,
-        (pose_model, hide_parts_in_first_person, play_locomotion),
-    );
+    app.register_required_components_with::<DirectionalLight, RenderLayers>(light_layers)
+        .register_required_components_with::<PointLight, RenderLayers>(light_layers)
+        .register_required_components_with::<SpotLight, RenderLayers>(light_layers)
+        .add_observer(spawn_model)
+        .add_systems(
+            Update,
+            (pose_model, hide_parts_in_first_person, play_locomotion),
+        );
+}
+
+/// The layers every light is on, wherever it is spawned (levels, NPCs, sky).
+fn light_layers() -> RenderLayers {
+    RenderLayers::default().with(SHADOW_ONLY_LAYER)
 }
 
 /// Pivot of the character model, a child of the player. Turns and sinks; the glTF scene is
@@ -87,9 +101,11 @@ pub struct PlayerModel {
 #[reflect(Component)]
 pub(super) struct ModelReady;
 
-/// A mesh of the character that is hidden in first person (head and neck).
+/// A mesh of the character that is hidden in first person (head and neck); it still casts a
+/// shadow.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
+#[require(RenderLayers)]
 struct HiddenInFirstPerson;
 
 /// The `first_person` key of a node: whether it and everything below it shows in first person.
@@ -287,14 +303,14 @@ fn turn_towards(from: f32, to: f32, smoothing: f32, dt: f32) -> f32 {
 
 fn hide_parts_in_first_person(
     mode: Res<ViewMode>,
-    mut parts: Query<&mut Visibility, With<HiddenInFirstPerson>>,
+    mut parts: Query<&mut RenderLayers, With<HiddenInFirstPerson>>,
 ) {
-    let visibility = match *mode {
-        ViewMode::FirstPerson => Visibility::Hidden,
-        ViewMode::Shoulder | ViewMode::Isometric => Visibility::Inherited,
+    let layers = match *mode {
+        ViewMode::FirstPerson => RenderLayers::layer(SHADOW_ONLY_LAYER),
+        ViewMode::Shoulder | ViewMode::Isometric => RenderLayers::default(),
     };
     for mut part in &mut parts {
-        part.set_if_neq(visibility);
+        part.set_if_neq(layers.clone());
     }
 }
 
@@ -344,6 +360,27 @@ mod tests {
             FLOAT_HEIGHT + CROUCH_OFFSET + CROUCHED_CAPSULE_HALF_LENGTH + CAPSULE_RADIUS;
         assert!(standing_top - MODEL_EYE_HEIGHT > 0.09);
         assert!(crouched_top - CROUCHED_EYE_HEIGHT > 0.09);
+    }
+
+    #[test]
+    fn hidden_parts_are_seen_by_lights_but_not_by_the_camera() {
+        let mut app = App::new();
+        app.insert_resource(ViewMode::FirstPerson)
+            .add_systems(Update, hide_parts_in_first_person);
+        let part = app.world_mut().spawn(HiddenInFirstPerson).id();
+        let camera = RenderLayers::default();
+
+        app.update();
+        let layers = app.world().get::<RenderLayers>(part).unwrap();
+        assert!(!layers.intersects(&camera));
+        assert!(layers.intersects(&light_layers()));
+        // Everything else stays lit.
+        assert!(light_layers().intersects(&camera));
+
+        app.insert_resource(ViewMode::Shoulder);
+        app.update();
+        let layers = app.world().get::<RenderLayers>(part).unwrap();
+        assert!(layers.intersects(&camera));
     }
 
     #[test]
