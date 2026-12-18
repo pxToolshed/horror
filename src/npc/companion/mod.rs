@@ -18,7 +18,7 @@
 use bevy::prelude::*;
 use bevy_yoetz::prelude::*;
 
-use super::body::{BodySpec, NpcBody, NpcSchemeConfig, spawn_body};
+use super::body::{BodyForm, BodySpec, NpcBody, NpcSchemeConfig, spawn_body};
 use super::lights::KeepsLight;
 use super::model::NpcModel;
 use super::navigation::NavWorld;
@@ -34,12 +34,13 @@ mod settings;
 pub use brain::CompanionSlot;
 pub use settings::CompanionSettings;
 
-/// MOP's body: a small capsule around the 0.5 m high model; the gap below it lets it
-/// drive up low steps.
+/// MOP's body: a flat cylinder as wide as its wheels, from the top of its head (0.46 m) down
+/// to 0.24 m; the gap below it lets it drive up low steps.
 pub(super) const BODY: NpcBody = NpcBody {
-    radius: 0.24,
-    half_length: 0.02,
-    float_height: 0.5,
+    form: BodyForm::RoundCylinder { border: 0.04 },
+    radius: 0.32,
+    half_length: 0.11,
+    float_height: 0.35,
 };
 const MODEL_PATH: &str = "characters/mop.glb";
 const IDLE_CLIP: &str = "Lauschen";

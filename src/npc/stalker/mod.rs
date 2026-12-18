@@ -8,7 +8,7 @@
 use bevy::prelude::*;
 use bevy_yoetz::prelude::*;
 
-use super::body::{BodySpec, NpcBody, NpcSchemeConfig, spawn_body};
+use super::body::{BodyForm, BodySpec, NpcBody, NpcSchemeConfig, spawn_body};
 use super::navigation::NavWorld;
 use super::settings::{NpcSettings, settings_plugin};
 use super::spawn::{NpcKind, SpawnNpc};
@@ -20,6 +20,7 @@ pub use settings::StalkerSettings;
 
 /// The stalker's body: the same capsule as the player's, so the navmesh fits both.
 pub(super) const BODY: NpcBody = NpcBody {
+    form: BodyForm::Capsule,
     radius: 0.3,
     half_length: 0.425,
     float_height: 1.075,
