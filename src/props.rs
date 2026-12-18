@@ -78,11 +78,25 @@ pub enum GameLayer {
     /// A prop the player is holding: it does not collide with the player, so the player can
     /// neither be shoved by it nor stand on it.
     Held,
+    /// A friendly NPC's body: it does not collide with the player, so it never blocks the
+    /// player in a narrow passage.
+    Ally,
 }
 
 impl GameLayer {
     /// Layers of the colliders of a held prop.
     pub fn held() -> CollisionLayers {
-        CollisionLayers::new(GameLayer::Held, [GameLayer::Default, GameLayer::Held])
+        CollisionLayers::new(
+            GameLayer::Held,
+            [GameLayer::Default, GameLayer::Held, GameLayer::Ally],
+        )
+    }
+
+    /// Layers of a friendly NPC's body: everything but the player.
+    pub fn ally() -> CollisionLayers {
+        CollisionLayers::new(
+            GameLayer::Ally,
+            [GameLayer::Default, GameLayer::Held, GameLayer::Ally],
+        )
     }
 }
