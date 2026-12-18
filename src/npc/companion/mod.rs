@@ -10,8 +10,9 @@
 //! - `regroup`: moving it back when it got lost
 //! - `settings`: tuning values from `assets/settings/companion.ron`
 //!
-//! The model is `assets/characters/motte.glb` (upstruct project `Motte.upstruct`): idle
-//! clip `Lauschen`, driving clip `Folgen`.
+//! The model is `assets/characters/motte.glb` (upstruct project
+//! `horror/characters/motte/motte.upstruct`, exported on every save): idle clip `Lauschen`,
+//! driving clip `Folgen`.
 
 use bevy::prelude::*;
 use bevy_yoetz::prelude::*;
