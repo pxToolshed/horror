@@ -24,6 +24,17 @@ z = 10) looking at the building (-Z).
 
 Not in the level: light probes (no baker yet) and `sky_texture`.
 
+## Henry's bunk
+
+`henrys_koje.glb` is the first room of the game (A1 in the design document), so far a blockout of
+plain boxes. It is exported from the UpStruct project `horror/levels/henrys_koje/henrys_koje.upstruct`
+on every save there. Pick it in the level panel (F2).
+
+North is -Z, the origin is the middle of the floor. The room is 4 x 5 m and 2.6 m high with a
+1.2 x 2.2 m door opening in the east wall; behind it is a closed 2 m stub of the corridor. Bed, dock,
+locker and shelf stand where the floor plan has them. The player starts near the door looking at
+the bed, MOP next to the bed.
+
 ## Sky maps
 
 `skies/` holds sky maps exported from UpStruct sky projects (`.ktx2` cube maps, with
@@ -59,7 +70,7 @@ marker's floor point and looks along the marker's -Z:
 
 - `"spawn": "enemy"`: a stalker. It follows the player at a distance, backs away when the player
   comes too close and sidesteps props thrown at it. Tuning values: `assets/settings/stalker.ron`.
-- `"spawn": "companion"`: Motte (`assets/characters/motte.glb`), a friendly robot that
+- `"spawn": "companion"`: MOP (`assets/characters/mop.glb`), a friendly robot that
   follows the player a little behind and to the right, catches up when it falls behind and is
   put back behind the player when it gets lost out of sight. It does not collide with the
   player. Tuning values: `assets/settings/companion.ron`.
@@ -71,7 +82,7 @@ without a marker.
 A level can hold many NPCs: far from the player they cost little. Up to 25 m everything runs;
 farther away an NPC decides only 4 times a second and its animation pauses; beyond 50 m it
 sleeps, frozen where it is, until the player comes back. Models fade out from about 55 m to
-60 m. Each kind sets these distances in its settings file (`detail`); Motte never sleeps. Only
+60 m. Each kind sets these distances in its settings file (`detail`); MOP never sleeps. Only
 a few NPCs light up the scene with their own lights at once (the quality preset sets how many:
-Motte first, then the nearest in view); the others still glow.
+MOP first, then the nearest in view); the others still glow.
 

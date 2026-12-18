@@ -1,4 +1,4 @@
-// Companion (Motte) behaviour (src/npc/; units: metres, seconds, radians).
+// Companion (MOP) behaviour (src/npc/; units: metres, seconds, radians).
 // Saved from the AI panel (F5).
 (
     slot_behind: 1.6,

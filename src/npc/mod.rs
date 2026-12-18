@@ -3,7 +3,7 @@
 //! Kinds (each in its own folder):
 //!
 //! - `stalker`: an enemy that follows the player at a distance and dodges thrown props
-//! - `companion`: Motte, a friendly little robot that follows the player
+//! - `companion`: MOP, a friendly little robot that follows the player
 //!
 //! Every NPC runs through the same steps; a kind only brings its decisions and its look:
 //!

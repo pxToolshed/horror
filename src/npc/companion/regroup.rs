@@ -1,4 +1,4 @@
-//! Moving Motte back when it got lost.
+//! Moving MOP back when it got lost.
 //!
 //! When it is more than `teleport_distance` from the player and the player has not seen it for
 //! `teleport_unseen_time`, it is put down at its place behind the player. "Seen" means: inside
@@ -22,7 +22,7 @@ pub(super) fn plugin(app: &mut App) {
     app.add_systems(Update, regroup);
 }
 
-/// How long the player has not seen Motte while it is far away (s).
+/// How long the player has not seen MOP while it is far away (s).
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub(super) struct Unseen(f32);
 
@@ -111,7 +111,7 @@ fn regroup(
         commands.entity(entity).insert(Position(target));
         velocity.0 = Vec3::ZERO;
         unseen.0 = 0.0;
-        info!("Motte was lost; put back behind the player at {point}");
+        info!("MOP was lost; put back behind the player at {point}");
     }
 }
 

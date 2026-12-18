@@ -84,7 +84,7 @@ interview.
   stand is set by `assets/levels/*.placements.ron` (data, not code), which also names the level
   `.glb` (`level`). A `.glb` in `assets/levels/` that no placement file names is a level of its
   own (dev builds list all levels in the F2 panel). The player starts at the level's `"spawn": "player"` marker,
-  each `"spawn": "enemy"` marker gets a stalker NPC and each `"spawn": "companion"` marker Motte (`npc/`, one
+  each `"spawn": "enemy"` marker gets a stalker NPC and each `"spawn": "companion"` marker MOP (`npc/`, one
   settings file per kind: `assets/settings/stalker.ron`, `companion.ron`; far NPCs think less
   and sleep, `npc/detail.rs`; only `npc_lights.max_lit` NPCs keep their lights on, `npc/lights.rs`). `models/collision.rs` builds
   collision: per node from upstruct's `extras` (`mesh`/`hull`/`box`/`none`, export mode
@@ -132,7 +132,7 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   `tests/upstruct_keys.rs`.
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
   markers. Exporting them does no harm, but the game ignores them; only the player's clips
-  `Idle` and `Walk` and Motte's `Lauschen` and `Folgen` are played (by name).
+  `Idle` and `Walk` and MOP's `Lauschen` and `Folgen` are played (by name).
 - Sky maps: `sky_texture`, `sky_texture_filter` and `sky_texture_brightness` (a multiplier,
   1 = as painted) are read. The map lies over the procedural sky (transparent pixels show it),
   and the distance file next to the `.ktx2` lets the distance fog cover far ridges, scaled by

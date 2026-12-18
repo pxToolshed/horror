@@ -1,4 +1,4 @@
-//! Motte: a friendly little robot that follows the player.
+//! MOP: a friendly little robot that follows the player.
 //!
 //! It drives to its place a little behind and to the right of the player (along the navmesh),
 //! speeds up when it falls behind and is moved back behind the player when it is far away and
@@ -10,8 +10,8 @@
 //! - `regroup`: moving it back when it got lost
 //! - `settings`: tuning values from `assets/settings/companion.ron`
 //!
-//! The model is `assets/characters/motte.glb` (upstruct project
-//! `horror/characters/motte/motte.upstruct`, exported on every save with one mesh per bone, so
+//! The model is `assets/characters/mop.glb` (upstruct project
+//! `horror/characters/mop/mop.upstruct`, exported on every save with one mesh per bone, so
 //! that many NPCs stay cheap): idle clip `Lauschen`,
 //! driving clip `Folgen`.
 
@@ -34,14 +34,14 @@ mod settings;
 pub use brain::CompanionSlot;
 pub use settings::CompanionSettings;
 
-/// Motte's body: a small capsule around the 0.5 m high model; the gap below it lets it
+/// MOP's body: a small capsule around the 0.5 m high model; the gap below it lets it
 /// drive up low steps.
 pub(super) const BODY: NpcBody = NpcBody {
     radius: 0.24,
     half_length: 0.02,
     float_height: 0.5,
 };
-const MODEL_PATH: &str = "characters/motte.glb";
+const MODEL_PATH: &str = "characters/mop.glb";
 const IDLE_CLIP: &str = "Lauschen";
 const MOVING_CLIP: &str = "Folgen";
 
@@ -57,7 +57,7 @@ pub(super) fn plugin(app: &mut App) {
         .add_observer(spawn_companion);
 }
 
-/// Motte, the friendly robot that follows the player.
+/// MOP, the friendly robot that follows the player.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
 #[require(CompanionSlot, brain::Glance, regroup::Unseen, KeepsLight)]
@@ -85,7 +85,7 @@ fn spawn_companion(
         nav.as_deref(),
     );
     commands.entity(npc).insert((
-        Name::new("Motte"),
+        Name::new("MOP"),
         Companion,
         YoetzAdvisor::<brain::CompanionBehavior>::new(settings.consistency_bonus),
         NpcModel {
