@@ -1,4 +1,4 @@
-//! Turns input into commands for the Tnua controller. Crouching also makes the capsule shorter;
+//! Turns input into commands for the Tnua controller. Crouching also makes the body shorter;
 //! the player only stands up again where there is room.
 
 use avian3d::prelude::*;
@@ -11,11 +11,11 @@ use super::settings::MovementSettings;
 use super::view::{IsoCameraSettings, ViewMode};
 use super::{
     CAPSULE_HALF_LENGTH, CAPSULE_RADIUS, CROUCHED_CAPSULE_HALF_LENGTH, ControlScheme, Crouching,
-    LookAngles, Player, SpeedFactor,
+    LookAngles, Player, SpeedFactor, body_collider,
 };
 use crate::props::GameLayer;
 
-/// The check for room to stand up uses a capsule this much thinner, so a wall the player touches
+/// The check for room to stand up uses a body this much thinner, so a wall the player touches
 /// does not count as being in the way (m).
 const STAND_UP_MARGIN: f32 = 0.02;
 
@@ -42,12 +42,12 @@ fn update_crouching(
     crouching.set_if_neq(Crouching(crouched));
 }
 
-/// Whether nothing is in the space the capsule gains at the top when the player stands up.
+/// Whether nothing is in the space the body gains at the top when the player stands up.
 fn has_room_to_stand(spatial_query: &SpatialQuery, player: Entity, crouched_centre: Vec3) -> bool {
-    // The crouched capsule, moved up until its top is where the standing capsule's top will be.
-    let shape = Collider::capsule(
+    // The crouched body, moved up until its top is where the standing body's top will be.
+    let shape = Collider::cylinder(
         CAPSULE_RADIUS - STAND_UP_MARGIN,
-        CROUCHED_CAPSULE_HALF_LENGTH * 2.0,
+        (CROUCHED_CAPSULE_HALF_LENGTH + CAPSULE_RADIUS) * 2.0,
     );
     let rise = (CAPSULE_HALF_LENGTH - CROUCHED_CAPSULE_HALF_LENGTH) * 2.0;
     // Held props and allies do not collide with the player.
@@ -69,7 +69,7 @@ fn resize_capsule(player: Single<(&mut Collider, &Crouching), (With<Player>, Cha
     } else {
         CAPSULE_HALF_LENGTH
     };
-    *collider = Collider::capsule(CAPSULE_RADIUS, half_length * 2.0);
+    *collider = body_collider(half_length);
 }
 
 fn feed_controller(

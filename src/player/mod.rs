@@ -50,8 +50,9 @@ pub use view::{IsoCameraSettings, ShoulderCameraSettings};
 #[cfg(feature = "dev")]
 pub use view_settings::{StartView, ViewSettings};
 
-// Body dimensions in metres. The capsule floats above the ground (Tnua's approach), so
-// small steps are climbed automatically.
+// Body dimensions in metres. The body floats above the ground (Tnua's approach), so small steps
+// are climbed automatically. They are those of a capsule (radius, half the straight part); the
+// collider is the upright cylinder around it, see [`body_collider`].
 const CAPSULE_RADIUS: f32 = 0.3;
 /// Half the straight part when standing: the top is 1.8 m above the ground, so the eyes
 /// (`character::MODEL_EYE_HEIGHT`) are inside with a little headroom.
@@ -61,11 +62,22 @@ const CROUCHED_CAPSULE_HALF_LENGTH: f32 = 0.2;
 /// Distance from capsule centre to ground when standing. Must exceed radius + half length; the
 /// gap below the capsule (0.35 m) is the highest step the player walks up.
 pub(super) const FLOAT_HEIGHT: f32 = 1.075;
+/// Radius of the disc that looks for the ground below the body. Walking against an edge presses
+/// the body a little into it (2 cm); the disc must stay clear of the edge then, or its top would
+/// count as ground and lift the player onto it.
+const GROUND_SENSOR_RADIUS: f32 = CAPSULE_RADIUS - 0.05;
 /// How far the capsule centre sinks when crouching: as much as the capsule gets shorter, so the
 /// gap below it stays the same.
 const CROUCH_OFFSET: f32 = CROUCHED_CAPSULE_HALF_LENGTH - CAPSULE_HALF_LENGTH;
 /// Start position when the level has no spawn marker (see `spawn`).
 const SPAWN_POINT: Vec3 = Vec3::new(0.0, 1.5, 6.0);
+
+/// The player's collider for a standing or crouching half length. A cylinder: the flat bottom
+/// stops at every edge higher than the gap below it. The round end of a capsule would slide up
+/// edges far above the highest step, e.g. onto a bed.
+fn body_collider(half_length: f32) -> Collider {
+    Collider::cylinder(CAPSULE_RADIUS, (half_length + CAPSULE_RADIUS) * 2.0)
+}
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
@@ -137,7 +149,7 @@ fn spawn_player(mut commands: Commands) {
         spawn::AwaitingSpawn
         // Physics: a dynamic body that cannot tip over
         RigidBody::Dynamic
-        Collider::capsule(CAPSULE_RADIUS, CAPSULE_HALF_LENGTH * 2.0)
+        body_collider(CAPSULE_HALF_LENGTH)
         LockedAxes::ROTATION_LOCKED
         // Props are pushed by `interaction` with a limited force, not by the body itself: every
         // other dynamic body acts as if it had infinite mass against the player.
@@ -149,10 +161,50 @@ fn spawn_player(mut commands: Commands) {
         TnuaController<ControlScheme>
         // Speeds and jump come from `settings::MovementSettings`.
         TnuaConfig<ControlScheme>(asset_value(settings::initial_controller_config()))
-        TnuaAvian3dSensorShape(Collider::cylinder(CAPSULE_RADIUS - 0.01, 0.0))
+        TnuaAvian3dSensorShape(Collider::cylinder(GROUND_SENSOR_RADIUS, 0.0))
         @{player_actions()}
         Children [
             PlayerCamera
         ]
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use avian3d::collision::collider::contact_query::contact;
+
+    use super::*;
+
+    /// The contact normal between the standing player and the edge of a block of this height
+    /// that they have just walked into, or `None` when they do not touch it.
+    fn normal_at_block(height: f32) -> Option<Vec3> {
+        let block = Collider::cuboid(1.0, height, 1.0);
+        let overlap = 0.005;
+        contact(
+            &body_collider(CAPSULE_HALF_LENGTH),
+            Vec3::new(0.0, FLOAT_HEIGHT, 0.0),
+            Quat::IDENTITY,
+            &block,
+            Vec3::new(CAPSULE_RADIUS + 0.5 - overlap, height / 2.0, 0.0),
+            Quat::IDENTITY,
+            0.0,
+        )
+        .unwrap()
+        .map(|contact| contact.local_normal1)
+    }
+
+    #[test]
+    fn edges_above_the_highest_step_stop_the_player() {
+        for height in [0.4, 0.54, 0.75, 2.0] {
+            let normal = normal_at_block(height).expect("the player touches the block");
+            assert!(normal.y.abs() < 0.01, "{height} m: pushed up by {normal}");
+        }
+    }
+
+    #[test]
+    fn low_steps_pass_below_the_body() {
+        for height in [0.15, 0.3, 0.34] {
+            assert_eq!(normal_at_block(height), None, "{height} m");
+        }
+    }
 }
