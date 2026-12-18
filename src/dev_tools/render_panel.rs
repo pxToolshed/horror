@@ -67,9 +67,9 @@ fn render_panel(world: &mut World) {
             ui.horizontal_wrapped(|ui| {
                 let post = world.resource::<RenderSettings>().post.enabled;
                 let label = if post {
-                    "Post effects off"
+                    "Turn post effects off"
                 } else {
-                    "Post effects on"
+                    "Turn post effects on"
                 };
                 if ui.button(label).clicked() {
                     action = Some(Action::TogglePost);

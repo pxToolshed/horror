@@ -1,13 +1,13 @@
 // Render settings for all 3D cameras (src/atmosphere/settings.rs, presets in
 // src/atmosphere/quality.rs). Saved from the rendering panel (F12).
 (
-    quality: High,
+    quality: Custom,
     render_scale: 1.0,
     vsync: true,
     fps_limit: 60,
     texel_density: 32.0,
     tonemapping: TonyMcMapface,
-    anti_aliasing: Smaa(High),
+    anti_aliasing: Msaa4,
     deband: true,
     exposure: (
         default_ev100: 9.7,
@@ -21,11 +21,11 @@
     ),
     shadows: (
         filtering: Gaussian,
-        point_map_size: 1024,
+        point_map_size: 512,
         directional_map_size: 2048,
-        max_point_shadows: 2,
+        max_point_shadows: 1,
         max_spot_shadows: 4,
-        contact_shadows: true,
+        contact_shadows: false,
     ),
     bloom: (
         enabled: true,
@@ -44,7 +44,7 @@
     ),
     ssao: (
         enabled: true,
-        quality: Medium,
+        quality: High,
         radius: 0.73,
         object_thickness: 0.25,
     ),
@@ -58,9 +58,9 @@
     ),
     volumetric: (
         enabled: true,
-        step_count: 16,
+        step_count: 8,
         ambient_color: (1.0, 1.0, 1.0),
-        ambient_intensity: 0.1,
+        ambient_intensity: 0.01,
     ),
     sky: (
         enabled: true,
@@ -83,27 +83,27 @@
     ),
     particles: (
         enabled: true,
-        max_particles: 2000,
+        max_particles: 3000,
         emitter_range: 30.0,
         dust_density: 0.5,
-        dust_radius: 6.0,
-        dust_mote_size: 0.0015,
-        dust_max_pixels: 2.0,
-        dust_brightness: 1.0,
+        dust_radius: 2.5,
+        dust_mote_size: 0.005,
+        dust_max_pixels: 3.0,
+        dust_brightness: 5.0,
         dust_forward_scatter: 0.8,
-        dust_twinkle: 0.5,
+        dust_twinkle: 0.3,
         dust_stir: 0.6,
         dust_stir_radius: 0.8,
     ),
     decals: (
-        max_runtime: 64,
+        max_runtime: 32,
     ),
     npc_lights: (
-        max_lit: 6,
+        max_lit: 4,
         fade_time: 0.3,
     ),
     post: (
-        enabled: true,
+        enabled: false,
         blend_secs: 2.0,
         grading: (
             temperature: 0.0,
