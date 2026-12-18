@@ -91,6 +91,10 @@
     decals: (
         max_runtime: 64,
     ),
+    npc_lights: (
+        max_lit: 6,
+        fade_time: 0.3,
+    ),
     post: (
         enabled: true,
         blend_secs: 2.0,

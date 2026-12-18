@@ -8,17 +8,20 @@
 //!
 //! The moving clip plays while the body moves faster than [`MOVE_START_SPEED`], with a short
 //! crossfade, always at its authored speed. (Matching it to the real speed, as the player's walk
-//! does, is a small addition once a kind has feet that would slide.)
+//! does, is a small addition once a kind has feet that would slide.) Away from the player
+//! (see `detail`) the model holds its pose.
 
 use std::f32::consts::PI;
 use std::time::Duration;
 
 use avian3d::prelude::*;
+use bevy::ecs::entity_disabling::Disabled;
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
 use super::body::BodyShape;
+use super::detail::Detail;
 
 /// Crossfade between the idle and the moving clip.
 const CROSSFADE: Duration = Duration::from_millis(200);
@@ -52,10 +55,16 @@ pub struct NpcModelReady {
     pub scene: Entity,
 }
 
+/// On the model's scene root, the NPC's child that holds the model.
+#[derive(Component, Debug, Clone, Copy)]
+pub(super) struct NpcModelScene;
+
 /// On the model's `AnimationPlayer`: the NPC, the two clips and which one is playing.
 #[derive(Component, Debug, Clone)]
 struct Locomotion {
     npc: Entity,
+    /// The animation graph, also while it is taken off the player (see `play_locomotion`).
+    graph: Handle<AnimationGraph>,
     idle: AnimationNodeIndex,
     moving: AnimationNodeIndex,
     is_moving: bool,
@@ -82,6 +91,7 @@ fn spawn_model(
     commands
         .spawn((
             Name::new(path),
+            NpcModelScene,
             ChildOf(npc),
             WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
             // On the floor below the floating body; upstruct models face +Z, the game's
@@ -132,11 +142,13 @@ fn setup_model(
         return;
     };
     let (graph, nodes) = AnimationGraph::from_clips([idle, moving]);
+    let graph = graphs.add(graph);
     commands.entity(player).insert((
-        AnimationGraphHandle(graphs.add(graph)),
+        AnimationGraphHandle(graph.clone()),
         AnimationTransitions::new(),
         Locomotion {
             npc,
+            graph,
             idle: nodes[0],
             moving: nodes[1],
             // Starts with the idle clip (see `play_locomotion`).
@@ -147,17 +159,34 @@ fn setup_model(
 
 /// Idle or moving clip depending on the NPC's horizontal speed.
 fn play_locomotion(
-    velocities: Query<&LinearVelocity>,
+    mut commands: Commands,
+    npcs: Query<(&LinearVelocity, &Detail), Allow<Disabled>>,
     mut players: Query<(
+        Entity,
         &mut AnimationPlayer,
         &mut AnimationTransitions,
         &mut Locomotion,
+        Has<AnimationGraphHandle>,
     )>,
 ) {
-    for (mut player, mut transitions, mut locomotion) in &mut players {
-        let Ok(velocity) = velocities.get(locomotion.npc) else {
+    for (entity, mut player, mut transitions, mut locomotion, animated) in &mut players {
+        let Ok((velocity, detail)) = npcs.get(locomotion.npc) else {
             continue;
         };
+        // Away from the player the model holds its pose: without its graph, Bevy skips the
+        // player's animation targets entirely (a paused clip would still be sampled).
+        if !detail.is_near() {
+            if animated {
+                commands.entity(entity).remove::<AnimationGraphHandle>();
+            }
+            continue;
+        }
+        if !animated {
+            commands
+                .entity(entity)
+                .insert(AnimationGraphHandle(locomotion.graph.clone()));
+            continue;
+        }
         let speed = Vec2::new(velocity.x, velocity.z).length();
         let moving = if locomotion.is_moving {
             speed > MOVE_STOP_SPEED

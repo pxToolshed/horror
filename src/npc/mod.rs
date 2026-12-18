@@ -24,6 +24,9 @@
 //! - `spawn`: level markers (`"spawn": "enemy"`, `"spawn": "companion"`) and [`SpawnNpc`]
 //! - `brain`: what every kind's brain shares (the scores the AI panel shows)
 //! - `settings`: each kind's tuning values from its own `assets/settings/<kind>.ron`
+//! - `detail`: how much of an NPC runs by its distance from the player (thinking less often
+//!   farther away, asleep far away), and models fading out in the distance
+//! - `lights`: a budget for the lights NPCs carry, so only a few light up the scene at once
 //!
 //! A new kind needs: a folder with a marker component, a `YoetzSuggestion` enum, a settings
 //! struct implementing [`NpcSettings`], a variant of [`NpcKind`] (with its marker value), a spawn
@@ -34,6 +37,8 @@ use bevy::prelude::*;
 mod body;
 mod brain;
 mod companion;
+mod detail;
+mod lights;
 mod look;
 mod model;
 mod motion;
@@ -49,6 +54,10 @@ pub use body::BodyShape;
 pub use brain::LastScores;
 #[cfg(feature = "dev")]
 pub use companion::{CompanionSettings, CompanionSlot};
+#[cfg(feature = "dev")]
+pub use detail::{Detail, DetailLevel};
+#[cfg(feature = "dev")]
+pub use lights::LightBudget;
 #[cfg(feature = "dev")]
 pub use look::LookTarget;
 #[cfg(feature = "dev")]
@@ -71,6 +80,8 @@ pub(super) fn plugin(app: &mut App) {
         motion::plugin,
         model::plugin,
         look::plugin,
+        detail::plugin,
+        lights::plugin,
         spawn::plugin,
         stalker::plugin,
         companion::plugin,
@@ -84,6 +95,9 @@ pub(super) fn plugin(app: &mut App) {
     motion::Steering,
     look::LookTarget,
     perception::Perception,
-    brain::LastScores
+    brain::LastScores,
+    detail::Detail,
+    detail::DetailRanges,
+    lights::LightBudget
 )]
 pub struct Npc;

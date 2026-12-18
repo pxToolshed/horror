@@ -40,6 +40,7 @@ pub const PRESETS: [Preset; 4] = [
         bloom_mip_dimension: 256,
         max_particles: 500,
         max_decals: 16,
+        max_lit_npcs: 2,
         render_scale: 0.75,
     },
     // Medium: weak PCs and integrated GPUs.
@@ -54,6 +55,7 @@ pub const PRESETS: [Preset; 4] = [
         bloom_mip_dimension: 512,
         max_particles: 1000,
         max_decals: 32,
+        max_lit_npcs: 4,
         render_scale: 1.0,
     },
     Preset {
@@ -67,6 +69,7 @@ pub const PRESETS: [Preset; 4] = [
         bloom_mip_dimension: 512,
         max_particles: 2000,
         max_decals: 64,
+        max_lit_npcs: 6,
         render_scale: 1.0,
     },
     Preset {
@@ -80,6 +83,7 @@ pub const PRESETS: [Preset; 4] = [
         bloom_mip_dimension: 1024,
         max_particles: 4000,
         max_decals: 128,
+        max_lit_npcs: 8,
         render_scale: 1.0,
     },
 ];
@@ -155,6 +159,7 @@ pub struct Preset {
     pub bloom_mip_dimension: u32,
     pub max_particles: usize,
     pub max_decals: usize,
+    pub max_lit_npcs: usize,
     pub render_scale: f32,
 }
 
@@ -176,6 +181,7 @@ impl Preset {
         s.bloom.max_mip_dimension = self.bloom_mip_dimension;
         s.particles.max_particles = self.max_particles;
         s.decals.max_runtime = self.max_decals;
+        s.npc_lights.max_lit = self.max_lit_npcs;
         s.render_scale = self.render_scale;
     }
 }
