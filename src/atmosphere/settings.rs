@@ -404,6 +404,19 @@ pub struct ParticleSettings {
     pub dust_density: f32,
     /// Half size (meters) of the box around the camera that holds the dust.
     pub dust_radius: f32,
+    /// Real size of a dust mote (meters, varies ±50 %). Motes smaller than a screen pixel are
+    /// drawn as one pixel and dimmed by the share of it they would cover, so far dust fades away.
+    pub dust_mote_size: f32,
+    /// Largest size a mote is drawn at (screen pixels), however close it is to the camera.
+    pub dust_max_pixels: f32,
+    /// Brightness of the dust where light hits it (1 = like a light grey surface).
+    pub dust_brightness: f32,
+    /// 0..1, how much motes twinkle as they turn (0 = steady).
+    pub dust_twinkle: f32,
+    /// 0..1, share of a moving body's speed (player, NPCs, props) that the dust around it takes on.
+    pub dust_stir: f32,
+    /// How far around a moving body (meters, from its centre line) dust is stirred up.
+    pub dust_stir_radius: f32,
 }
 
 impl Default for ParticleSettings {
@@ -414,6 +427,12 @@ impl Default for ParticleSettings {
             emitter_range: 30.0,
             dust_density: 0.5,
             dust_radius: 6.0,
+            dust_mote_size: 0.0015,
+            dust_max_pixels: 2.0,
+            dust_brightness: 1.0,
+            dust_twinkle: 0.5,
+            dust_stir: 0.6,
+            dust_stir_radius: 0.8,
         }
     }
 }
