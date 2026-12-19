@@ -429,12 +429,12 @@ impl Default for ParticleSettings {
             max_particles: 2000,
             emitter_range: 30.0,
             dust_density: 0.5,
-            dust_radius: 6.0,
-            dust_mote_size: 0.0015,
-            dust_max_pixels: 2.0,
-            dust_brightness: 1.0,
+            dust_radius: 2.5,
+            dust_mote_size: 0.005,
+            dust_max_pixels: 3.0,
+            dust_brightness: 5.0,
             dust_forward_scatter: 0.8,
-            dust_twinkle: 0.5,
+            dust_twinkle: 0.3,
             dust_stir: 0.6,
             dust_stir_radius: 0.8,
         }
@@ -1048,10 +1048,7 @@ mod tests {
     fn shipped_file_parses() {
         let text = std::fs::read_to_string("assets/settings/render.ron").unwrap();
         let settings: RenderSettings = ron::from_str(&text).unwrap();
-        assert_eq!(
-            settings.anti_aliasing,
-            AntiAliasing::Smaa(SmaaQuality::High)
-        );
+        assert!(settings.particles.enabled);
     }
 
     /// The render panel can only switch to an enum variant whose fields reflect `Default`.
