@@ -55,7 +55,7 @@ fn push_props(
 
     let mut factor: f32 = match held.iter().next().map(|held| held.mode) {
         Some(HoldMode::Carry) => settings.carry_speed_factor,
-        Some(HoldMode::Drag) => settings.drag_speed_factor,
+        Some(HoldMode::Drag | HoldMode::Slide) => settings.drag_speed_factor,
         None => 1.0,
     };
 

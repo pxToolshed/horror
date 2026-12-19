@@ -58,6 +58,12 @@ pub struct InteractionSettings {
     pub carry_drop_distance: f32,
     /// The same for a dragged prop's grab point (m).
     pub drag_drop_distance: f32,
+    /// How quickly a held drawer follows the hand: speed per metre of distance (1/s).
+    pub drawer_stiffness: f32,
+    /// Top speed of a held drawer (m/s).
+    pub drawer_max_speed: f32,
+    /// How quickly a drawer comes to rest after letting go (1/s).
+    pub drawer_glide_damping: f32,
     /// Impulse of a throw (N·s); light props fly faster than heavy ones.
     pub throw_impulse: f32,
     /// Top speed of a thrown prop (m/s).
@@ -90,6 +96,9 @@ impl Default for InteractionSettings {
             drag_speed_factor: 0.5,
             carry_drop_distance: 0.8,
             drag_drop_distance: 1.5,
+            drawer_stiffness: 8.0,
+            drawer_max_speed: 1.0,
+            drawer_glide_damping: 5.0,
             throw_impulse: 50.0,
             throw_max_speed: 12.0,
             thrown_min_speed: 1.0,
