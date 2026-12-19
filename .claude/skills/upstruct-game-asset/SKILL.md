@@ -59,7 +59,13 @@ with `export`, `set_export` or a command type, and `guide` topics
    needs a bone of its own or a property. Clips should use few keys
    with easing (`interpolation`) rather than dense keys; springs and
    eased curves are baked into the glTF keys on export, so the game
-   needs nothing extra for them.
+   needs nothing extra for them. Motion generated with Kimodo (skill
+   `upstruct`, `animate_with_kimodo`) is accepted with `in_place` for a
+   character the game moves (a player or an NPC on a controller), so
+   the clip does not fight the game's movement, and with `speed` set to
+   the speed the game moves it at, so the feet keep to the ground; keep its clip names the
+   ones the game plays (`Idle`, `Walk`, ...); generate cycles with
+   `looping` and check the loop point before exporting.
 8. **Characters for a game with weapons and clothes** (guide topic
    `outfits`):
    - Split clips by body region instead of making every combination:

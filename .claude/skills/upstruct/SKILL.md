@@ -1,6 +1,6 @@
 ---
 name: upstruct
-description: Build, sculpt and animate low-poly 3D models in the UpStruct editor through its MCP tools. Use when a task asks to model, change, check or animate something in UpStruct.
+description: Build, sculpt and animate low-poly 3D models in the UpStruct editor through its MCP tools, including motion generated with NVIDIA Kimodo. Use when a task asks to model, change, check or animate something in UpStruct.
 ---
 
 # UpStruct modelling
@@ -71,8 +71,8 @@ Work in these steps and check each before going on.
    `joints` say where the bones below went. Replace or reshape parts
    (`update` the part forms; lofts for limbs keep their written
    coordinates with `set_origin` at `path`). Round characters already
-   have continuous arms, legs and torso that bend at their joints
-   (`continuous_limbs`); for other shapes model a limb as one part
+   have continuous arms, legs, torso and (full biped) fingers that bend
+   at their joints (`continuous_limbs`); for other shapes model a limb as one part
    across its bones (delete the separate parts first) and set
    `softness` on the character; `bends_with` in the result names the
    bones.
@@ -90,7 +90,8 @@ Work in these steps and check each before going on.
 5. Look. `render` with `focus` on the head or hands and `views: ["front",
    "left"]`; `overlaps` for `twins`, `coplanar` faces and `hidden` parts
    (parts reaching into each other are normal),
-   `check_joints` with a bent pose for joints that clip.
+   `check_joints` with a bent pose for joints that clip or thin, then
+   `render` the bent pose too: the check does not judge the shape.
    `checkpoint` before big changes.
 6. `save` to the file asked for.
 
@@ -129,5 +130,42 @@ Work in these steps and check each before going on.
 6. Check. `list_bones` with `bones: ["LeftFoot", "RightFoot"]` and
    `times` across the clip: a standing foot keeps its place. `render`
    with `clip` and `frames` for a contact sheet. `check_joints` with
-   the clip names joints where parts clip.
+   the clip names joints where parts clip or thin.
+7. `save` to the file asked for.
+
+## Animate with Kimodo (`animate_with_kimodo`)
+
+1. Prepare. `guide` with topics `animation` and `characters`. `open` the
+   character (a *Biped (full)* takes the motion joint for joint; a classic
+   biped folds the extra joints into its bones). `kimodo_status`; if it
+   is not `ready`, `kimodo_start` and ask `kimodo_status` again until it
+   is (about 20 s, or longer the first time). If Kimodo is not set up,
+   say so and animate by hand (`animate_walk`).
+2. Clip. `add_clip` (the length asked for, `looping` for a cycle). Key
+   only the moments that matter as key poses: where a hand rests, a
+   crouch, a turn. Fewer and further apart is better; none is fine.
+   For a cycle, key the same pose at the start and the end, the hips
+   moved on by one cycle's travel (or in place); without them the
+   motion's own rhythm sets the cycle's length.
+3. Prompt. `generate_motion` with the character, the clip, `start`,
+   `segments` (English, "A person ...", the body's speed, posture and
+   mood, not the story; each 0.1 to 10 s), `samples` 2 to 4 and
+   `looping` for a cycle (one part; with key poses one cycle long, at
+   most 3.3 s; without them about two seconds for a walk, the cycle is
+   found in it). Several parts may hold key poses anywhere. Read the
+   `hint` (an old bridge needs updating); over dense
+   keys pass `key_poses` `none`.
+4. Choose. `render` with `sample` and `frames` 8 for each sample; pick
+   the one that reads best. Floating, sliding or a joint bent wrongly:
+   another sample or `seed` rather than repairs.
+5. Accept. `accept_motion` with the sample (`in_place` for characters
+   a game moves, `speed` for the game's walking speed, `hand_pose` and
+   `finger_swing` for the fingers, `rotation_tolerance` higher for fewer
+   keys). Read its `notes`: more than ±30 % speed change looks hurried
+   or slow, so describe the pace in the prompt and generate again. Only a pose (a start or key pose for the next motion):
+   `accept_motion` with `at`.
+6. Check. `list_bones` with `bones: ["LeftFoot", "RightFoot"]` and
+   `times` across the clip: planted feet keep their place and stand on
+   the ground. `render` with `clip` and `frames`, and over the loop
+   point for a cycle.
 7. `save` to the file asked for.
