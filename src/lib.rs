@@ -16,6 +16,7 @@ pub use atmosphere::{
 };
 #[cfg(feature = "dev")]
 mod dev_tools;
+mod drawers;
 mod interaction;
 mod level;
 mod models;
@@ -41,6 +42,7 @@ impl Plugin for GamePlugin {
             models::plugin,
             player::plugin,
             props::plugin,
+            drawers::plugin,
             interaction::plugin,
             npc::plugin,
         ));

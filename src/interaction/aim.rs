@@ -7,6 +7,7 @@ use bevy::prelude::*;
 
 use super::hold::Held;
 use super::settings::InteractionSettings;
+use crate::drawers::Drawer;
 use crate::player::{EYE_OFFSET_STANDING, Player, PlayerCamera, ViewMode};
 use crate::props::Prop;
 
@@ -23,7 +24,7 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, (find_target, update_dot).chain());
 }
 
-/// The prop the player could grab right now.
+/// The prop or drawer the player could grab right now.
 #[derive(Resource, Default, Debug)]
 pub(super) struct AimTarget(pub Option<Aimed>);
 
@@ -77,7 +78,7 @@ fn find_target(
     player: Single<(Entity, &GlobalTransform), With<Player>>,
     camera: Single<&GlobalTransform, With<PlayerCamera>>,
     colliders: Query<&ColliderOf>,
-    props: Query<(), (With<Prop>, Without<Held>)>,
+    props: Query<(), (Or<(With<Prop>, With<Drawer>)>, Without<Held>)>,
     mut target: ResMut<AimTarget>,
 ) {
     if *view == ViewMode::Isometric {

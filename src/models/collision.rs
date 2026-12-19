@@ -9,6 +9,9 @@
 //! inside a prop becomes a convex hull, and a prop without any collision hint gets one hull
 //! around all its meshes.
 //!
+//! Nodes with a `"drawer"` key become drawers ([`Drawer`]), bodies of their own as well: their
+//! collision works like that of a prop.
+//!
 //! Our own implementation instead of Avian's `ColliderConstructorHierarchy`, because older
 //! upstruct exports contain meshes without an index buffer (every triangle has its own
 //! vertices); Avian rejects such meshes.
@@ -22,6 +25,7 @@ use bevy::world_serialization::WorldInstanceReady;
 
 use super::Collision;
 use super::hints::{self, CollisionHint};
+use crate::drawers::Drawer;
 use crate::props::Prop;
 
 pub(super) fn plugin(app: &mut App) {
@@ -80,9 +84,21 @@ fn add_colliders(
         Collider::convex_hull(&points)
     };
 
+    let drawers: Vec<Entity> = children
+        .iter_descendants(root)
+        .filter_map(|entity| {
+            let hint = hints::parse_drawer(&extras.get(entity).ok()?.value)?;
+            commands
+                .entity(entity)
+                .insert(Drawer::new(hint.travel, hint.open));
+            Some(entity)
+        })
+        .collect();
+
     // Props first, so their rigid bodies exist before the colliders below them.
     let props: Vec<(Entity, f32)> = children
         .iter_descendants(root)
+        .filter(|entity| !drawers.contains(entity))
         .filter_map(|entity| {
             Some((
                 entity,
@@ -100,11 +116,17 @@ fn add_colliders(
             TransformInterpolation,
         ));
     }
-    // The prop `entity` belongs to (itself or its nearest prop ancestor below the root).
-    let prop_of = |entity: Entity| {
+    let bodies: Vec<Entity> = props
+        .iter()
+        .map(|&(prop, _)| prop)
+        .chain(drawers.iter().copied())
+        .collect();
+    // The prop or drawer `entity` belongs to (itself or its nearest such ancestor below the
+    // root).
+    let body_of = |entity: Entity| {
         let mut at = entity;
         loop {
-            if props.iter().any(|&(prop, _)| prop == at) {
+            if bodies.contains(&at) {
                 return Some(at);
             }
             if at == root {
@@ -134,7 +156,7 @@ fn add_colliders(
 
     if hinted.is_empty() {
         for entity in children.iter_descendants(root) {
-            if prop_of(entity).is_some() {
+            if body_of(entity).is_some() {
                 continue;
             }
             if let Some(mesh) = mesh_of(entity)
@@ -147,8 +169,8 @@ fn add_colliders(
 
     for &(node, hint) in &hinted {
         match hint {
-            CollisionHint::Mesh if prop_of(node).is_some() => {
-                warn!("`mesh` collision inside a dynamic prop; using a convex hull instead");
+            CollisionHint::Mesh if body_of(node).is_some() => {
+                warn!("`mesh` collision inside a moving body; using a convex hull instead");
                 if let Some(collider) = count(hull_of(node)) {
                     commands.entity(node).insert(collider);
                 }
@@ -186,18 +208,22 @@ fn add_colliders(
         }
     }
 
-    // A prop without any collider hint of its own gets a hull around all its meshes. `none`
-    // does not count here: a loose physics prop always needs a shape.
-    for &(prop, _) in &props {
+    // A prop or drawer without any collider hint of its own gets a hull around all its meshes.
+    // `none` does not count here: a moving body always needs a shape.
+    for &body in &bodies {
         let has_hint = hinted
             .iter()
-            .any(|&(node, hint)| hint != CollisionHint::None && prop_of(node) == Some(prop));
-        if !has_hint && let Some(collider) = count(hull_of(prop)) {
-            commands.entity(prop).insert(collider);
+            .any(|&(node, hint)| hint != CollisionHint::None && body_of(node) == Some(body));
+        if !has_hint && let Some(collider) = count(hull_of(body)) {
+            commands.entity(body).insert(collider);
         }
     }
 
-    debug!("{added} colliders created, {} props", props.len());
+    debug!(
+        "{added} colliders created, {} props, {} drawers",
+        props.len(),
+        drawers.len()
+    );
     if failed > 0 {
         warn!("{failed} meshes without a collider (no valid triangles)");
     }

@@ -8,6 +8,9 @@
 //! player (see [`GameLayer::Held`]), and it is let go when it gets stuck too far behind. After
 //! letting go (or throwing) it keeps passing through the player until it is clear of them.
 //!
+//! Drawers slide along their rail instead: the hand pulls the grabbed point along it, up to the
+//! end stops (see `drawers`).
+//!
 //! Left click throws a carried prop along the view; it carries [`Thrown`] while it flies.
 
 use avian3d::prelude::*;
@@ -16,6 +19,7 @@ use bevy_enhanced_input::prelude::*;
 
 use super::aim::{AimTarget, eye_position};
 use super::settings::InteractionSettings;
+use crate::drawers::{Drawer, Rail, SlideDrawers};
 use crate::player::{Grab, Player, PlayerCamera, Throw, ViewMode};
 use crate::props::{GameLayer, Thrown};
 
@@ -28,7 +32,12 @@ pub(super) fn plugin(app: &mut App) {
         )
         .add_systems(
             FixedUpdate,
-            (hold_props, settle_thrown_props, collide_once_clear),
+            (
+                slide_held_drawer.before(SlideDrawers),
+                hold_props,
+                settle_thrown_props,
+                collide_once_clear,
+            ),
         );
 }
 
@@ -69,6 +78,8 @@ pub(super) enum HoldMode {
     Carry,
     /// Too heavy to lift: pulled over the floor at the grab point.
     Drag,
+    /// A drawer: pulled along its rail.
+    Slide,
 }
 
 impl HoldMode {
@@ -87,7 +98,7 @@ fn grab_or_let_go(
     settings: Res<InteractionSettings>,
     target: Res<AimTarget>,
     held: Query<Entity, With<Held>>,
-    bodies: Query<(&Position, &Rotation, &ComputedMass)>,
+    bodies: Query<(&Position, &Rotation, &ComputedMass, Has<Drawer>)>,
     body_colliders: Query<&RigidBodyColliders>,
     player: Single<&GlobalTransform, With<Player>>,
 ) {
@@ -98,13 +109,17 @@ fn grab_or_let_go(
     let Some(aimed) = target.0 else {
         return;
     };
-    let Ok((position, rotation, mass)) = bodies.get(aimed.body) else {
+    let Ok((position, rotation, mass, is_drawer)) = bodies.get(aimed.body) else {
         return;
     };
-    let mode = HoldMode::for_mass(mass.value(), &settings);
+    let mode = if is_drawer {
+        HoldMode::Slide
+    } else {
+        HoldMode::for_mass(mass.value(), &settings)
+    };
     let distance = match mode {
         HoldMode::Carry => settings.hold_distance,
-        HoldMode::Drag => aimed.point.distance(eye_position(&player)),
+        HoldMode::Drag | HoldMode::Slide => aimed.point.distance(eye_position(&player)),
     };
     let mut entity = commands.entity(aimed.body);
     entity
@@ -211,13 +226,16 @@ fn hold_props(
     player: Single<&GlobalTransform, With<Player>>,
     camera: Single<&GlobalTransform, With<PlayerCamera>>,
     time: Res<Time>,
-    mut held: Query<(
-        Entity,
-        &mut Held,
-        &ComputedMass,
-        &ComputedCenterOfMass,
-        Forces,
-    )>,
+    mut held: Query<
+        (
+            Entity,
+            &mut Held,
+            &ComputedMass,
+            &ComputedCenterOfMass,
+            Forces,
+        ),
+        Without<Drawer>,
+    >,
 ) {
     let eye = eye_position(&player);
     let forward = camera.forward();
@@ -247,8 +265,37 @@ fn hold_props(
                 let force = drag_force(offset, forces.velocity_at_point(anchor), weight, &settings);
                 forces.apply_force_at_point(force, anchor);
             }
+            // Only drawers, see `slide_held_drawer`.
+            HoldMode::Slide => {}
         }
     }
+}
+
+/// Pulls the held drawer along its rail, so the grabbed point follows the view.
+fn slide_held_drawer(
+    mut commands: Commands,
+    settings: Res<InteractionSettings>,
+    player: Single<&GlobalTransform, With<Player>>,
+    camera: Single<&GlobalTransform, With<PlayerCamera>>,
+    time: Res<Time>,
+    mut held: Query<(Entity, &mut Held, &mut Drawer, &Rail, &Position, &Rotation)>,
+) {
+    for (entity, mut held, mut drawer, rail, position, rotation) in &mut held {
+        let target = eye_position(&player) + camera.forward() * held.distance;
+        let offset = target - (position.0 + rotation.0 * held.anchor);
+        if held.stuck(offset, settings.drag_drop_distance, time.delta_secs()) {
+            let_go(&mut commands, entity);
+            continue;
+        }
+        drawer.speed = drawer_speed(offset.dot(rail.axis), &settings);
+        drawer.glide_damping = settings.drawer_glide_damping;
+    }
+}
+
+/// Speed of a held drawer whose grabbed point is `distance` behind the hand along the rail.
+fn drawer_speed(distance: f32, settings: &InteractionSettings) -> f32 {
+    (distance * settings.drawer_stiffness)
+        .clamp(-settings.drawer_max_speed, settings.drawer_max_speed)
 }
 
 /// Pull on a dragged prop's grab point: a damped spring, capped, and never strong enough
@@ -294,6 +341,14 @@ mod tests {
         let settings = InteractionSettings::default();
         assert!(throw_speed(8.0, &settings) < throw_speed(4.0, &settings));
         assert_eq!(throw_speed(0.1, &settings), settings.throw_max_speed);
+    }
+
+    #[test]
+    fn drawers_follow_the_hand_at_a_limited_speed() {
+        let settings = InteractionSettings::default();
+        assert_eq!(drawer_speed(0.0, &settings), 0.0);
+        assert!(drawer_speed(0.02, &settings) > 0.0);
+        assert_eq!(drawer_speed(-5.0, &settings), -settings.drawer_max_speed);
     }
 
     #[test]

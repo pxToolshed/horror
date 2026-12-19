@@ -72,6 +72,16 @@ up to `carry_mass_limit`, dragged above it) and throws with a left click. Give t
 without any collision hint gets one hull around all its meshes. Tuning values live in
 `assets/settings/interaction.ron` (F11 → Interaction in dev builds).
 
+### Drawers
+
+A node with `"drawer": <metres>` in its extras is a drawer (`src/drawers.rs`): E grabs it, looking
+around or walking pulls it out and pushes it in, E lets go. It slides along its own local +Z by at
+most that many metres and stops there; it can never be taken out, tilted or jammed. Use
+`"drawer_open": <metres>` when it is modelled partly open. Build the drawer as a group (front, floor,
+sides, back, each with `box` collision) and leave a real hole in the furniture, whose collision is
+`mesh`. Things lying in a drawer are ordinary props next to it in the scene tree, not children; they
+ride along. How it follows the hand: `drawer_*` in `assets/settings/interaction.ron`.
+
 ## NPCs
 
 A point marker's `spawn` key names the NPC that starts there (`src/npc/`); the NPC stands on the

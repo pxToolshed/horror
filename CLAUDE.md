@@ -30,7 +30,8 @@ interview.
   F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);
   Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
-  E grabs or lets go of a physics prop, left click throws it, walking into one pushes it
+  E grabs or lets go of a physics prop, left click throws it, walking into one pushes it;
+  E also pulls drawers, which stop at the end of their rail
   (`interaction/`, `assets/settings/interaction.ron`, live in F11 → Interaction)
 - `cargo run`: without dev features
 - `cargo clippy` / `cargo test`
@@ -126,7 +127,7 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   A loose physics prop without a hint of its own gets a convex hull.
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"spawn": "companion"`, `"dynamic": true` with optional `"mass"`
-  (kg), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
+  (kg), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
   a bone's key does not reach its skinned parts), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
   `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
   `tests/upstruct_keys.rs`.

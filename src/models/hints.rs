@@ -92,9 +92,52 @@ pub(super) fn parse_dynamic(json: &str) -> Option<f32> {
     }
 }
 
+/// How a drawer slides, see [`parse_drawer`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct DrawerHint {
+    /// How far it can be pulled out (m).
+    pub travel: f32,
+    /// How far it is pulled out as modelled (m).
+    pub open: f32,
+}
+
+#[derive(Deserialize)]
+struct RawDrawer {
+    drawer: Option<f32>,
+    #[serde(default)]
+    drawer_open: f32,
+}
+
+/// Reads whether a node is a drawer: `{ "drawer": 0.4, "drawer_open": 0.1 }`, how far it can be
+/// pulled out along its local +Z and how far it already is as modelled (optional), in metres.
+pub(super) fn parse_drawer(json: &str) -> Option<DrawerHint> {
+    let raw: RawDrawer = serde_json::from_str(json).ok()?;
+    let travel = raw.drawer?;
+    if !(travel > 0.0 && travel.is_finite()) {
+        warn!("invalid drawer travel {travel} m; the drawer stays fixed");
+        return None;
+    }
+    Some(DrawerHint {
+        travel,
+        open: raw.drawer_open.clamp(0.0, travel),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_drawers() {
+        let parsed = |json| parse_drawer(json).map(|hint| (hint.travel, hint.open));
+        assert_eq!(parsed(r#"{"drawer":0.4}"#), Some((0.4, 0.0)));
+        assert_eq!(
+            parsed(r#"{"drawer":0.4,"drawer_open":0.9}"#),
+            Some((0.4, 0.4))
+        );
+        assert_eq!(parsed(r#"{"drawer":0}"#), None);
+        assert_eq!(parsed(r#"{"collision":"mesh"}"#), None);
+    }
 
     #[test]
     fn reads_dynamic_props() {
