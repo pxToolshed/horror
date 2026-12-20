@@ -1,0 +1,18 @@
+// Sets of garments (src/outfits/settings.rs): preset -> slot -> variant, "" = none.
+// Saved from the movement and view panel (F11 → Outfit).
+(
+    presets: {
+        "sleep": {
+            "bottom": "pajama_pants",
+            "feet": "",
+            "outer": "",
+            "top": "pajama_shirt",
+        },
+        "station": {
+            "bottom": "work_trousers",
+            "feet": "work_boots",
+            "outer": "work_jacket",
+            "top": "undershirt",
+        },
+    },
+)

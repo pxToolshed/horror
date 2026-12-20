@@ -21,10 +21,14 @@ mod interaction;
 mod level;
 mod models;
 mod npc;
+mod outfits;
 mod player;
 mod props;
 mod third_party;
 
+/// Clothes for gameplay code: `commands.trigger(Wear { .. })` or
+/// `commands.trigger(WearPreset { .. })` on a character with [`Wearing`].
+pub use outfits::{Wardrobe, Wear, WearPreset, Wearing};
 /// Camera motion for gameplay code: `commands.trigger(CameraHit { from, strength })`,
 /// `commands.trigger(CameraTrauma(amount))` and the `FearLevel` resource.
 pub use player::{CameraHit, CameraTrauma, FearLevel};
@@ -47,6 +51,7 @@ impl Plugin for GamePlugin {
             drawers::plugin,
             interaction::plugin,
             npc::plugin,
+            outfits::plugin,
         ));
 
         #[cfg(feature = "dev")]

@@ -1,7 +1,8 @@
 //! F11: movement and view panel. Edits the player movement values, the walk animation,
 //! pushing/carrying/throwing props, the current and start view and the shoulder and iso camera,
-//! and the camera motion (`camera_motion_panel`); the Save buttons write `movement.ron`,
-//! `locomotion.ron`, `interaction.ron`, `view.ron` and `camera_motion.ron` (the source files,
+//! the camera motion (`camera_motion_panel`) and the player's clothes (`outfit_panel`); the Save
+//! buttons write `movement.ron`, `locomotion.ron`, `interaction.ron`, `view.ron`,
+//! `camera_motion.ron` and `outfits.ron` (the source files,
 //! not copies in `target`). Saved files are applied again through hot reload.
 
 use bevy::prelude::*;
@@ -9,6 +10,7 @@ use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_inspector_egui::bevy_inspector;
 
 use super::camera_motion_panel::camera_motion_section;
+use super::outfit_panel::outfit_section;
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
 use crate::interaction::InteractionSettings;
 use crate::player::{
@@ -124,6 +126,9 @@ fn player_panel(world: &mut World) {
                 egui::CollapsingHeader::new("Camera motion")
                     .default_open(true)
                     .show(ui, |ui| camera_motion_section(world, ui));
+                egui::CollapsingHeader::new("Outfit")
+                    .default_open(false)
+                    .show(ui, |ui| outfit_section(world, ui));
             });
         });
 }
