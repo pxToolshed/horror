@@ -14,6 +14,13 @@
 //! end stops (see `drawers`).
 //!
 //! Left click throws a carried prop along the view; it carries [`Thrown`] while it flies.
+//!
+//! A held prop never presses into what it can't move: each step its move towards the hold
+//! point is swept with its own shape and slides along walls and heavier things instead of
+//! pushing into them (Avian only pushes overlapping bodies apart at a limited speed, so a
+//! prop driven into a wall would sink in). It is let go when a wall comes between the eyes
+//! and the prop. Held and thrown props are swept against moving bodies too ([`SweptCcd`]), so
+//! they don't tunnel through thin doors or a dynamic locker.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -46,8 +53,16 @@ pub(super) fn plugin(app: &mut App) {
 
 /// Extra room around the player before a let-go prop collides with them again (m).
 const CLEARANCE: f32 = 0.05;
-/// How long a held prop may stay too far from where it should be before it is let go (s).
+/// How long a held prop may stay too far from where it should be, or out of sight, before
+/// it is let go (s).
 const STUCK_SECS: f32 = 0.3;
+/// Gap a carried prop keeps from what its move is swept against (m).
+const SKIN: f32 = 0.005;
+/// How often a carried prop's move per step may slide along a surface it hits.
+const SLIDE_STEPS: usize = 3;
+/// Continuous collision detection of held and thrown props: swept against all bodies,
+/// including dynamic ones (by default Avian sweeps only against static and kinematic ones).
+const HELD_CCD: SweptCcd = SweptCcd::new().with_filter(CcdFilter::ALL);
 
 /// On a prop the player is holding.
 #[derive(Component, Debug, Clone, Copy)]
@@ -57,16 +72,16 @@ pub(super) struct Held {
     anchor: Vec3,
     /// How far in front of the eyes the prop is held (m).
     distance: f32,
-    /// How long the prop has been too far from where it should be (s).
+    /// How long the prop has been too far from where it should be, or out of sight (s).
     stuck_secs: f32,
 }
 
 impl Held {
-    /// Whether the prop has been further than `drop_distance` from where it should be for
-    /// [`STUCK_SECS`]: it got caught behind something. A quick turn of the view alone does
-    /// not count, the prop catches up in time.
-    fn stuck(&mut self, offset: Vec3, drop_distance: f32, delta_secs: f32) -> bool {
-        if offset.length() > drop_distance {
+    /// Whether the prop has been `lost` (too far from where it should be, or out of sight) for
+    /// [`STUCK_SECS`]: it got caught behind something. A quick turn of the view alone does not
+    /// count, the prop catches up in time.
+    fn stuck(&mut self, lost: bool, delta_secs: f32) -> bool {
+        if lost {
             self.stuck_secs += delta_secs;
         } else {
             self.stuck_secs = 0.0;
@@ -138,6 +153,9 @@ fn grab_or_let_go(
             stuck_secs: 0.0,
         })
         .remove::<(Thrown, LetGo)>();
+    if mode != HoldMode::Slide {
+        entity.insert(HELD_CCD);
+    }
     if mode == HoldMode::Carry {
         entity.insert((
             GravityScale(0.0),
@@ -154,7 +172,7 @@ fn grab_or_let_go(
 fn let_go(commands: &mut Commands, entity: Entity) {
     commands
         .entity(entity)
-        .remove::<(Held, GravityScale, AngularDamping)>()
+        .remove::<(Held, GravityScale, AngularDamping, SweptCcd)>()
         .insert(LetGo);
 }
 
@@ -206,7 +224,9 @@ fn throw(
     if let Ok(mut velocity) = velocities.get_mut(entity) {
         velocity.0 = camera.forward() * speed;
     }
-    commands.entity(entity).insert(Thrown { by: *player });
+    commands
+        .entity(entity)
+        .insert((Thrown { by: *player }, HELD_CCD));
 }
 
 /// Speed of a thrown prop: the throw impulse over its mass, capped.
@@ -231,6 +251,7 @@ fn hold_props(
     mut commands: Commands,
     settings: Res<InteractionSettings>,
     gravity: Res<Gravity>,
+    spatial: SpatialQuery,
     player: Single<&GlobalTransform, With<Player>>,
     camera: Single<&GlobalTransform, With<PlayerCamera>>,
     time: Res<Time>,
@@ -240,32 +261,58 @@ fn hold_props(
             &mut Held,
             &ComputedMass,
             &ComputedCenterOfMass,
+            &RigidBodyColliders,
             Forces,
         ),
         Without<Drawer>,
     >,
+    shapes: Query<(&Collider, &Position, &Rotation)>,
+    colliders: Query<&'static ColliderOf>,
+    bodies: Query<(&'static RigidBody, &'static ComputedMass)>,
 ) {
     let eye = eye_position(&player);
     let forward = camera.forward();
-    for (entity, mut held, mass, center_of_mass, mut forces) in &mut held {
+    let delta_secs = time.delta_secs();
+    for (entity, mut held, mass, center_of_mass, own_colliders, mut forces) in &mut held {
         let target = eye + forward * held.distance;
         let position = forces.position();
         let rotation = forces.rotation();
+        let obstacles = Obstacles {
+            mass: mass.value(),
+            colliders: &colliders,
+            bodies: &bodies,
+        };
         match held.mode {
             HoldMode::Carry => {
                 let center = position + rotation * center_of_mass.0;
                 let offset = target - center;
-                if held.stuck(offset, settings.carry_drop_distance, time.delta_secs()) {
+                let lost = offset.length() > settings.carry_drop_distance
+                    || !in_sight(&spatial, eye, center, entity, &obstacles);
+                if held.stuck(lost, delta_secs) {
                     let_go(&mut commands, entity);
                     continue;
                 }
-                *forces.linear_velocity_mut() =
+                let wanted =
                     (offset * settings.carry_stiffness).clamp_length_max(settings.carry_max_speed);
+                let own: Vec<(&Collider, Vec3, Quat)> = own_colliders
+                    .iter()
+                    .filter_map(|collider| shapes.get(collider).ok())
+                    .map(|(shape, position, rotation)| (shape, position.0, rotation.0))
+                    .collect();
+                let filter = SpatialQueryFilter::from_mask(GameLayer::held().filters)
+                    .with_excluded_entities(own_colliders.iter());
+                *forces.linear_velocity_mut() = if delta_secs > 0.0 {
+                    sweep(&spatial, &own, wanted * delta_secs, &filter, &obstacles) / delta_secs
+                } else {
+                    Vec3::ZERO
+                };
             }
             HoldMode::Drag => {
                 let anchor = position + rotation * held.anchor;
                 let offset = target - anchor;
-                if held.stuck(offset, settings.drag_drop_distance, time.delta_secs()) {
+                let lost = offset.length() > settings.drag_drop_distance
+                    || !in_sight(&spatial, eye, anchor, entity, &obstacles);
+                if held.stuck(lost, delta_secs) {
                     let_go(&mut commands, entity);
                     continue;
                 }
@@ -277,6 +324,115 @@ fn hold_props(
             HoldMode::Slide => {}
         }
     }
+}
+
+/// What a held prop of `mass` can't shove aside: static and kinematic bodies, and dynamic ones
+/// at least as heavy as the prop. Lighter props in the way are pushed by the physics as usual.
+struct Obstacles<'a, 'w, 's> {
+    mass: f32,
+    colliders: &'a Query<'w, 's, &'static ColliderOf>,
+    bodies: &'a Query<'w, 's, (&'static RigidBody, &'static ComputedMass)>,
+}
+
+impl Obstacles<'_, '_, '_> {
+    fn contains(&self, collider: Entity) -> bool {
+        let Ok(ColliderOf { body }) = self.colliders.get(collider) else {
+            return true;
+        };
+        match self.bodies.get(*body) {
+            Ok((RigidBody::Dynamic, mass)) => mass.value() >= self.mass,
+            _ => true,
+        }
+    }
+}
+
+/// Whether the eyes see `point` on the held prop `body`: no obstacle lies in between. The
+/// player and friendly NPCs don't count.
+fn in_sight(
+    spatial: &SpatialQuery,
+    eye: Vec3,
+    point: Vec3,
+    body: Entity,
+    obstacles: &Obstacles,
+) -> bool {
+    let Ok(direction) = Dir3::new(point - eye) else {
+        return true;
+    };
+    let filter = SpatialQueryFilter::from_mask([GameLayer::Default, GameLayer::Held]);
+    let predicate = |collider: Entity| {
+        obstacles
+            .colliders
+            .get(collider)
+            .is_ok_and(|of| of.body == body)
+            || obstacles.contains(collider)
+    };
+    spatial
+        .cast_ray_predicate(
+            eye,
+            direction,
+            eye.distance(point),
+            true,
+            &filter,
+            &predicate,
+        )
+        .is_none_or(|hit| {
+            obstacles
+                .colliders
+                .get(hit.entity)
+                .is_ok_and(|of| of.body == body)
+        })
+}
+
+/// How far a prop made of `shapes` (collider, position, rotation) gets of `motion` this step:
+/// swept with its shapes, stopped short of obstacles and sliding along them with the rest.
+fn sweep(
+    spatial: &SpatialQuery,
+    shapes: &[(&Collider, Vec3, Quat)],
+    mut motion: Vec3,
+    filter: &SpatialQueryFilter,
+    obstacles: &Obstacles,
+) -> Vec3 {
+    let predicate = |collider: Entity| obstacles.contains(collider);
+    let mut moved = Vec3::ZERO;
+    for _ in 0..SLIDE_STEPS {
+        let Ok(direction) = Dir3::new(motion) else {
+            break;
+        };
+        let config = ShapeCastConfig {
+            max_distance: motion.length(),
+            // A prop already touching a wall may still move away from it.
+            ignore_origin_penetration: true,
+            ..default()
+        };
+        let hit = shapes
+            .iter()
+            .filter_map(|&(shape, position, rotation)| {
+                spatial.cast_shape_predicate(
+                    shape,
+                    position + moved,
+                    rotation,
+                    direction,
+                    &config,
+                    filter,
+                    &predicate,
+                )
+            })
+            .min_by(|a, b| a.distance.total_cmp(&b.distance));
+        let Some(hit) = hit else {
+            moved += motion;
+            break;
+        };
+        let travel = (hit.distance - SKIN).max(0.0);
+        moved += direction * travel;
+        motion = slide(direction * (motion.length() - travel), hit.normal1);
+    }
+    moved
+}
+
+/// What is left of `motion` against a surface with outward `normal`: the part into the
+/// surface is removed, the part along it stays.
+fn slide(motion: Vec3, normal: Vec3) -> Vec3 {
+    motion - normal * motion.dot(normal).min(0.0)
 }
 
 /// Pulls the held drawer along its rail, so the grabbed point follows the view.
@@ -291,7 +447,8 @@ fn slide_held_drawer(
     for (entity, mut held, mut drawer, rail, position, rotation) in &mut held {
         let target = eye_position(&player) + camera.forward() * held.distance;
         let offset = target - (position.0 + rotation.0 * held.anchor);
-        if held.stuck(offset, settings.drag_drop_distance, time.delta_secs()) {
+        let lost = offset.length() > settings.drag_drop_distance;
+        if held.stuck(lost, time.delta_secs()) {
             let_go(&mut commands, entity);
             continue;
         }
@@ -322,7 +479,7 @@ fn settle_thrown_props(
 ) {
     for (entity, velocity) in &thrown {
         if velocity.length() < settings.thrown_min_speed {
-            commands.entity(entity).remove::<Thrown>();
+            commands.entity(entity).remove::<(Thrown, SweptCcd)>();
         }
     }
 }
@@ -357,6 +514,33 @@ mod tests {
         assert_eq!(drawer_speed(0.0, &settings), 0.0);
         assert!(drawer_speed(0.02, &settings) > 0.0);
         assert_eq!(drawer_speed(-5.0, &settings), -settings.drawer_max_speed);
+    }
+
+    #[test]
+    fn carried_props_slide_along_walls_but_not_into_them() {
+        let wall = Vec3::X;
+        assert_eq!(
+            slide(Vec3::new(-1.0, 0.0, 2.0), wall),
+            Vec3::new(0.0, 0.0, 2.0)
+        );
+        assert_eq!(
+            slide(Vec3::new(1.0, 0.0, 2.0), wall),
+            Vec3::new(1.0, 0.0, 2.0)
+        );
+    }
+
+    #[test]
+    fn props_count_as_stuck_only_after_a_while() {
+        let mut held = Held {
+            mode: HoldMode::Carry,
+            anchor: Vec3::ZERO,
+            distance: 1.0,
+            stuck_secs: 0.0,
+        };
+        assert!(!held.stuck(true, STUCK_SECS * 0.6));
+        assert!(!held.stuck(false, STUCK_SECS * 0.6));
+        assert!(!held.stuck(true, STUCK_SECS * 0.6));
+        assert!(held.stuck(true, STUCK_SECS * 0.6));
     }
 
     #[test]

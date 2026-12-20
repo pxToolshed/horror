@@ -54,7 +54,8 @@ pub struct InteractionSettings {
     /// Walking speed while dragging, as a share of the normal speed.
     pub drag_speed_factor: f32,
     /// A carried prop is let go once it stays this far from the hold point for a moment, e.g.
-    /// when it got stuck behind something (m).
+    /// when it got stuck behind something (m). It is also let go when a wall comes between
+    /// the eyes and the prop.
     pub carry_drop_distance: f32,
     /// The same for a dragged prop's grab point (m).
     pub drag_drop_distance: f32,

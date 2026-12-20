@@ -16,6 +16,10 @@
 //! ([`SignalSource`](crate::signals::SignalSource)), kinematic bodies of
 //! their own too, so the player can aim at them and they can move.
 //!
+//! A moving body's hull with more than [`MAX_BODY_HULL_POINTS`] corners gets a warning: a
+//! finely modelled, rounded underside (a pillow) gives the physics a new resting face every
+//! step, so the prop jitters and never sleeps. A `box` hint fixes that.
+//!
 //! Our own implementation instead of Avian's `ColliderConstructorHierarchy`, because older
 //! upstruct exports contain meshes without an index buffer (every triangle has its own
 //! vertices); Avian rejects such meshes.
@@ -31,6 +35,10 @@ use super::Collision;
 use super::hints::{self, CollisionHint};
 use crate::drawers::Drawer;
 use crate::props::Prop;
+
+/// Corners a moving body's convex hull may have before it gets a warning. Plain props (books,
+/// boxes, boots, the alarm clock) stay well below; sculpted pillows have 150 to 230.
+const MAX_BODY_HULL_POINTS: usize = 128;
 
 pub(super) fn plugin(app: &mut App) {
     app.register_type::<MeshCollision>()
@@ -55,6 +63,7 @@ fn add_colliders(
     parents: Query<&ChildOf>,
     transforms: Query<&Transform>,
     extras: Query<&GltfExtras>,
+    names: Query<&Name>,
     meshes_on_entities: Query<&Mesh3d>,
     meshes: Res<Assets<Mesh>>,
 ) {
@@ -169,6 +178,24 @@ fn add_colliders(
         }
     };
 
+    // A hull for a moving body, with a warning when it is too finely detailed to rest calmly.
+    let body_hull = |node: Entity| {
+        let collider = hull_of(node)?;
+        let points = collider
+            .shape()
+            .as_convex_polyhedron()
+            .map_or(0, |hull| hull.points().len());
+        if points > MAX_BODY_HULL_POINTS {
+            let name = names.get(node).map_or("?", |name| name.as_str());
+            warn!(
+                "moving body `{name}`: its convex hull has {points} corners \
+                 (more than {MAX_BODY_HULL_POINTS}), so it may jitter instead of coming to rest; \
+                 give it a `box` collision hint"
+            );
+        }
+        Some(collider)
+    };
+
     if hinted.is_empty() {
         for entity in children.iter_descendants(root) {
             if body_of(entity).is_some() {
@@ -186,7 +213,7 @@ fn add_colliders(
         match hint {
             CollisionHint::Mesh if body_of(node).is_some() => {
                 warn!("`mesh` collision inside a moving body; using a convex hull instead");
-                if let Some(collider) = count(hull_of(node)) {
+                if let Some(collider) = count(body_hull(node)) {
                     commands.entity(node).insert(collider);
                 }
             }
@@ -204,7 +231,12 @@ fn add_colliders(
                 }
             }
             CollisionHint::Hull => {
-                if let Some(collider) = count(hull_of(node)) {
+                let hull = if body_of(node).is_some() {
+                    body_hull(node)
+                } else {
+                    hull_of(node)
+                };
+                if let Some(collider) = count(hull) {
                     commands.entity(node).insert(collider);
                 }
             }
@@ -230,7 +262,7 @@ fn add_colliders(
         let has_hint = hinted
             .iter()
             .any(|&(node, hint)| hint != CollisionHint::None && body_of(node) == Some(body));
-        if !has_hint && let Some(collider) = count(hull_of(body)) {
+        if !has_hint && let Some(collider) = count(body_hull(body)) {
             commands.entity(body).insert(collider);
         }
     }
