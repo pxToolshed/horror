@@ -20,22 +20,30 @@ import bevy_pbr::render::{
 
 const TAU: f32 = 6.2831853;
 
-struct WindPlant {
+// The wind of the moment, one buffer for all plant materials (`PlantWind` in plants.rs).
+struct PlantWind {
     // xyz: the level's wind with the random gust (m/s, world), w: time (s).
     wind: vec4<f32>,
     // xyz: gameplay gusts (m/s, world), w: turbulence (0 = steady).
     gust: vec4<f32>,
-    // xyz: unit axis in mesh space from the foot to the tip, w: the foot's coordinate along it.
-    up: vec4<f32>,
-    // x: height from foot to tip (m, mesh space), y: lean per m/s of wind (share of the
-    // height), z: most lean (share of the height), w: seconds since the last frame.
-    shape: vec4<f32>,
+    // x: lean per m/s of wind (share of the height), y: most lean (share of the height),
+    // z: seconds since the last frame.
+    bend: vec4<f32>,
     // x: wave length (m), y: wave speed per m/s of wind, z: wave strength (share of the lean),
     // w: flutter (share of the lean).
     motion: vec4<f32>,
 };
 
+// The fixed values of one plant mesh.
+struct WindPlant {
+    // xyz: unit axis in mesh space from the foot to the tip, w: the foot's coordinate along it.
+    up: vec4<f32>,
+    // x: height from foot to tip (m, mesh space), y: `wind_strength`.
+    shape: vec4<f32>,
+};
+
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wind_plant: WindPlant;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage, read> plant_wind: PlantWind;
 
 // The level's turbulence at `place`, as in src/wind/mod.rs.
 fn turbulence(amount: f32, time: f32, place: vec3<f32>) -> f32 {
@@ -47,9 +55,10 @@ fn turbulence(amount: f32, time: f32, place: vec3<f32>) -> f32 {
 // Offset in world space of a vertex at `local` (mesh space) at `time`.
 fn plant_offset(local: vec3<f32>, world_from_local: mat4x4<f32>, time: f32) -> vec3<f32> {
     let p = wind_plant;
+    let w = plant_wind;
     // The copy's origin: the whole plant leans as one.
     let place = world_from_local[3].xyz;
-    let wind = p.wind.xyz * turbulence(p.gust.w, time, place) + p.gust.xyz;
+    let wind = w.wind.xyz * turbulence(w.gust.w, time, place) + w.gust.xyz;
     let across_ground = vec3<f32>(wind.x, 0.0, wind.z);
     let speed = length(across_ground);
     if speed < 1e-4 {
@@ -60,13 +69,13 @@ fn plant_offset(local: vec3<f32>, world_from_local: mat4x4<f32>, time: f32) -> v
     // 0 at the foot, 1 at the tip.
     let along = clamp((dot(local, p.up.xyz) - p.up.w) / height, 0.0, 1.0);
     // Waves that run across the field with the wind.
-    let wave_length = max(p.motion.x, 0.1);
-    let wave = sin(TAU * (dot(place.xz, dir.xz) - time * p.motion.y * speed) / wave_length);
+    let wave_length = max(w.motion.x, 0.1);
+    let wave = sin(TAU * (dot(place.xz, dir.xz) - time * w.motion.y * speed) / wave_length);
     let seed = dot(place, vec3<f32>(12.9898, 4.1414, 78.233));
-    let flutter = sin(time * 5.3 + seed) * p.motion.w;
-    let raw = p.shape.y * speed * (1.0 + 0.5 * p.motion.z * wave + flutter);
+    let flutter = sin(time * 5.3 + seed) * w.motion.w;
+    let raw = w.bend.x * p.shape.y * speed * (1.0 + 0.5 * w.motion.z * wave + flutter);
     // Leans softly towards the most, never past it.
-    let most = max(p.shape.z, 1e-3);
+    let most = max(w.bend.y, 1e-3);
     let lean = most * tanh(max(raw, 0.0) / most);
     // The plant's height in the world (copies are scaled).
     let world_height = length((world_from_local * vec4<f32>(p.up.xyz * height, 0.0)).xyz);
@@ -88,7 +97,7 @@ fn vertex(vertex_in: Vertex) -> VertexOutput {
 @else
     let world_from_local = mesh_functions::get_world_from_local(vertex_in.instance_index);
 
-    let time = wind_plant.wind.w;
+    let time = plant_wind.wind.w;
     var world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
     world_position = vec4<f32>(
         world_position.xyz + plant_offset(vertex.position, world_from_local, time),
@@ -129,7 +138,7 @@ fn vertex(vertex_in: Vertex) -> VertexOutput {
 @if(PREPASS_PIPELINE && MOTION_VECTOR_PREPASS) {
     let previous_model = mesh_functions::get_previous_world_from_local(vertex_in.instance_index);
     let previous = mesh_functions::mesh_position_local_to_world(previous_model, vec4<f32>(vertex.position, 1.0));
-    let previous_time = time - wind_plant.shape.w;
+    let previous_time = time - plant_wind.bend.z;
     out.previous_world_position = vec4<f32>(
         previous.xyz + plant_offset(vertex.position, previous_model, previous_time),
         previous.w

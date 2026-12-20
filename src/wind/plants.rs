@@ -14,8 +14,10 @@
 //! - `wind_strength`: multiplier on how far it leans (default 1); `wind_pin` is not read.
 //!
 //! Unlike cloth ([`super::cloth`]), all copies of a plant mesh share one material: thousands
-//! of tufts stay batched and only a handful of materials change per frame. Each copy reads the
-//! wind at its own origin in the shader: the level's wind with gusts and turbulence, and waves
+//! of tufts stay batched. The materials never change after they are made: the wind of the
+//! moment lives in one small storage buffer that all of them bind ([`PlantWind`]), because a
+//! changed material makes Bevy re-check every mesh that uses it (with 4,000 tufts that cost
+//! several milliseconds of CPU per frame). Each copy reads the wind at its own origin in the shader: the level's wind with gusts and turbulence, and waves
 //! that run across the field with it. Wind zones don't reach plants (each copy would have to
 //! test every zone); indoor plants bend with the level's wind too. Settings: `plants` in
 //! `assets/settings/wind.ron`.
@@ -26,7 +28,9 @@ use bevy::camera::primitives::MeshAabb;
 use bevy::gltf::GltfExtras;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
+use bevy::asset::RenderAssetUsages;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
+use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use serde::Deserialize;
 
@@ -42,10 +46,8 @@ pub type WindPlantMaterial = ExtendedMaterial<StandardMaterial, WindPlantExtensi
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<WindPlantMaterial>::default())
         .init_resource::<PlantMaterials>()
-        .add_systems(
-            Update,
-            (tag_plants, convert_meshes, update_materials).chain(),
-        );
+        .init_resource::<PlantWind>()
+        .add_systems(Update, (tag_plants, convert_meshes, update_wind).chain());
 }
 
 /// A node whose meshes bend in the wind like plants.
@@ -83,18 +85,32 @@ struct PlantKey {
     strength: u32,
 }
 
-/// The shared plant materials, with the values their shader needs.
+/// The shared plant materials.
 #[derive(Resource, Default)]
-struct PlantMaterials(HashMap<PlantKey, (Handle<WindPlantMaterial>, PlantShape)>);
+struct PlantMaterials(HashMap<PlantKey, Handle<WindPlantMaterial>>);
 
-/// The wind values of one plant material, as the shader reads them (see `wind_plant.wesl`).
+/// The wind of the moment for every plant material: one storage buffer that only changes its
+/// contents, so the materials themselves stay untouched.
+#[derive(Resource)]
+struct PlantWind(Handle<ShaderBuffer>);
+
+impl FromWorld for PlantWind {
+    fn from_world(world: &mut World) -> Self {
+        let buffer = ShaderBuffer::new(
+            wind_values(&Wind::default(), 0.0, &WindSettings::default()).to_vec(),
+            RenderAssetUsages::default(),
+        );
+        Self(world.resource_mut::<Assets<ShaderBuffer>>().add(buffer))
+    }
+}
+
+/// The fixed values of one plant mesh, as the shader reads them (see `wind_plant.wesl`).
 #[derive(ShaderType, Reflect, Debug, Clone, Copy, Default, PartialEq)]
 pub struct WindPlantUniform {
-    wind: Vec4,
-    gust: Vec4,
+    /// xyz: unit axis in mesh space from the foot to the tip, w: the foot along it.
     up: Vec4,
+    /// x: height from foot to tip (m, mesh space), y: `wind_strength`.
     shape: Vec4,
-    motion: Vec4,
 }
 
 /// The wind part of [`WindPlantMaterial`].
@@ -102,6 +118,9 @@ pub struct WindPlantUniform {
 pub struct WindPlantExtension {
     #[uniform(100)]
     pub params: WindPlantUniform,
+    /// [`PlantWind`]'s buffer.
+    #[storage(101, read_only)]
+    pub wind: Handle<ShaderBuffer>,
 }
 
 impl MaterialExtension for WindPlantExtension {
@@ -171,6 +190,7 @@ fn convert_meshes(
     standard_materials: Res<Assets<StandardMaterial>>,
     mut plant_materials: ResMut<Assets<WindPlantMaterial>>,
     mut shared: ResMut<PlantMaterials>,
+    plant_wind: Res<PlantWind>,
 ) {
     for (node, plant) in &nodes {
         let targets: Vec<Entity> = std::iter::once(node)
@@ -192,7 +212,7 @@ fn convert_meshes(
                 material: material.0.id(),
                 strength: plant.strength.to_bits(),
             };
-            let handle = if let Some((handle, _)) = shared.0.get(&key) {
+            let handle = if let Some(handle) = shared.0.get(&key) {
                 handle.clone()
             } else {
                 let Some(bounds) = meshes.get(&mesh.0).and_then(MeshAabb::get_aabb) else {
@@ -220,9 +240,15 @@ fn convert_meshes(
                 );
                 let handle = plant_materials.add(WindPlantMaterial {
                     base,
-                    extension: WindPlantExtension::default(),
+                    extension: WindPlantExtension {
+                        params: WindPlantUniform {
+                            up: shape.up.extend(shape.foot),
+                            shape: Vec4::new(shape.height, plant.strength, 0.0, 0.0),
+                        },
+                        wind: plant_wind.0.clone(),
+                    },
                 });
-                shared.0.insert(key, (handle.clone(), shape));
+                shared.0.insert(key, handle.clone());
                 handle
             };
             commands
@@ -234,41 +260,30 @@ fn convert_meshes(
     }
 }
 
-/// The shader values of one plant material.
-fn uniform(
-    shape: &PlantShape,
-    strength: f32,
-    wind: &Wind,
-    delta: f32,
-    settings: &WindSettings,
-) -> WindPlantUniform {
+/// The contents of [`PlantWind`]'s buffer (`PlantWind` in `wind_plant.wesl`).
+fn wind_values(wind: &Wind, delta: f32, settings: &WindSettings) -> [Vec4; 4] {
     let plants = &settings.plants;
-    WindPlantUniform {
-        wind: (wind.level * wind.gust_factor).extend(wind.time),
-        gust: wind.gust_velocity.extend(wind.turbulence),
-        up: shape.up.extend(shape.foot),
-        shape: Vec4::new(
-            shape.height,
-            plants.bend * strength,
-            plants.max_bend,
-            delta,
-        ),
-        motion: Vec4::new(
+    [
+        (wind.level * wind.gust_factor).extend(wind.time),
+        wind.gust_velocity.extend(wind.turbulence),
+        Vec4::new(plants.bend, plants.max_bend, delta, 0.0),
+        Vec4::new(
             plants.wave_length,
             plants.wave_speed,
             plants.wave_strength,
             plants.flutter,
         ),
-    }
+    ]
 }
 
-fn update_materials(
+fn update_wind(
     time: Res<Time>,
     settings: Res<WindSettings>,
     wind: Res<Wind>,
     plants: Query<(), With<PlantMesh>>,
+    plant_wind: Res<PlantWind>,
     mut shared: ResMut<PlantMaterials>,
-    mut materials: ResMut<Assets<WindPlantMaterial>>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
 ) {
     // The level with the plants is gone: let its materials go too.
     if plants.is_empty() {
@@ -277,17 +292,15 @@ fn update_materials(
         }
         return;
     }
-    for (key, (handle, shape)) in &shared.0 {
-        let strength = f32::from_bits(key.strength);
-        let params = uniform(shape, strength, &wind, time.delta_secs(), &settings);
-        let Some(current) = materials.get(handle) else {
-            continue;
-        };
-        if current.extension.params != params
-            && let Some(mut material) = materials.get_mut(handle)
-        {
-            material.extension.params = params;
-        }
+    let values = wind_values(&wind, time.delta_secs(), &settings);
+    let Some(buffer) = buffers.get(&plant_wind.0) else {
+        return;
+    };
+    if buffer.cast_slice::<Vec4>() != Some(&values[..])
+        && let Some(mut buffer) = buffers.get_mut(&plant_wind.0)
+        && let Some(slice) = buffer.cast_slice_mut::<Vec4>()
+    {
+        slice.copy_from_slice(&values);
     }
 }
 
@@ -327,16 +340,19 @@ mod tests {
     }
 
     #[test]
-    fn calm_air_moves_nothing_but_still_feeds_the_shader() {
-        let shape = plant_shape(Vec3::ZERO, Vec3::new(0.1, 0.5, 0.1), Vec3::Y);
+    fn the_buffer_carries_the_gust_on_the_level_wind() {
         let wind = Wind {
-            level: Vec3::ZERO,
-            gust_factor: 1.0,
+            level: Vec3::new(2.0, 0.0, 1.0),
+            gust_factor: 1.5,
+            gust_velocity: Vec3::X,
+            turbulence: 0.4,
             time: 3.0,
             ..default()
         };
-        let params = uniform(&shape, 2.0, &wind, 0.016, &WindSettings::default());
-        assert_eq!(params.wind, Vec4::new(0.0, 0.0, 0.0, 3.0));
-        assert_eq!(params.shape.y, WindSettings::default().plants.bend * 2.0);
+        let settings = WindSettings::default();
+        let values = wind_values(&wind, 0.016, &settings);
+        assert_eq!(values[0], Vec4::new(3.0, 0.0, 1.5, 3.0));
+        assert_eq!(values[1], Vec4::new(1.0, 0.0, 0.0, 0.4));
+        assert_eq!(values[2].x, settings.plants.bend);
     }
 }
