@@ -83,6 +83,17 @@ const EXPECTED_FROM_EDITOR: &[&str] = &[
     // Drawers (`models/hints.rs`, `drawers.rs`).
     "drawer",
     "drawer_open",
+    // Buttons and levers (`models/hints.rs`, `signals/`).
+    "trigger",
+    "trigger_kind",
+    "trigger_on",
+    "trigger_once",
+    "trigger_delay",
+    // Receivers: switchable lamps (`atmosphere/lamps.rs`) and zones (`atmosphere/zones.rs`).
+    "listen",
+    "light_on",
+    "light_transition",
+    "ambient_brightness_off",
 ];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:

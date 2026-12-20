@@ -82,6 +82,33 @@ sides, back, each with `box` collision) and leave a real hole in the furniture, 
 `mesh`. Things lying in a drawer are ordinary props next to it in the scene tree, not children; they
 ride along. How it follows the hand: `drawer_*` in `assets/settings/interaction.ron`.
 
+## Buttons, levers and signals
+
+Buttons and levers send **signals** on named **channels**; lamps and zones that **listen** to a
+channel react (`src/signals/`). They only share the channel's name, so one lever can switch
+every lamp of a cellar, and game code can send on the same channel (a power cut) or react to it.
+A pulse (a button) toggles what listens, a state (a lever) sets it.
+
+A node with `"trigger": "<channel>"` is a button or lever: its own kinematic body (give it `box`
+or `hull` collision, else it gets a hull around its meshes). E uses it when the player looks at
+it; the dot in the middle of the screen grows like over a prop.
+
+| Key | On | Values |
+| --- | --- | --- |
+| `trigger` | button / lever node | the channel it sends on |
+| `trigger_kind` | button / lever node | `button` (default): sends a pulse, moves in along its local -Z and back; `lever`: sends on/off, swings 70° about its local X axis around its origin (put the origin at the hinge; "on" lies further around +X) |
+| `trigger_on` | lever node | modelled in its on position (default `false`) |
+| `trigger_once` | button / lever node | works only the first time (default `false`) |
+| `trigger_delay` | button / lever node | seconds between use and signal (default 0) |
+| `listen` | light node, lamp instance or any ancestor; zone volume | the channel it reacts to |
+| `light_on` | like `listen` | lamp or zone lights on when the level starts (default `true`) |
+| `light_transition` | like `listen` (lights) | `instant` (default), `glow` (a bulb: up quickly, fades out slowly), `fluorescent` (a tube: stutters on, goes out at once) |
+| `ambient_brightness_off` | zone volume with `ambient_brightness` and `listen` | the zone's ambient brightness while its lights are off, blended like a zone change |
+
+Put `listen` on the lamp instance so its glowing parts go dark with the light (like `flicker`).
+Never bake a switchable lamp (`bake`), or its light stays in the room when it is off. Make the
+start states agree: a lever modelled on, lamps on, zone lit.
+
 ## NPCs
 
 A point marker's `spawn` key names the NPC that starts there (`src/npc/`); the NPC stands on the

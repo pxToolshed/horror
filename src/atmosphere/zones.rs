@@ -17,6 +17,10 @@
 //!   "grading_contrast": 1.1, "grading_shadows_lift": 0.0, "vignette": 0.5, "film_grain": 0.06 }
 //! ```
 //!
+//! A zone can darken with the lights on a channel (see `signals`, `ambient`):
+//! `"listen": "keller_licht", "ambient_brightness_off": 0.5` uses that ambient brightness while
+//! the lights are off, and `"light_on": false` starts the zone with its lights off.
+//!
 //! Each key adds its own component ([`ExposureZone`](super::ExposureZone),
 //! [`AmbientZone`](super::AmbientZone), [`DistanceFogZone`](super::DistanceFogZone), [`SkyZone`](super::SkyZone),
 //! [`DustZone`](super::particles::DustZone), [`PostZone`](super::post_process::PostZone)) next to
@@ -32,6 +36,7 @@ use super::exposure::ExposureZone;
 use super::particles::DustZone;
 use super::post_process::PostZone;
 use super::sky::SkyZone;
+use crate::signals::Listen;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(Update, zones_from_extras);
@@ -101,6 +106,9 @@ struct ZoneExtras {
     exposure_ev100: Option<f32>,
     ambient_color: Option<[f32; 3]>,
     ambient_brightness: Option<f32>,
+    ambient_brightness_off: Option<f32>,
+    listen: Option<String>,
+    light_on: Option<bool>,
     distance_fog_color: Option<[f32; 3]>,
     distance_fog_visibility: Option<f32>,
     distance_fog_sun_scattering: Option<f32>,
@@ -135,7 +143,9 @@ pub(super) struct VolumeExtras {
 struct ParsedZone {
     volume: ZoneVolume,
     exposure: Option<f32>,
-    ambient: Option<(Color, f32)>,
+    ambient: Option<AmbientZone>,
+    /// The channel whose lights darken the zone.
+    listen: Option<String>,
     distance_fog: Option<DistanceFogZone>,
     sky: Option<SkyZone>,
     dust: Option<DustZone>,
@@ -148,8 +158,20 @@ fn parse(json: &str) -> Option<ParsedZone> {
     let ambient = extras.ambient_brightness.map(|brightness| {
         // upstruct writes colours linear (like material colours).
         let [r, g, b] = extras.ambient_color.unwrap_or([1.0; 3]);
-        (Color::linear_rgb(r, g, b), brightness)
+        AmbientZone {
+            brightness_off: extras.ambient_brightness_off,
+            lit: extras.light_on.unwrap_or(true),
+            ..AmbientZone::new(Color::linear_rgb(r, g, b), brightness)
+        }
     });
+    if extras.ambient_brightness_off.is_some() && ambient.is_none() {
+        warn!("`ambient_brightness_off` without `ambient_brightness` ignored");
+    }
+    // Only the ambient light follows the zone's lights so far.
+    let listen = extras
+        .listen
+        .filter(|channel| !channel.is_empty())
+        .filter(|_| ambient.as_ref().is_some_and(|a| a.brightness_off.is_some()));
     // Fog colour is an on-screen colour (fog is applied after exposure).
     let distance_fog = DistanceFogZone {
         color: extras.distance_fog_color.map(Vec3::from),
@@ -199,6 +221,7 @@ fn parse(json: &str) -> Option<ParsedZone> {
         },
         exposure: extras.exposure_ev100,
         ambient,
+        listen,
         distance_fog,
         sky,
         dust: extras.particles_dust.map(|density| DustZone { density }),
@@ -219,8 +242,11 @@ fn zones_from_extras(
         if let Some(ev100) = zone.exposure {
             entity.insert(ExposureZone { ev100 });
         }
-        if let Some((color, brightness)) = zone.ambient {
-            entity.insert(AmbientZone { color, brightness });
+        if let Some(ambient) = zone.ambient {
+            entity.insert(ambient);
+        }
+        if let Some(channel) = zone.listen {
+            entity.insert(Listen(channel));
         }
         if let Some(fog) = zone.distance_fog {
             entity.insert(fog);
@@ -254,10 +280,33 @@ mod tests {
         assert_eq!(zone.volume.half_extents, Vec3::new(4.0, 1.0, 3.0));
         assert_eq!(zone.volume.priority, 2);
         assert_eq!(zone.exposure, Some(7.0));
-        assert_eq!(
-            zone.ambient,
-            Some((Color::linear_rgb(0.5, 0.25, 0.0), 15.0))
-        );
+        let ambient = zone.ambient.unwrap();
+        assert_eq!(ambient.color, Color::linear_rgb(0.5, 0.25, 0.0));
+        assert_eq!(ambient.brightness, 15.0);
+        assert_eq!(ambient.brightness_off, None);
+        assert_eq!(zone.listen, None);
+    }
+
+    #[test]
+    fn zones_darken_with_their_lights() {
+        let zone = parse(
+            r#"{ "volume": { "shape": "box", "size": [4, 3, 4] },
+                 "ambient_brightness": 15.0, "ambient_brightness_off": 0.5,
+                 "listen": "keller_licht", "light_on": false }"#,
+        )
+        .unwrap();
+        let ambient = zone.ambient.unwrap();
+        assert_eq!(ambient.brightness_off, Some(0.5));
+        assert!(!ambient.lit);
+        assert_eq!(zone.listen.as_deref(), Some("keller_licht"));
+
+        // Nothing to switch: the zone doesn't listen.
+        let zone = parse(
+            r#"{ "volume": { "shape": "box", "size": [4, 3, 4] },
+                 "ambient_brightness": 15.0, "listen": "keller_licht" }"#,
+        )
+        .unwrap();
+        assert_eq!(zone.listen, None);
     }
 
     #[test]

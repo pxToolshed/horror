@@ -18,6 +18,7 @@
 //!   Without the key, glTF lights use the defaults below (glTF itself has no shadow field and
 //!   Bevy imports every light without shadows); lights spawned in code keep their own setting.
 //! - `flicker`: see `flicker`.
+//! - `listen`, `light_on`, `light_transition`: the lamp goes on and off with signals, see `lamps`.
 //! - `volumetric`: the light scatters in volumetric fog (light cones; shafts while it casts
 //!   shadows). Off by default because every volumetric light costs per fog pixel.
 //!
@@ -49,6 +50,8 @@ use serde::Deserialize;
 
 use super::RenderSettings;
 use super::flicker::{Flicker, FlickerPattern};
+use super::lamps::{Lamp, LampSwitch, LampTransition};
+use crate::signals::Listen;
 
 /// A shadow candidate that currently casts shadows only loses its place to another candidate
 /// that is at least this much closer (meters). Avoids shadows toggling back and forth.
@@ -140,6 +143,9 @@ struct LightExtras {
     shadows: Option<bool>,
     flicker: Option<FlickerValue>,
     volumetric: Option<bool>,
+    listen: Option<String>,
+    light_on: Option<bool>,
+    light_transition: Option<LampTransition>,
 }
 
 impl LightExtras {
@@ -148,6 +154,9 @@ impl LightExtras {
         self.shadows = self.shadows.or(farther.shadows);
         self.flicker = self.flicker.take().or(farther.flicker);
         self.volumetric = self.volumetric.or(farther.volumetric);
+        self.listen = self.listen.take().or(farther.listen);
+        self.light_on = self.light_on.or(farther.light_on);
+        self.light_transition = self.light_transition.or(farther.light_transition);
     }
 }
 
@@ -157,6 +166,8 @@ struct ResolvedLight {
     extras: LightExtras,
     /// Node that carries the `flicker` value.
     flicker_node: Option<Entity>,
+    /// Node that carries the `listen` value.
+    listen_node: Option<Entity>,
 }
 
 fn resolve_light_extras(
@@ -176,6 +187,9 @@ fn resolve_light_extras(
         let found = parse_extras(&node_extras.value);
         if resolved.extras.flicker.is_none() && found.flicker.is_some() {
             resolved.flicker_node = Some(node);
+        }
+        if resolved.extras.listen.is_none() && found.listen.is_some() {
+            resolved.listen_node = Some(node);
         }
         resolved.extras.inherit(found);
     }
@@ -209,7 +223,7 @@ fn parse_extras(json: &str) -> LightExtras {
 
 type NewLight = Or<(Added<PointLight>, Added<SpotLight>, Added<DirectionalLight>)>;
 
-fn configure_new_lights(
+pub(super) fn configure_new_lights(
     mut commands: Commands,
     mut lights: Query<
         (
@@ -231,6 +245,7 @@ fn configure_new_lights(
         let ResolvedLight {
             extras: hints,
             flicker_node,
+            listen_node,
         } = resolve_light_extras(entity, &parents, &extras, &asset_roots);
 
         // Shadow setting when the extras don't say: type default for glTF, else as spawned.
@@ -267,11 +282,32 @@ fn configure_new_lights(
         if hints.volumetric.unwrap_or(false) {
             light.insert(VolumetricLight);
         }
-        if let Some(pattern) = hints.flicker.as_ref().and_then(FlickerValue::pattern) {
-            // Key above the light node: that node is the lamp whose glow flickers along.
-            let light_node = parents.get(entity).ok().map(ChildOf::parent);
-            let lamp = flicker_node.filter(|node| Some(*node) != light_node);
-            light.insert(Flicker::new(pattern, entity).with_lamp(lamp));
+        let flicker = hints.flicker.as_ref().and_then(FlickerValue::pattern);
+        let listen = hints.listen.filter(|channel| !channel.is_empty());
+        if flicker.is_none() && listen.is_none() {
+            continue;
+        }
+        // Key above the light node: that node is the lamp whose glow follows the light.
+        let light_node = parents.get(entity).ok().map(ChildOf::parent);
+        let key_node = if flicker.is_some() {
+            flicker_node
+        } else {
+            listen_node
+        };
+        let on = listen.is_none() || hints.light_on.unwrap_or(true);
+        light.insert(Lamp {
+            node: key_node.filter(|node| Some(*node) != light_node),
+            power: if on { 1.0 } else { 0.0 },
+            ..default()
+        });
+        if let Some(pattern) = flicker {
+            light.insert(Flicker::new(pattern, entity));
+        }
+        if let Some(channel) = listen {
+            light.insert((
+                Listen(channel),
+                LampSwitch::new(on, hints.light_transition.unwrap_or_default()),
+            ));
         }
     }
 }
@@ -285,8 +321,19 @@ fn reinterpret_as_linear(color: Color) -> Color {
 fn update_shadow_budget(
     settings: Res<RenderSettings>,
     camera: Query<&GlobalTransform, With<Camera3d>>,
-    mut points: Query<(&GlobalTransform, &mut PointLight, &Visibility), With<ShadowCandidate>>,
-    mut spots: Query<(&GlobalTransform, &mut SpotLight, &Visibility), With<ShadowCandidate>>,
+    mut points: Query<
+        (
+            &GlobalTransform,
+            &mut PointLight,
+            &Visibility,
+            Option<&Lamp>,
+        ),
+        With<ShadowCandidate>,
+    >,
+    mut spots: Query<
+        (&GlobalTransform, &mut SpotLight, &Visibility, Option<&Lamp>),
+        With<ShadowCandidate>,
+    >,
     mut directionals: Query<&mut DirectionalLight, With<ShadowCandidate>>,
 ) {
     let Some(camera) = camera.iter().next() else {
@@ -297,20 +344,20 @@ fn update_shadow_budget(
 
     let point_scores: Vec<f32> = points
         .iter()
-        .map(|(t, l, v)| score(eye, t, l.range, l.shadow_maps_enabled, v))
+        .map(|(t, l, v, lamp)| score(eye, t, l.range, l.shadow_maps_enabled, lights_up(v, lamp)))
         .collect();
     let enabled = pick_nearest(&point_scores, shadows.max_point_shadows);
-    for ((_, mut light, _), on) in points.iter_mut().zip(enabled) {
+    for ((_, mut light, _, _), on) in points.iter_mut().zip(enabled) {
         set_if_changed!(light.shadow_maps_enabled, on);
         set_if_changed!(light.contact_shadows_enabled, on && shadows.contact_shadows);
     }
 
     let spot_scores: Vec<f32> = spots
         .iter()
-        .map(|(t, l, v)| score(eye, t, l.range, l.shadow_maps_enabled, v))
+        .map(|(t, l, v, lamp)| score(eye, t, l.range, l.shadow_maps_enabled, lights_up(v, lamp)))
         .collect();
     let enabled = pick_nearest(&spot_scores, shadows.max_spot_shadows);
-    for ((_, mut light, _), on) in spots.iter_mut().zip(enabled) {
+    for ((_, mut light, _, _), on) in spots.iter_mut().zip(enabled) {
         set_if_changed!(light.shadow_maps_enabled, on);
         set_if_changed!(light.contact_shadows_enabled, on && shadows.contact_shadows);
     }
@@ -321,16 +368,16 @@ fn update_shadow_budget(
     }
 }
 
-/// Lower = more deserving of a shadow: distance from the camera to the light's reach. A
-/// hidden light (e.g. an NPC light switched off by its budget) gets none.
-fn score(
-    eye: Vec3,
-    transform: &GlobalTransform,
-    range: f32,
-    currently_on: bool,
-    visibility: &Visibility,
-) -> f32 {
-    if *visibility == Visibility::Hidden {
+/// Whether a light shines at all: neither hidden (e.g. an NPC light switched off by its budget)
+/// nor a lamp switched off (see `lamps`).
+fn lights_up(visibility: &Visibility, lamp: Option<&Lamp>) -> bool {
+    *visibility != Visibility::Hidden && lamp.is_none_or(|lamp| lamp.power > 0.0)
+}
+
+/// Lower = more deserving of a shadow: distance from the camera to the light's reach. A light
+/// that doesn't light up gets none.
+fn score(eye: Vec3, transform: &GlobalTransform, range: f32, currently_on: bool, lit: bool) -> f32 {
+    if !lit {
         return f32::INFINITY;
     }
     let distance = eye.distance(transform.translation());
@@ -410,8 +457,8 @@ mod tests {
     fn active_shadow_keeps_its_place_unless_clearly_beaten() {
         let at = |z: f32| GlobalTransform::from_xyz(0.0, 0.0, z);
         // Both lights reach the camera; the active one is 1 m farther away but keeps the shadow.
-        let active = score(Vec3::ZERO, &at(4.0), 10.0, true, &Visibility::Inherited);
-        let newcomer = score(Vec3::ZERO, &at(3.0), 10.0, false, &Visibility::Inherited);
+        let active = score(Vec3::ZERO, &at(4.0), 10.0, true, true);
+        let newcomer = score(Vec3::ZERO, &at(3.0), 10.0, false, true);
         assert!(active < newcomer);
     }
 
@@ -498,14 +545,54 @@ mod tests {
 
         let world = app.world();
         let flicker = |light: Entity| world.entity(light).get::<Flicker>().cloned().unwrap();
+        let lamp = |light: Entity| world.entity(light).get::<Lamp>().cloned().unwrap();
         assert_eq!(flicker(light_a).pattern, FlickerPattern::Candle);
-        assert_eq!(flicker(light_a).lamp, Some(lamp_a));
+        assert_eq!(lamp(light_a).node, Some(lamp_a));
         assert_eq!(flicker(light_b).pattern, FlickerPattern::OffOn);
-        assert_eq!(flicker(light_b).lamp, Some(lamp_b));
+        assert_eq!(lamp(light_b).node, Some(lamp_b));
         assert_eq!(flicker(light_c).pattern, FlickerPattern::Pulse);
-        assert_eq!(flicker(light_c).lamp, None);
+        assert_eq!(lamp(light_c).node, None);
         assert!(world.entity(light_b).contains::<VolumetricLight>());
         assert!(world.entity(light_b).contains::<ShadowCandidate>());
         assert!(!world.entity(light_a).contains::<VolumetricLight>());
+    }
+
+    #[test]
+    fn listening_lights_become_switchable_lamps() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_systems(Update, configure_new_lights);
+        let world = app.world_mut();
+        let root = world.spawn(WorldAssetRoot::default()).id();
+        let room = world
+            .spawn((
+                ChildOf(root),
+                GltfExtras {
+                    value: r#"{ "listen": "keller", "light_transition": "glow" }"#.into(),
+                },
+            ))
+            .id();
+        let lamp = world
+            .spawn((
+                ChildOf(room),
+                GltfExtras {
+                    value: r#"{ "light_on": false }"#.into(),
+                },
+            ))
+            .id();
+        let node = world.spawn(ChildOf(lamp)).id();
+        let light = world.spawn((PointLight::default(), ChildOf(node))).id();
+        let plain = world.spawn((PointLight::default(), ChildOf(root))).id();
+        app.update();
+
+        let world = app.world();
+        assert_eq!(world.get::<Listen>(light), Some(&Listen("keller".into())));
+        let switch = world.get::<LampSwitch>(light).unwrap();
+        assert!(!switch.on);
+        assert_eq!(switch.transition, LampTransition::Glow);
+        // The key sits on the room: its glowing parts all follow the light.
+        assert_eq!(world.get::<Lamp>(light).unwrap().node, Some(room));
+        assert_eq!(world.get::<Lamp>(light).unwrap().power, 0.0);
+        assert!(!world.entity(plain).contains::<Lamp>());
     }
 }

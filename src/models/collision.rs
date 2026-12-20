@@ -12,6 +12,10 @@
 //! Nodes with a `"drawer"` key become drawers ([`Drawer`]), bodies of their own as well: their
 //! collision works like that of a prop.
 //!
+//! Nodes with a `"trigger"` key become buttons or levers
+//! ([`SignalSource`](crate::signals::SignalSource)), kinematic bodies of
+//! their own too, so the player can aim at them and they can move.
+//!
 //! Our own implementation instead of Avian's `ColliderConstructorHierarchy`, because older
 //! upstruct exports contain meshes without an index buffer (every triangle has its own
 //! vertices); Avian rejects such meshes.
@@ -95,10 +99,20 @@ fn add_colliders(
         })
         .collect();
 
+    let sources: Vec<Entity> = children
+        .iter_descendants(root)
+        .filter(|entity| !drawers.contains(entity))
+        .filter_map(|entity| {
+            let source = hints::parse_trigger(&extras.get(entity).ok()?.value)?;
+            commands.entity(entity).insert(source);
+            Some(entity)
+        })
+        .collect();
+
     // Props first, so their rigid bodies exist before the colliders below them.
     let props: Vec<(Entity, f32)> = children
         .iter_descendants(root)
-        .filter(|entity| !drawers.contains(entity))
+        .filter(|entity| !drawers.contains(entity) && !sources.contains(entity))
         .filter_map(|entity| {
             Some((
                 entity,
@@ -120,8 +134,9 @@ fn add_colliders(
         .iter()
         .map(|&(prop, _)| prop)
         .chain(drawers.iter().copied())
+        .chain(sources.iter().copied())
         .collect();
-    // The prop or drawer `entity` belongs to (itself or its nearest such ancestor below the
+    // The prop, drawer or signal source `entity` belongs to (itself or its nearest such ancestor below the
     // root).
     let body_of = |entity: Entity| {
         let mut at = entity;
@@ -208,7 +223,8 @@ fn add_colliders(
         }
     }
 
-    // A prop or drawer without any collider hint of its own gets a hull around all its meshes.
+    // A prop, drawer or signal source without any collider hint of its own gets a hull around
+    // all its meshes.
     // `none` does not count here: a moving body always needs a shape.
     for &body in &bodies {
         let has_hint = hinted
@@ -220,9 +236,10 @@ fn add_colliders(
     }
 
     debug!(
-        "{added} colliders created, {} props, {} drawers",
+        "{added} colliders created, {} props, {} drawers, {} signal sources",
         props.len(),
-        drawers.len()
+        drawers.len(),
+        sources.len()
     );
     if failed > 0 {
         warn!("{failed} meshes without a collider (no valid triangles)");

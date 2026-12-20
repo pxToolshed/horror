@@ -5,6 +5,10 @@
 //! apply, otherwise the level's default ambient light (see `level_lighting`), else the
 //! `ambient` defaults from the render settings. Switching zones blends over
 //! `ambient.blend_secs`.
+//!
+//! A zone with `brightness_off` darkens when the lights on its channel go out (`"listen"` and
+//! `"ambient_brightness_off"` in its extras, see `zones` and `signals`): it then uses that
+//! brightness instead, blended the same way.
 
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -12,9 +16,11 @@ use bevy::transform::TransformSystems;
 use super::RenderSettings;
 use super::level_lighting::LevelLighting;
 use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
+use crate::signals::{Listen, Signal};
 
 pub(super) fn plugin(app: &mut App) {
     app.register_required_components::<Camera3d, AmbientAdaptation>()
+        .add_observer(switch_zone_lights)
         .add_systems(
             PostUpdate,
             (pick_target_ambient, adapt_ambient)
@@ -24,13 +30,46 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 /// Zone with its own ambient light; the box comes from the [`ZoneVolume`] on the same entity.
-#[derive(Component, Reflect, Debug, Clone)]
+#[derive(Component, Reflect, Debug, Clone, PartialEq)]
 #[reflect(Component)]
 #[require(ZoneVolume)]
 pub struct AmbientZone {
     pub color: Color,
     /// Same unit as `AmbientLight::brightness` (cd/m² after multiplying with the colour).
     pub brightness: f32,
+    /// Brightness while the zone's lights are off; `None` = the lights don't change it.
+    pub brightness_off: Option<f32>,
+    /// Whether the zone's lights are on.
+    pub lit: bool,
+}
+
+impl AmbientZone {
+    pub fn new(color: Color, brightness: f32) -> Self {
+        Self {
+            color,
+            brightness,
+            brightness_off: None,
+            lit: true,
+        }
+    }
+
+    /// The brightness that applies now.
+    fn current_brightness(&self) -> f32 {
+        match self.brightness_off {
+            Some(off) if !self.lit => off,
+            _ => self.brightness,
+        }
+    }
+}
+
+/// The zone's lights go on or off with the signals on its channel.
+fn switch_zone_lights(signal: On<Signal>, mut zones: Query<(&Listen, &mut AmbientZone)>) {
+    for (listen, mut zone) in &mut zones {
+        if listen.hears(&signal) {
+            let lit = signal.apply_to(zone.lit);
+            zone.lit = lit;
+        }
+    }
 }
 
 /// Current state of a camera's ambient light blend. Colours are linear RGB.
@@ -59,7 +98,7 @@ fn pick_target_ambient(
     for (camera_transform, probe, mut adaptation) in &mut cameras {
         let point = probe_point(camera_transform, probe);
         let (color, brightness) = match zone_at(zones.iter(), point) {
-            Some(zone) => (linear_vec(zone.color), zone.brightness),
+            Some(zone) => (linear_vec(zone.color), zone.current_brightness()),
             None => (default_color, default_brightness),
         };
         adaptation.target_color = color;
@@ -121,13 +160,14 @@ mod tests {
 
         app.world_mut().spawn((
             AmbientZone {
-                color: Color::linear_rgb(0.0, 1.0, 0.0),
-                brightness: 5.0,
+                brightness_off: Some(1.0),
+                ..AmbientZone::new(Color::linear_rgb(0.0, 1.0, 0.0), 5.0)
             },
             ZoneVolume {
                 half_extents: Vec3::splat(5.0),
                 ..default()
             },
+            Listen("keller".into()),
         ));
         app.update();
         let adaptation = app.world().get::<AmbientAdaptation>(camera).unwrap();
@@ -136,5 +176,10 @@ mod tests {
             adaptation.current_brightness > 5.0,
             "should blend, not jump"
         );
+
+        app.world_mut().trigger(Signal::state("keller", false));
+        app.update();
+        let adaptation = app.world().get::<AmbientAdaptation>(camera).unwrap();
+        assert_eq!(adaptation.target_brightness, 1.0);
     }
 }
