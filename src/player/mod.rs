@@ -6,7 +6,8 @@
 //! - `settings`: movement tuning values from `assets/settings/movement.ron`
 //! - `camera`: mouse look, eye height while crouching, cursor grab
 //! - `camera_motion`: head bob, breathing, turn sway, landing dip, shake, hits and fear tremor
-//! - `character`: the character model from upstruct (Idle/Walk animations, facing)
+//! - `character`: the character model from upstruct (facing, parts hidden in first person)
+//! - `locomotion`: the walk cycle, direction and Idle blending of the clips, footsteps
 //! - `view`: prototype cycle between first person, shoulder and isometric views (V), placeholder
 //!   body
 //! - `view_settings`: start view and camera tuning values from `assets/settings/view.ron`
@@ -27,6 +28,7 @@ mod camera_motion;
 mod character;
 mod input;
 mod iso_camera;
+mod locomotion;
 mod movement;
 mod occlusion;
 mod settings;
@@ -41,6 +43,9 @@ pub use camera_motion::{CameraHit, CameraTrauma, FearLevel};
 pub use camera_motion::{CameraMotionSettings, CameraMotionState};
 use input::player_actions;
 pub(crate) use input::{Grab, Move, Throw};
+#[cfg(feature = "dev")]
+pub use locomotion::{DIRECTIONS, Gait, LocomotionSettings};
+pub use locomotion::{Foot, Footstep};
 pub use view::ViewMode;
 // Only the dev tools (overlay, panels) read these from outside the player module.
 #[cfg(feature = "dev")]
@@ -94,6 +99,7 @@ pub(super) fn plugin(app: &mut App) {
         occlusion::plugin,
         spawn::plugin,
         character::plugin,
+        locomotion::plugin,
     ))
     .add_systems(Startup, spawn_player);
 }
@@ -101,7 +107,7 @@ pub(super) fn plugin(app: &mut App) {
 /// Marks the player character.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
-#[require(SpeedFactor, Crouching)]
+#[require(SpeedFactor, Crouching, locomotion::Gait)]
 pub struct Player;
 
 /// Scales the walking speed, e.g. while pushing or dragging something (1 = normal). Set by

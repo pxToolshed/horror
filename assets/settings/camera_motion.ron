@@ -5,7 +5,6 @@
     intensity: 1.0,
     bob: (
         enabled: true,
-        step_rate: 1.8,
         vertical: 0.025,
         side: 0.015,
         pitch: 0.004,

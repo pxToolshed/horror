@@ -29,7 +29,8 @@ interview.
   F5 = AI panel (NPC settings per kind, decisions and scores, spawn stalker or companion, navmesh),
   F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);
-  Space jumps once `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
+  walking speed depends on the direction (forward, sideways, backward) and Space jumps once
+  `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
   E grabs or lets go of a physics prop, left click throws it, walking into one pushes it;
   E also pulls drawers, which stop at the end of their rail
   (`interaction/`, `assets/settings/interaction.ron`, live in F11 → Interaction)
@@ -133,7 +134,13 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   `tests/upstruct_keys.rs`.
 - Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
   markers. Exporting them does no harm, but the game ignores them; only the player's clips
-  `Idle` and `Walk` and MOP's `Lauschen` and `Folgen` are played (by name).
+  `Idle`, the walk clips and MOP's `Lauschen` and `Folgen` are played (by name).
+- Player walk clips (`player/locomotion/`): `WalkForward`, `WalkBackward`, `WalkLeft`,
+  `WalkRight`, later `WalkForwardLeft`, `WalkForwardRight`, `WalkBackwardLeft`,
+  `WalkBackwardRight`; the old `Walk` stands in for `WalkForward` while that is missing. In
+  place (no root motion), looping, 1.0 s, two steps, left foot lands at 0.0 and right at 0.5.
+  The speed each was made for and its contacts live in `assets/settings/locomotion.ron` (live in
+  F11 → Walk animation) until UpStruct exports them (pxToolshed/upstruct#123).
 - Sky maps: `sky_texture`, `sky_texture_filter` and `sky_texture_brightness` (a multiplier,
   1 = as painted) are read. The map lies over the procedural sky (transparent pixels show it),
   and the distance file next to the `.ktx2` lets the distance fog cover far ridges, scaled by

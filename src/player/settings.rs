@@ -1,6 +1,10 @@
 //! Movement tuning values (speeds, acceleration, jump, mouse sensitivity), loaded from
 //! `assets/settings/movement.ron`.
 //!
+//! Speeding up and slowing down follow `acceleration` and `deceleration` (`movement` ramps the
+//! target velocity it gives Tnua); Tnua itself gets a high acceleration, so it follows that ramp
+//! closely.
+//!
 //! Flow like the render settings: the file is loaded as an asset and copied into the
 //! [`MovementSettings`] resource whenever it is loaded or modified (hot reload in dev builds).
 //! Systems only read the resource, so the movement and view panel (F11) can override values at
@@ -18,6 +22,9 @@ use thiserror::Error;
 use super::{CROUCH_OFFSET, ControlScheme, ControlSchemeConfig, FLOAT_HEIGHT, Player};
 
 const SETTINGS_FILE: &str = "settings/movement.ron";
+/// Acceleration Tnua may use on the ground (m/s²). Much higher than `acceleration` and
+/// `deceleration`, so Tnua follows the ramp `movement` feeds it.
+const TRACKING_ACCELERATION: f32 = 60.0;
 
 pub(super) fn plugin(app: &mut App) {
     app.init_asset::<MovementSettings>()
@@ -35,12 +42,20 @@ pub(super) fn plugin(app: &mut App) {
 #[reflect(Resource)]
 #[serde(default, deny_unknown_fields)]
 pub struct MovementSettings {
-    /// Walking speed (m/s).
+    /// Walking speed forwards (m/s). Diagonals lie on an ellipse through the forward, sideways
+    /// and backward speeds, so two keys are never faster than one.
     pub walk_speed: f32,
-    /// Speed while crouching (m/s).
+    /// Walking speed backwards (m/s).
+    pub backward_speed: f32,
+    /// Walking speed sideways (m/s).
+    pub strafe_speed: f32,
+    /// Speed while crouching (m/s), forwards; the other directions shrink by the same share.
     pub crouch_speed: f32,
-    /// How fast the speed changes on the ground (m/s²).
+    /// How fast the speed builds up on the ground (m/s²).
     pub acceleration: f32,
+    /// How fast the speed drops on the ground when slowing down, stopping or turning back
+    /// (m/s²).
+    pub deceleration: f32,
     /// How fast the speed changes in the air (m/s²), i.e. steering while jumping or falling.
     pub air_acceleration: f32,
     /// Space jumps. Never while crouching.
@@ -55,9 +70,12 @@ impl Default for MovementSettings {
     fn default() -> Self {
         let walk = TnuaBuiltinWalkConfig::default();
         Self {
-            walk_speed: 2.5,
+            walk_speed: 1.6,
+            backward_speed: 1.2,
+            strafe_speed: 1.28,
             crouch_speed: 1.2,
-            acceleration: 30.0,
+            acceleration: 8.0,
+            deceleration: 11.0,
             air_acceleration: walk.air_acceleration,
             jump_enabled: false,
             jump_height: 0.5,
@@ -76,13 +94,34 @@ impl MovementSettings {
         }
     }
 
+    /// Walking speed (m/s) for a direction relative to the view: x right, y forward. On the
+    /// ellipse through the forward or backward speed and the sideways speed; zero for no
+    /// direction.
+    pub(super) fn speed_towards(&self, direction: Vec2) -> f32 {
+        let Some(direction) = direction.try_normalize() else {
+            return 0.0;
+        };
+        let along = if direction.y >= 0.0 {
+            self.walk_speed
+        } else {
+            self.backward_speed
+        };
+        let (sideways, along) = (self.strafe_speed.max(0.0), along.max(0.0));
+        if sideways == 0.0 || along == 0.0 {
+            return 0.0;
+        }
+        let x = direction.x / sideways;
+        let y = direction.y / along;
+        1.0 / (x * x + y * y).sqrt()
+    }
+
     /// The Tnua config for these values.
     fn controller_config(&self) -> ControlSchemeConfig {
         ControlSchemeConfig {
             basis: TnuaBuiltinWalkConfig {
                 speed: self.walk_speed,
                 float_height: FLOAT_HEIGHT,
-                acceleration: self.acceleration,
+                acceleration: TRACKING_ACCELERATION,
                 air_acceleration: self.air_acceleration,
                 ..Default::default()
             },
@@ -211,6 +250,29 @@ mod tests {
         let text = include_str!("../../assets/settings/movement.ron");
         let loaded: MovementSettings = ron::from_str(text).unwrap();
         assert_eq!(loaded, MovementSettings::default());
+    }
+
+    #[test]
+    fn speeds_lie_on_an_ellipse() {
+        let settings = MovementSettings::default();
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        assert!(close(settings.speed_towards(Vec2::Y), settings.walk_speed));
+        assert!(close(
+            settings.speed_towards(-Vec2::Y),
+            settings.backward_speed
+        ));
+        assert!(close(
+            settings.speed_towards(Vec2::X),
+            settings.strafe_speed
+        ));
+        assert!(close(
+            settings.speed_towards(-Vec2::X),
+            settings.strafe_speed
+        ));
+        // A diagonal lies between its two neighbours.
+        let diagonal = settings.speed_towards(Vec2::ONE);
+        assert!(diagonal < settings.walk_speed && diagonal > settings.strafe_speed);
+        assert_eq!(settings.speed_towards(Vec2::ZERO), 0.0);
     }
 
     #[test]

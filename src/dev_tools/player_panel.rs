@@ -1,8 +1,8 @@
-//! F11: movement and view panel. Edits the player movement values, pushing/carrying/throwing
-//! props, the current and start view and the shoulder and iso camera, and the camera motion
-//! (`camera_motion_panel`); the Save buttons write `movement.ron`, `interaction.ron`,
-//! `view.ron` and `camera_motion.ron` (the source files, not copies in `target`). Saved files
-//! are applied again through hot reload.
+//! F11: movement and view panel. Edits the player movement values, the walk animation,
+//! pushing/carrying/throwing props, the current and start view and the shoulder and iso camera,
+//! and the camera motion (`camera_motion_panel`); the Save buttons write `movement.ron`,
+//! `locomotion.ron`, `interaction.ron`, `view.ron` and `camera_motion.ron` (the source files,
+//! not copies in `target`). Saved files are applied again through hot reload.
 
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
@@ -12,10 +12,15 @@ use super::camera_motion_panel::camera_motion_section;
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
 use crate::interaction::InteractionSettings;
 use crate::player::{
-    IsoCameraSettings, MovementSettings, ShoulderCameraSettings, StartView, ViewMode, ViewSettings,
+    IsoCameraSettings, LocomotionSettings, MovementSettings, ShoulderCameraSettings, StartView,
+    ViewMode, ViewSettings,
 };
 
 const MOVEMENT_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/movement.ron");
+const LOCOMOTION_FILE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/settings/locomotion.ron"
+);
 const INTERACTION_FILE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/assets/settings/interaction.ron"
@@ -59,6 +64,19 @@ fn player_panel(world: &mut World) {
                             save_file(
                                 MOVEMENT_FILE,
                                 world.resource::<MovementSettings>().to_file_text(),
+                            );
+                        }
+                    });
+                egui::CollapsingHeader::new("Walk animation")
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        ui.push_id("locomotion", |ui| {
+                            bevy_inspector::ui_for_resource::<LocomotionSettings>(world, ui);
+                        });
+                        if save_button(ui, LOCOMOTION_FILE) {
+                            save_file(
+                                LOCOMOTION_FILE,
+                                world.resource::<LocomotionSettings>().to_file_text(),
                             );
                         }
                     });

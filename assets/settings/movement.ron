@@ -1,9 +1,12 @@
 // Player movement (src/player/settings.rs; units: metres, seconds, radians).
 // Saved from the movement and view panel (F11).
 (
-    walk_speed: 2.5,
+    walk_speed: 1.6,
+    backward_speed: 1.2,
+    strafe_speed: 1.28,
     crouch_speed: 1.2,
-    acceleration: 30.0,
+    acceleration: 8.0,
+    deceleration: 11.0,
     air_acceleration: 20.0,
     jump_enabled: false,
     jump_height: 0.5,

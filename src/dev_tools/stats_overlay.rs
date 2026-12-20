@@ -20,9 +20,13 @@ use bevy::time::common_conditions::on_timer;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_tnua::prelude::*;
 
+use super::foot_drift::{DRIFT_TOLERANCE, FootDrift};
 use super::panels::egui_context;
 use crate::atmosphere::{ExposureAdaptation, RenderSettings};
-use crate::player::{ControlScheme, ControlSchemeActionDiscriminant, LookAngles, Player, ViewMode};
+use crate::player::{
+    ControlScheme, ControlSchemeActionDiscriminant, DIRECTIONS, Foot, Gait, LookAngles, Player,
+    ViewMode,
+};
 
 /// How often the text is refreshed; every frame would be unreadable.
 const REFRESH_INTERVAL: Duration = Duration::from_millis(100);
@@ -142,10 +146,12 @@ fn update_overlay(
             &Transform,
             &LinearVelocity,
             &LookAngles,
+            &Gait,
             &TnuaController<ControlScheme>,
         ),
         With<Player>,
     >,
+    foot_drift: Res<FootDrift>,
     render: Res<RenderSettings>,
     frame_times: Res<FrameTimes>,
     exposure: Query<&ExposureAdaptation>,
@@ -156,7 +162,7 @@ fn update_overlay(
     if *mode == OverlayMode::Hidden {
         return;
     }
-    let (transform, velocity, look, controller) = *player;
+    let (transform, velocity, look, gait, controller) = *player;
     let smoothed = |path: &DiagnosticPath| {
         diagnostics
             .get(path)
@@ -243,6 +249,7 @@ fn update_overlay(
         "State    {grounded}{}",
         if crouching { ", crouching" } else { "" }
     );
+    write_gait(text, gait, &foot_drift);
     let _ = write!(
         text,
         "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}, volumetric {}, post {}",
@@ -278,6 +285,55 @@ fn update_overlay(
             }
         );
     }
+}
+
+/// The walk animation: speed against the clips' speed, direction, blend, phase and foot drift.
+fn write_gait(text: &mut String, gait: &Gait, drift: &FootDrift) {
+    let _ = writeln!(
+        text,
+        "Walk     {:>6.2} / {:.2} m/s  x{:.2}  {:+.0} deg",
+        gait.speed,
+        gait.reference_speed,
+        gait.playback_rate,
+        gait.angle.to_degrees()
+    );
+    let mut clips: Vec<(&str, f32)> = DIRECTIONS
+        .iter()
+        .zip(gait.direction_weights)
+        .filter(|(_, weight)| *weight >= 0.01)
+        .map(|((name, _), weight)| (*name, weight))
+        .collect();
+    clips.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let clips: Vec<String> = clips
+        .iter()
+        .map(|(name, weight)| format!("{name} {:.0} %", weight * 100.0))
+        .collect();
+    let _ = writeln!(
+        text,
+        "Blend    walk {:.0} %: {}",
+        gait.walk_weight * 100.0,
+        clips.join(", ")
+    );
+    let foot = match gait.last_footstep {
+        Some(Foot::Left) => "left",
+        Some(Foot::Right) => "right",
+        None => "-",
+    };
+    let drift_text = |index: usize| match drift.last[index] {
+        Some(drift) => format!(
+            "{:.1} cm{}",
+            drift * 100.0,
+            if drift > DRIFT_TOLERANCE { " !" } else { "" }
+        ),
+        None => "-".to_string(),
+    };
+    let _ = writeln!(
+        text,
+        "Gait     phase {:.2}, last step {foot}, drift L {} R {}",
+        gait.phase,
+        drift_text(0),
+        drift_text(1)
+    );
 }
 
 fn on_off(enabled: bool) -> &'static str {

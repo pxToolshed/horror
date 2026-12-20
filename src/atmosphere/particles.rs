@@ -73,14 +73,7 @@ pub(super) fn plugin(app: &mut App) {
                 emitters_from_extras,
                 find_debris_floor.run_if(resource_exists::<ColliderTrees>),
                 refresh_materials.run_if(resource_changed::<RenderSettings>),
-                (
-                    refill_dust,
-                    run_emitters,
-                    stir_dust,
-                    simulate,
-                    update_looks,
-                )
-                    .chain(),
+                (refill_dust, run_emitters, stir_dust, simulate, update_looks).chain(),
             ),
         );
 }
@@ -492,13 +485,10 @@ fn refresh_materials(
                 &assets.no_ambient,
             );
             // Only touch materials that really changed, so the GPU copies stay.
-            if materials
-                .get(handle)
-                .is_some_and(|current| {
-                    current.base_color != wanted.base_color
-                        || current.diffuse_transmission != wanted.diffuse_transmission
-                })
-                && let Some(mut material) = materials.get_mut(handle)
+            if materials.get(handle).is_some_and(|current| {
+                current.base_color != wanted.base_color
+                    || current.diffuse_transmission != wanted.diffuse_transmission
+            }) && let Some(mut material) = materials.get_mut(handle)
             {
                 *material = wanted;
             }
@@ -832,9 +822,7 @@ fn stir_dust(
             // Dragged along, and pushed aside a little.
             let away = offset.normalize_or_zero() * velocity.length() * 0.5;
             let air = (velocity + away) * s.dust_stir;
-            particle.velocity = particle
-                .velocity
-                .lerp(air, response * falloff * falloff);
+            particle.velocity = particle.velocity.lerp(air, response * falloff * falloff);
         }
     }
 }
@@ -914,14 +902,11 @@ fn update_looks(
         let mut alpha = preset.fade(t);
 
         if particle.kind == EffectKind::Dust {
-            let depth = camera.map(|(eye, ..)| {
-                (transform.translation - eye.translation()).dot(*eye.forward())
-            });
+            let depth = camera
+                .map(|(eye, ..)| (transform.translation - eye.translation()).dot(*eye.forward()));
             let pixel = camera
                 .zip(depth)
-                .and_then(|((_, camera, projection), depth)| {
-                    pixel_size(camera, projection, depth)
-                })
+                .and_then(|((_, camera, projection), depth)| pixel_size(camera, projection, depth))
                 .filter(|pixel| *pixel > 0.0);
             match pixel {
                 Some(pixel) => {
@@ -939,8 +924,8 @@ fn update_looks(
                 }
             }
             // Twinkle: motes turn and catch the light now and then.
-            let speed = DUST_TWINKLE_SPEED.0
-                + (DUST_TWINKLE_SPEED.1 - DUST_TWINKLE_SPEED.0) * particle.mix;
+            let speed =
+                DUST_TWINKLE_SPEED.0 + (DUST_TWINKLE_SPEED.1 - DUST_TWINKLE_SPEED.0) * particle.mix;
             let phase = particle.mix * 97.0;
             let wave = 0.5 + 0.5 * (particle.age * speed + phase).sin();
             alpha *= 1.0 - s.dust_twinkle.clamp(0.0, 1.0) * wave;
@@ -1078,7 +1063,10 @@ mod tests {
         let smoke = EffectKind::Smoke.preset();
         assert_eq!(smoke.fade(0.0), 0.0);
         assert_eq!(smoke.fade(0.2), 1.0);
-        assert!(smoke.fade(0.6) < 1.0, "smoke thins out over most of its life");
+        assert!(
+            smoke.fade(0.6) < 1.0,
+            "smoke thins out over most of its life"
+        );
         assert_eq!(smoke.fade(1.0), 0.0);
         // Debris doesn't fade; it shrinks.
         assert_eq!(EffectKind::Debris.preset().fade(0.99), 1.0);
