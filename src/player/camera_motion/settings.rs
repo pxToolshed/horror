@@ -57,14 +57,13 @@ impl Default for CameraMotionSettings {
     }
 }
 
-/// Head bob while walking: up and down once per step, side to side once per two steps.
-/// Follows the speed, so crouching bobs slower and less; fades in and out instead of stopping.
+/// Head bob while walking: up and down once per step, side to side once per two steps, in step
+/// with the walk cycle (lowest when a foot lands). Shows less at lower speeds; fades in and out
+/// instead of stopping.
 #[derive(Reflect, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BobSettings {
     pub enabled: bool,
-    /// Steps per second at walking speed.
-    pub step_rate: f32,
     /// Up and down per step (m).
     pub vertical: f32,
     /// Side to side (m).
@@ -82,7 +81,6 @@ impl Default for BobSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            step_rate: 1.8,
             vertical: 0.025,
             side: 0.015,
             pitch: 0.004,

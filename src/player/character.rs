@@ -1,5 +1,5 @@
-//! The player's character model from upstruct: visible in both views, Idle while standing,
-//! Walk while moving.
+//! The player's character model from upstruct: visible in every view; its Idle and walk clips
+//! are played by `locomotion`.
 //!
 //! - The model faces +Z in upstruct; it is turned half around so it faces the game's -Z.
 //! - First person: the body follows the look direction and the camera sits at its eye height,
@@ -9,7 +9,7 @@
 //!   them; looking down shows hands, belly, legs and boots. They still cast shadows: they move
 //!   to a render layer that only the lights see.
 //! - Shoulder: the body always faces the camera's look direction, like in first person; walking
-//!   sideways or backwards slides the Walk clip until there are strafe animations.
+//!   sideways or backwards blends the direction clips (`locomotion`).
 //! - Isometric: the body turns smoothly towards the walking direction and keeps facing that way
 //!   when standing still.
 //! - Crouching has no animation yet: the body sinks a little and walks slower.
@@ -18,7 +18,6 @@
 //! Hot reload: a new export of the file replaces the model in the running game.
 
 use std::f32::consts::PI;
-use std::time::Duration;
 
 use avian3d::prelude::*;
 use bevy::camera::visibility::{Layer, RenderLayers};
@@ -27,13 +26,12 @@ use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use serde::Deserialize;
 
+use super::locomotion::{self, Foot, LocomotionSettings};
 use super::view::ViewMode;
 use super::{CROUCH_OFFSET, Crouching, FLOAT_HEIGHT, LookAngles, Player};
 
 /// The character's glTF file, relative to `assets/`.
 const MODEL_PATH: &str = "characters/henry.glb";
-const IDLE_CLIP: &str = "Idle";
-const WALK_CLIP: &str = "Walk";
 /// Nodes hidden in first person (with everything below them) when the model marks nothing with
 /// `first_person`: they would otherwise sit right in front of the camera.
 const FALLBACK_HIDDEN_IN_FIRST_PERSON: [&str; 2] = ["Head", "Neck"];
@@ -53,17 +51,9 @@ const CROUCHED_EYE_HEIGHT: f32 = 1.25;
 /// How far the body sinks into the ground while crouching, until there is a crouch animation.
 pub(super) const CROUCH_MODEL_DROP: f32 = MODEL_EYE_HEIGHT - CROUCHED_EYE_HEIGHT;
 
-/// Crossfade between Idle and Walk.
-const CROSSFADE: Duration = Duration::from_millis(200);
-/// Horizontal speeds (m/s) at which Walk starts and Idle comes back. The gap keeps the clips
-/// from flickering at the threshold.
-const WALK_START_SPEED: f32 = 0.3;
-const WALK_STOP_SPEED: f32 = 0.15;
-/// Horizontal speed at which the Walk clip plays at its authored speed; slower movement
-/// (crouching, a half-pushed stick) plays it slower. A property of the clip (its stride), so
-/// it stays fixed when the walking speed is tuned; the playback follows the real speed.
-const WALK_CLIP_SPEED: f32 = 2.5;
-const MIN_WALK_PLAYBACK: f32 = 0.4;
+/// Horizontal speed (m/s) above which the body turns towards the walking direction in the iso
+/// view.
+const TURN_MIN_SPEED: f32 = 0.3;
 /// How quickly the body turns towards the walking direction in the iso view (higher = faster).
 const TURN_SMOOTHING: f32 = 10.0;
 /// How quickly the body follows crouching (higher = faster); matches the camera.
@@ -74,10 +64,7 @@ pub(super) fn plugin(app: &mut App) {
         .register_required_components_with::<PointLight, RenderLayers>(light_layers)
         .register_required_components_with::<SpotLight, RenderLayers>(light_layers)
         .add_observer(spawn_model)
-        .add_systems(
-            Update,
-            (pose_model, hide_parts_in_first_person, play_locomotion),
-        );
+        .add_systems(Update, (pose_model, hide_parts_in_first_person));
 }
 
 /// The layers every light is on, wherever it is spawned (levels, NPCs, sky).
@@ -131,15 +118,6 @@ fn parse_first_person(json: &str) -> Option<FirstPerson> {
     }
 }
 
-/// On the model's `AnimationPlayer`: the two clips and which one is playing.
-#[derive(Component, Reflect, Clone)]
-#[reflect(Component)]
-struct Locomotion {
-    idle: AnimationNodeIndex,
-    walk: AnimationNodeIndex,
-    walking: bool,
-}
-
 /// The loaded glTF, for its named animation clips.
 #[derive(Resource)]
 struct CharacterGltf(Handle<Gltf>);
@@ -169,8 +147,8 @@ fn spawn_model(add: On<Add<Player>>, mut commands: Commands, asset_server: Res<A
         .observe(setup_model);
 }
 
-/// Runs once the scene has spawned (also after a hot reload): hooks up the animations and
-/// marks the parts hidden in first person.
+/// Runs once the scene has spawned (also after a hot reload): hooks up the animations, marks
+/// the parts hidden in first person and the foot bones.
 fn setup_model(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
@@ -182,7 +160,9 @@ fn setup_model(
     animation_players: Query<(), With<AnimationPlayer>>,
     gltf: Res<CharacterGltf>,
     gltfs: Res<Assets<Gltf>>,
+    clips: Res<Assets<AnimationClip>>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
+    locomotion_settings: Res<LocomotionSettings>,
 ) {
     let scene = ready.entity;
     if let Ok(parent) = parents.get(scene) {
@@ -222,6 +202,12 @@ fn setup_model(
             commands.entity(part).insert(HiddenInFirstPerson);
         }
     }
+    for bone in children.iter_descendants(scene) {
+        let name = names.get(bone).map(Name::as_str);
+        if let Some(foot) = Foot::BOTH.into_iter().find(|foot| name == Ok(foot.bone())) {
+            commands.entity(bone).insert(foot);
+        }
+    }
     let Some(player) = children
         .iter_descendants(scene)
         .find(|entity| animation_players.contains(*entity))
@@ -229,33 +215,23 @@ fn setup_model(
         warn!("{MODEL_PATH}: no animations; the character stands still");
         return;
     };
-    let clip = |name: &str| {
-        let clip = gltfs
-            .get(&gltf.0)
-            .and_then(|gltf| gltf.named_animations.get(name).cloned());
-        if clip.is_none() {
-            warn!("{MODEL_PATH}: no '{name}' animation");
-        }
-        clip
-    };
-    let (Some(idle), Some(walk)) = (clip(IDLE_CLIP), clip(WALK_CLIP)) else {
+    let Some(gltf) = gltfs.get(&gltf.0) else {
+        warn!("{MODEL_PATH}: not loaded; the character stands still");
         return;
     };
-    let (graph, nodes) = AnimationGraph::from_clips([idle, walk]);
-    commands.entity(player).insert((
-        AnimationGraphHandle(graphs.add(graph)),
-        AnimationTransitions::new(),
-        Locomotion {
-            idle: nodes[0],
-            walk: nodes[1],
-            // Starts with Idle (see `play_locomotion`).
-            walking: true,
-        },
-    ));
+    locomotion::attach_clips(
+        &mut commands,
+        player,
+        gltf,
+        &clips,
+        &mut graphs,
+        &locomotion_settings,
+        MODEL_PATH,
+    );
 }
 
 /// Facing, crouch height and the first-person shift of the body.
-fn pose_model(
+pub(super) fn pose_model(
     time: Res<Time>,
     mode: Res<ViewMode>,
     player: Single<(&LookAngles, &LinearVelocity, &Crouching), With<Player>>,
@@ -269,7 +245,7 @@ fn pose_model(
         ViewMode::FirstPerson | ViewMode::Shoulder => model.yaw = look.yaw,
         ViewMode::Isometric => {
             let horizontal = Vec2::new(velocity.x, velocity.z);
-            if horizontal.length() > WALK_START_SPEED {
+            if horizontal.length() > TURN_MIN_SPEED {
                 let target = (-horizontal.x).atan2(-horizontal.y);
                 model.yaw = turn_towards(model.yaw, target, TURN_SMOOTHING, dt);
             }
@@ -311,39 +287,6 @@ fn hide_parts_in_first_person(
     };
     for mut part in &mut parts {
         part.set_if_neq(layers.clone());
-    }
-}
-
-/// Idle or Walk depending on the horizontal speed; Walk plays faster the faster the player moves.
-fn play_locomotion(
-    velocity: Single<&LinearVelocity, With<Player>>,
-    mut players: Query<(
-        &mut AnimationPlayer,
-        &mut AnimationTransitions,
-        &mut Locomotion,
-    )>,
-) {
-    let speed = Vec2::new(velocity.x, velocity.z).length();
-    for (mut player, mut transitions, mut locomotion) in &mut players {
-        let walking = if locomotion.walking {
-            speed > WALK_STOP_SPEED
-        } else {
-            speed > WALK_START_SPEED
-        };
-        let started = player.playing_animations().next().is_none();
-        if walking != locomotion.walking || started {
-            locomotion.walking = walking;
-            let clip = if walking {
-                locomotion.walk
-            } else {
-                locomotion.idle
-            };
-            let fade = if started { Duration::ZERO } else { CROSSFADE };
-            transitions.play(&mut player, clip, fade).repeat();
-        }
-        if walking && let Some(walk) = player.animation_mut(locomotion.walk) {
-            walk.set_speed((speed / WALK_CLIP_SPEED).max(MIN_WALK_PLAYBACK));
-        }
     }
 }
 

@@ -7,6 +7,8 @@
 //! transforms are propagated. So the camera systems (and anything else in `Update` that reads
 //! the camera transform, such as aiming) always see the steady camera.
 //!
+//! The walking bob follows the gait (`locomotion`): the head is lowest when a foot lands.
+//!
 //! Walking bob, breathing, turn sway and the landing dip only move the first-person camera;
 //! hits, shake and fear also move the shoulder camera. The iso view stays still.
 //!
@@ -23,6 +25,7 @@ use bevy::transform::TransformSystems;
 use bevy_tnua::prelude::*;
 
 use super::camera::PlayerCamera;
+use super::locomotion::Gait;
 use super::settings::MovementSettings;
 use super::view::ViewMode;
 use super::{ControlScheme, LookAngles, Player};
@@ -32,6 +35,9 @@ pub use settings::CameraMotionSettings;
 const MAX_STEP: f32 = 0.1;
 /// Springs are integrated in substeps of at most this length (s), so stiff springs stay stable.
 const SPRING_SUBSTEP: f32 = 1.0 / 240.0;
+/// Offset of the bob's phase from the gait's: the vertical bob (sine of twice the phase) is
+/// lowest when a foot lands (gait phases 0 and 0.5).
+const BOB_CONTACT_OFFSET: f32 = -PI / 4.0;
 /// Turn speeds are only measured over frames at least this long (s); shorter ones give noise.
 const MIN_TURN_SAMPLE: f32 = 1.0 / 1000.0;
 
@@ -80,8 +86,7 @@ pub struct CameraMotionState {
     applied_rotation: Quat,
     /// Time driving shake and tremor (s).
     clock: f32,
-    /// Walking bob: phase (half a turn per step) and how strongly it shows (0..1).
-    bob_phase: f32,
+    /// Walking bob: how strongly it shows (0..1).
     bob_weight: f32,
     breath_phase: f32,
     last_yaw: Option<f32>,
@@ -198,11 +203,19 @@ fn apply_motion(
     mode: Res<ViewMode>,
     fear: Res<FearLevel>,
     mut state: ResMut<CameraMotionState>,
-    player: Single<(&LinearVelocity, &LookAngles, &TnuaController<ControlScheme>), With<Player>>,
+    player: Single<
+        (
+            &LinearVelocity,
+            &LookAngles,
+            &Gait,
+            &TnuaController<ControlScheme>,
+        ),
+        With<Player>,
+    >,
     mut camera: Single<&mut Transform, With<PlayerCamera>>,
 ) {
     let dt = time.delta_secs().min(MAX_STEP);
-    let (velocity, angles, controller) = *player;
+    let (velocity, angles, gait, controller) = *player;
     let state = &mut *state;
     let first_person = *mode == ViewMode::FirstPerson;
     let shoulder = *mode == ViewMode::Shoulder;
@@ -211,7 +224,7 @@ fn apply_motion(
 
     let mut total = Offset::default();
 
-    // Walking bob: follows the speed, fades in and out.
+    // Walking bob: follows the gait, fades in and out with the speed.
     let airborne = controller.is_airborne().unwrap_or(false);
     let bob = &settings.bob;
     let speed_ratio =
@@ -222,10 +235,9 @@ fn apply_motion(
         0.0
     };
     state.bob_weight.smooth_nudge(&bob_target, bob.fade, dt);
-    if !airborne {
-        state.bob_phase = (state.bob_phase + PI * bob.step_rate * speed_ratio * dt) % TAU;
-    }
-    let (phase, weight) = (state.bob_phase, state.bob_weight);
+    // Half a turn per step: up and down once per step, side to side once per two.
+    let phase = gait.phase * TAU + BOB_CONTACT_OFFSET;
+    let weight = state.bob_weight;
     total += Offset {
         angles: Vec3::new(bob.pitch * (2.0 * phase).cos(), 0.0, bob.roll * phase.sin()) * weight,
         shift: Vec3::new(

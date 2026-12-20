@@ -1,0 +1,53 @@
+// Walk animation (src/player/locomotion/settings.rs; units: metres, seconds;
+// phases are shares of a walk cycle). Saved from the movement and view panel (F11).
+(
+    walk_blend_start: 0.15,
+    walk_blend_full: 0.6,
+    blend_time: 0.15,
+    cycle_duration: 1.0,
+    walk_forward: (
+        speed: 1.6,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_forward_right: (
+        speed: 1.41,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_right: (
+        speed: 1.28,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_backward_right: (
+        speed: 1.24,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_backward: (
+        speed: 1.2,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_backward_left: (
+        speed: 1.24,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_left: (
+        speed: 1.28,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk_forward_left: (
+        speed: 1.41,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+    walk: (
+        speed: 2.5,
+        left_contact: 0.0,
+        right_contact: 0.5,
+    ),
+)
