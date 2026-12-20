@@ -67,12 +67,14 @@ const READ: &[&str] = &[
     "mass",
     // First-person body (`player/character.rs`).
     "first_person",
+    // Clothes (`outfits/mod.rs`).
+    "slot",
+    "variant",
+    "hides",
 ];
 
 /// Keys of the editor's list that the game does not read yet (see CLAUDE.md).
-const IGNORED: &[&str] = &[
-    "bake", "socket", "grip", "slot", "variant", "hides", "camera", "fov", "near",
-];
+const IGNORED: &[&str] = &["bake", "socket", "grip", "camera", "fov", "near"];
 
 /// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in
 /// pxToolshed/upstruct (the `editor-sync` skill opens it); once the editor offers the key, the
@@ -84,8 +86,15 @@ const EXPECTED_FROM_EDITOR: &[&str] = &[
 ];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:
-/// collision hints, a light's shadow switch, the texel density and the level lighting.
-const FROM_EXPORT: &[&str] = &["collision", "shadows", "texel_density", "lighting"];
+/// collision hints, a light's shadow switch, the texel density, the level lighting and the
+/// garments a character wears by default.
+const FROM_EXPORT: &[&str] = &[
+    "collision",
+    "shadows",
+    "texel_density",
+    "lighting",
+    "variants",
+];
 
 fn editor_keys() -> BTreeSet<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".claude/skills/game-keys.json");

@@ -7,8 +7,9 @@
 //! - F5: AI panel: NPC settings per kind (saves `stalker.ron` and `companion.ron`), each NPC's
 //!   decision and scores, spawn and navmesh buttons; draws distances, field of view, threats,
 //!   where NPCs look and the navmesh (`ai_panel`)
-//! - F11: movement and view panel, saves `movement.ron`, `locomotion.ron`, `view.ron` and
-//!   `camera_motion.ron`; test buttons for camera hits, trauma and fear (`player_panel`, `camera_motion_panel`)
+//! - F11: movement and view panel, saves `movement.ron`, `locomotion.ron`, `view.ron`,
+//!   `camera_motion.ron` and `outfits.ron`; test buttons for camera hits, trauma and fear; the
+//!   player's clothes per slot and preset (`player_panel`, `camera_motion_panel`, `outfit_panel`)
 //! - F12: rendering and app panel, saves `render.ron`; test buttons for post effects, camera
 //!   shock, particles and decals (`render_panel`)
 //! - BRP server for Claude/MCP on port 15702 (`remote`)
@@ -21,6 +22,7 @@ mod ai_panel;
 mod camera_motion_panel;
 mod foot_drift;
 mod level_panel;
+mod outfit_panel;
 mod panels;
 mod physics_debug;
 mod player_panel;

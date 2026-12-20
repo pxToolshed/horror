@@ -27,13 +27,17 @@ interview.
 - `cargo run --features dev`: development (dynamic linking, asset hot reload, debug tools; F1 = collision shapes,
   F2 = level panel (switches between the levels in `assets/levels/` and the sky maps in `assets/levels/skies/`), F3 = stats overlay (compact/full/off),
   F5 = AI panel (NPC settings per kind, decisions and scores, spawn stalker or companion, navmesh),
-  F11 = movement & view panel, F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
+  F11 = movement & view panel (also the player's clothes per slot and preset), F12 = rendering & app panel; the panels save their `.ron` files, see `dev_tools/mod.rs`)
 - In game: V cycles first-person, over-the-shoulder and isometric view (prototype, `player/view.rs`);
   walking speed depends on the direction (forward, sideways, backward) and Space jumps once
   `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
   E grabs or lets go of a physics prop, left click throws it, walking into one pushes it;
   E also pulls drawers, which stop at the end of their rail
   (`interaction/`, `assets/settings/interaction.ron`, live in F11 → Interaction)
+- Clothes: `outfits/` shows the garment worn per slot (upstruct `slot`/`variant`, `hides`
+  for covered body parts, the model's `variants` as default); gameplay changes them with the
+  `Wear` and `WearPreset` events on a character with `Wearing` (the player has it); presets
+  such as `sleep` and `station` live in `assets/settings/outfits.ron` (live in F11 → Outfit)
 - `cargo run`: without dev features
 - `cargo clippy` / `cargo test`
 
@@ -128,12 +132,12 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   A loose physics prop without a hint of its own gets a convex hull.
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"spawn": "companion"`, `"dynamic": true` with optional `"mass"`
-  (kg), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
+  (kg), `"slot"`, `"variant"` and `"hides"` on garments (slots `top`, `bottom`, `feet`, `outer`;
+  `henry/handoff-henry-outfits.md` in the project files), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
   a bone's key does not reach its skinned parts), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
   `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
   `tests/upstruct_keys.rs`.
-- Not read yet: clip `regions`, `socket` markers, `slot`/`variant`/`hides` outfits and camera
-  markers. Exporting them does no harm, but the game ignores them; only the player's clips
+- Not read yet: clip `regions`, `socket` markers and camera markers. Exporting them does no harm, but the game ignores them; only the player's clips
   `Idle`, the walk clips and MOP's `Lauschen` and `Folgen` are played (by name).
 - Player walk clips (`player/locomotion/`): `WalkForward`, `WalkBackward`, `WalkLeft`,
   `WalkRight`, later `WalkForwardLeft`, `WalkForwardRight`, `WalkBackwardLeft`,

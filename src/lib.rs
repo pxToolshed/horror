@@ -21,6 +21,7 @@ mod interaction;
 mod level;
 mod models;
 mod npc;
+mod outfits;
 mod player;
 mod props;
 mod third_party;
@@ -30,6 +31,9 @@ mod third_party;
 pub use player::{CameraHit, CameraTrauma, FearLevel};
 /// The player's footsteps for gameplay code (sounds, noise): observe `Footstep`.
 pub use player::{Foot, Footstep};
+/// Clothes for gameplay code: `commands.trigger(Wear { .. })` or
+/// `commands.trigger(WearPreset { .. })` on a character with [`Wearing`].
+pub use outfits::{Wardrobe, Wear, WearPreset, Wearing};
 pub use props::{Prop, Thrown};
 
 /// Bundles all plugins of the game.
@@ -47,6 +51,7 @@ impl Plugin for GamePlugin {
             drawers::plugin,
             interaction::plugin,
             npc::plugin,
+            outfits::plugin,
         ));
 
         #[cfg(feature = "dev")]

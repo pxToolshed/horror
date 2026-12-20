@@ -6,7 +6,8 @@
 //! - `settings`: movement tuning values from `assets/settings/movement.ron`
 //! - `camera`: mouse look, eye height while crouching, cursor grab
 //! - `camera_motion`: head bob, breathing, turn sway, landing dip, shake, hits and fear tremor
-//! - `character`: the character model from upstruct (facing, parts hidden in first person)
+//! - `character`: the character model from upstruct (facing, parts hidden in first person);
+//!   its clothes are shown by `outfits` from the player's `Wearing`
 //! - `locomotion`: the walk cycle, direction and Idle blending of the clips, footsteps
 //! - `view`: prototype cycle between first person, shoulder and isometric views (V), placeholder
 //!   body
@@ -21,6 +22,7 @@ use bevy_tnua::builtins::{TnuaBuiltinCrouch, TnuaBuiltinJump};
 use bevy_tnua::prelude::*;
 use bevy_tnua_avian3d::prelude::*;
 
+use crate::outfits::{Wardrobe, Wearing};
 use crate::props::GameLayer;
 
 mod camera;
@@ -107,7 +109,7 @@ pub(super) fn plugin(app: &mut App) {
 /// Marks the player character.
 #[derive(Component, Reflect, Default, Clone)]
 #[reflect(Component)]
-#[require(SpeedFactor, Crouching, locomotion::Gait)]
+#[require(SpeedFactor, Crouching, locomotion::Gait, Wearing, Wardrobe)]
 pub struct Player;
 
 /// Scales the walking speed, e.g. while pushing or dragging something (1 = normal). Set by
