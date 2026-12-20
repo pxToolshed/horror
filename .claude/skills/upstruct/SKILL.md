@@ -135,7 +135,9 @@ Work in these steps and check each before going on.
 6. Check. `list_bones` with `bones: ["LeftFoot", "RightFoot"]` and
    `times` across the clip: a standing foot keeps its place. `render`
    with `clip` and `frames` for a contact sheet. `check_joints` with
-   the clip names joints where parts clip or thin.
+   the clip names joints where parts clip or thin. `analyze_motion`
+   finds jitter and sliding feet: look at each spike with `frames`
+   over a short `start`..`end`.
 7. `save` to the file asked for.
 
 ## Animate with Kimodo (`animate_with_kimodo`)
@@ -172,5 +174,6 @@ Work in these steps and check each before going on.
 6. Check. `list_bones` with `bones: ["LeftFoot", "RightFoot"]` and
    `times` across the clip: planted feet keep their place and stand on
    the ground. `render` with `clip` and `frames`, and over the loop
-   point for a cycle.
+   point for a cycle. `analyze_motion` finds jitter and sliding feet:
+   look at each spike with `frames` over a short `start`..`end`.
 7. `save` to the file asked for.
