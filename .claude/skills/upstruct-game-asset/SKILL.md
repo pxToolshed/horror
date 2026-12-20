@@ -57,9 +57,13 @@ with `export`, `set_export` or a command type, and `guide` topics
    mesh on the bone, which keeps its name, so the game has far fewer
    nodes and draw calls. A part the game must find or hide on its own
    needs a bone of its own or a property. Clips should use few keys
-   with easing (`interpolation`) rather than dense keys; springs and
-   eased curves are baked into the glTF keys on export, so the game
-   needs nothing extra for them. Motion generated with Kimodo (skill
+   with easing (`interpolation`) rather than dense keys; eased curves
+   are baked into the glTF keys on export. Springs reach the game as the
+   export's `springs` says: `extras` (the default for Bevy) passes them
+   on for the game to simulate, so they also swing when the character
+   walks, turns or stops; `bake` writes them into the clips for engines
+   that do not simulate them. Don't `bake_springs` for a game that
+   simulates them: a baked spring stays baked (the export warns). Motion generated with Kimodo (skill
    `upstruct`, `animate_with_kimodo`) is accepted with `in_place` for a
    character the game moves (a player or an NPC on a controller), so
    the clip does not fight the game's movement, and with `speed` set to
@@ -102,7 +106,9 @@ with `export`, `set_export` or a command type, and `guide` topics
 
 - `export` with a `.glb` `path` and, for Bevy, `collision_hints:
   "extras"` (writes `{"collision": ...}` into node extras and turns on
-  mipmap-friendly textures). Godot uses the default `godot`.
+  mipmap-friendly textures and `springs: "extras"`). Godot uses the
+  default `godot`. Give `springs` explicitly when the game says which it
+  simulates, so a remembered setting can't surprise it.
 - Keep `mipmaps` on for Bevy; the atlas borders shrink around small
   regions on their own. If the atlas is too large, read the error (it
   names the objects, their texels per metre and the border share) and

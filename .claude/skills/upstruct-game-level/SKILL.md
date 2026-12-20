@@ -67,6 +67,16 @@ game uses (ask, or read its docs) and set them first.
 - **Loose props** the player can push, grab and throw get
   `{"dynamic": true}` and optionally `"mass"` in kg (default 5) on their
   part or group, with `hull` or `box` collision (`collision` topic).
+- **Drawers** get `{"drawer": 0.4}` (how far they pull out along their
+  +Z, in metres) and `drawer_open` if modelled open; front, floor, sides
+  and back each with `box` collision, the furniture with a real hole and
+  `mesh` collision (`collision` topic).
+- **Light switches** are a button or lever with `trigger` (a channel
+  name) and lamps or zones with `listen` on the same name (`collision`
+  and `atmosphere` topics). Put a lever's origin at its hinge, `listen`
+  on the lamp instance (not the light inside), `bake` off on every
+  switched lamp, and make the start states agree (`trigger_on`,
+  `light_on`).
 - **Enemies need room to walk.** Games often build a navigation mesh
   from the level's static collision: floors with collision `none` are not
   walkable for enemies, and narrow gaps, low ceilings and high steps
@@ -105,7 +115,16 @@ game uses (ask, or read its docs) and set them first.
      box projects along its −Z: rotate −90° about X for a floor);
    - one point marker with the level keys (`sky_texture`,
      `sky_texture_filter`) if the level has a sky map (next section), and
-     **spawn** markers for the player and the enemies (`levels` topic).
+     `level_wind` if the level's wind differs from the game's (a storm,
+     still air underground), and **spawn** markers for the player and the
+     enemies (`levels` topic);
+   - `zone_wind` on zones that are draughty or still (`[0, 0, 0]`
+     indoors);
+   - `wind` with `wind_pin` on flags, curtains, tarps and washing: model
+     them as a `card` with a `slices` deformer, so they have rows of
+     vertices along their free direction to bend (8 to 12 for a 1 m
+     flag); a hanging lamp or chain that should swing is a
+     small character with bones and `set_spring` (skill `upstruct`).
 7. **Collision.** `update` (one `node` per command) with `collision` on
    the level geometry and props (see conventions). Objects, instances,
    components and terrains collide; groups do not (the command refuses):
@@ -189,6 +208,9 @@ Work through this list and fix what fails:
       an instance's `component_properties`.
 - [ ] Every lamp: glowing mesh **and** light in the same component;
       `flicker` on the component root.
+- [ ] Every `trigger` channel has a `listen` with the same name (and the
+      other way round), switched lamps have `bake` off, and the levers'
+      `trigger_on` agrees with their lamps' `light_on`.
 - [ ] **Lit check from inside**, per zone: `render` with `"lit": true`
       and a `camera` at eye height (about 1.7 m) inside the zone, looking
       into the room. The answer names the zone the camera is in; if it
