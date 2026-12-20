@@ -9,7 +9,8 @@
 //! - Directions: up to eight clips ([`DIRECTIONS`]). The walking direction relative to the body
 //!   picks the two neighbouring clips that exist and weights them with cos/sin of the way
 //!   between them. Next to a forward or backward clip that way is bent by
-//!   `straight_preference`, so walking mostly forward shows mostly the forward clip. Missing directions are left out; with only the first `Walk` clip, it stands in
+//!   `straight_preference`, so walking mostly forward shows mostly the forward clip. Missing
+//!   directions are left out; with only the first `Walk` clip, it stands in
 //!   for every direction.
 //! - All walk clips share the phase, so changing direction never makes a foot jump.
 //! - Idle blends with walking by speed (`walk_blend_start`..`walk_blend_full`); weights follow
