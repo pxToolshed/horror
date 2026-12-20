@@ -1,0 +1,18 @@
+// Wind (src/wind/settings.rs). Saved from the rendering panel (F12 → Wind and springs).
+(
+    velocity: (1.5, 0.0, 0.5),
+    turbulence: 0.4,
+    gusts: (
+        every: (6.0, 20.0),
+        strength: 1.0,
+        duration: 3.0,
+    ),
+    cloth: (
+        cloth_amplitude: 0.04,
+        cloth_sway: 0.35,
+        cloth_flutter: 0.15,
+        flag_amplitude: 0.05,
+        flag_wave_length: 0.8,
+        flag_wave_speed: 0.6,
+    ),
+)

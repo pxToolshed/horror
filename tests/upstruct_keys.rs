@@ -83,6 +83,13 @@ const EXPECTED_FROM_EDITOR: &[&str] = &[
     // Drawers (`models/hints.rs`, `drawers.rs`).
     "drawer",
     "drawer_open",
+    // Wind-blown cloth and flags (`wind/cloth.rs`).
+    "wind",
+    "wind_pin",
+    "wind_strength",
+    // Wind of a level and wind zones (`wind/mod.rs`).
+    "level_wind",
+    "zone_wind",
     // Buttons and levers (`models/hints.rs`, `signals/`).
     "trigger",
     "trigger_kind",
@@ -105,6 +112,9 @@ const FROM_EXPORT: &[&str] = &[
     "texel_density",
     "lighting",
     "variants",
+    // Spring bones and their colliders (`springs/mod.rs`), with the export's `springs: "extras"`.
+    "spring",
+    "spring_collider",
 ];
 
 fn editor_keys() -> BTreeSet<String> {
