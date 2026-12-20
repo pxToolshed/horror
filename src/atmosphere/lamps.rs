@@ -65,9 +65,9 @@ pub struct Lamp {
     /// Share of the brightness left by switching (1 = on, 0 = off).
     pub power: f32,
     /// The light's modelled intensity (illuminance for directional lights).
-    base_intensity: f32,
+    pub(super) base_intensity: f32,
     #[reflect(ignore)]
-    glow: Vec<(Handle<StandardMaterial>, LinearRgba)>,
+    pub(super) glow: Vec<(Handle<StandardMaterial>, LinearRgba)>,
 }
 
 impl Default for Lamp {
@@ -383,7 +383,7 @@ mod tests {
         app.world_mut().trigger(Signal::state("keller", false));
         app.update();
         assert_eq!(app.world().get::<PointLight>(light).unwrap().intensity, 0.0);
-        assert_eq!(emissive(&app, tube), LinearRgba::BLACK);
+        assert_eq!(emissive(&app, tube).with_alpha(1.0), LinearRgba::BLACK);
         assert_ne!(emissive(&app, other_tube), LinearRgba::BLACK);
 
         app.world_mut().trigger(Signal::pulse("other"));

@@ -243,6 +243,12 @@ mod tests {
         app
     }
 
+    /// Uses a source and lets its signal go out (it is sent through commands).
+    fn use_source(app: &mut App, entity: Entity) {
+        app.world_mut().trigger(Activate { entity });
+        app.world_mut().flush();
+    }
+
     fn heard(app: &App) -> Vec<Signal> {
         app.world().resource::<Heard>().0.clone()
     }
@@ -258,9 +264,9 @@ mod tests {
             .world_mut()
             .spawn(SignalSource::new("b", SourceKind::Lever))
             .id();
-        app.world_mut().trigger(Activate { entity: button });
-        app.world_mut().trigger(Activate { entity: lever });
-        app.world_mut().trigger(Activate { entity: lever });
+        use_source(&mut app, button);
+        use_source(&mut app, lever);
+        use_source(&mut app, lever);
         assert_eq!(
             heard(&app),
             [
@@ -281,8 +287,8 @@ mod tests {
                 ..SignalSource::new("a", SourceKind::Lever)
             })
             .id();
-        app.world_mut().trigger(Activate { entity: lever });
-        app.world_mut().trigger(Activate { entity: lever });
+        use_source(&mut app, lever);
+        use_source(&mut app, lever);
         assert_eq!(heard(&app), [Signal::state("a", true)]);
     }
 
@@ -296,7 +302,7 @@ mod tests {
                 ..SignalSource::new("a", SourceKind::Button)
             })
             .id();
-        app.world_mut().trigger(Activate { entity: button });
+        use_source(&mut app, button);
         app.update();
         assert!(heard(&app).is_empty());
         for _ in 0..5 {
@@ -323,7 +329,7 @@ mod tests {
             ))
             .id();
         app.update();
-        app.world_mut().trigger(Activate { entity: lever });
+        use_source(&mut app, lever);
         for _ in 0..10 {
             app.update();
         }
