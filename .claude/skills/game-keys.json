@@ -29,6 +29,15 @@
       "type": "number"
     },
     {
+      "default": 2,
+      "description": "Ambient light inside the zone while the lights on its listen channel are off (absent: the lights don't change the zone)",
+      "max": 200.0,
+      "min": 0.0,
+      "name": "ambient_brightness_off",
+      "role": "zone",
+      "type": "number"
+    },
+    {
       "default": [
         1,
         1,
@@ -190,6 +199,20 @@
       "name": "film_grain",
       "role": "zone",
       "type": "number"
+    },
+    {
+      "default": [
+        0,
+        0,
+        0
+      ],
+      "description": "Wind inside the zone in m/s (x, y, z), replaces the level's wind there; [0, 0, 0] is still air",
+      "len": 3,
+      "max": 30.0,
+      "min": -30.0,
+      "name": "zone_wind",
+      "role": "zone",
+      "type": "vector"
     },
     {
       "default": 0.1,
@@ -422,6 +445,20 @@
       "type": "choice"
     },
     {
+      "default": [
+        0,
+        0,
+        0
+      ],
+      "description": "The level's wind in m/s (x, y, z), where no zone says otherwise (absent: the game's own wind)",
+      "len": 3,
+      "max": 30.0,
+      "min": -30.0,
+      "name": "level_wind",
+      "role": "level",
+      "type": "vector"
+    },
+    {
       "default": "player",
       "description": "Where the player, an enemy or the companion starts, standing on the floor; −Z is the view direction",
       "name": "spawn",
@@ -447,6 +484,126 @@
       "min": 0.1,
       "name": "mass",
       "role": "physics",
+      "type": "number"
+    },
+    {
+      "default": 0.4,
+      "description": "A drawer the player pulls out by hand: slides this many metres along its +Z (its front) and stops at both ends; box collision on its parts, not with dynamic",
+      "max": 1.0,
+      "min": 0.05,
+      "name": "drawer",
+      "role": "physics",
+      "type": "number"
+    },
+    {
+      "default": 0,
+      "description": "How far the drawer is pulled out as modelled, in metres (0 to drawer, default 0: closed)",
+      "max": 1.0,
+      "min": 0.0,
+      "name": "drawer_open",
+      "role": "physics",
+      "type": "number"
+    },
+    {
+      "default": "channel",
+      "description": "A button or lever the player uses: sends a signal on this channel to lamps and zones that listen to it; give it box or hull collision (not on volumes, not with dynamic)",
+      "name": "trigger",
+      "role": "trigger",
+      "type": "text"
+    },
+    {
+      "default": "button",
+      "description": "button sends a pulse and moves in along −Z and back; lever sends on/off and swings 70° about its X axis around its origin (put the origin at the hinge)",
+      "name": "trigger_kind",
+      "options": [
+        "button",
+        "lever"
+      ],
+      "role": "trigger",
+      "type": "choice"
+    },
+    {
+      "default": false,
+      "description": "The lever is modelled in its on position (on lies 70° further around +X than off)",
+      "name": "trigger_on",
+      "role": "trigger",
+      "type": "yes_no"
+    },
+    {
+      "default": false,
+      "description": "The button or lever works only the first time it is used",
+      "name": "trigger_once",
+      "role": "trigger",
+      "type": "yes_no"
+    },
+    {
+      "default": 0,
+      "description": "Seconds between using the button or lever and its signal; it moves at once",
+      "max": 10.0,
+      "min": 0.0,
+      "name": "trigger_delay",
+      "role": "trigger",
+      "type": "number"
+    },
+    {
+      "default": "channel",
+      "description": "Reacts to the signals on this channel: a pulse toggles, a state sets; on a light, lamp instance or ancestor (nearest wins, like flicker) or a zone; never bake a switched lamp",
+      "name": "listen",
+      "role": "signal",
+      "type": "text"
+    },
+    {
+      "default": true,
+      "description": "The listening lamp, or a listening zone's lights, are on when the level starts",
+      "name": "light_on",
+      "role": "signal",
+      "type": "yes_no"
+    },
+    {
+      "default": "instant",
+      "description": "How a listening lamp goes on and off: instant, glow (a bulb: up quickly, fades out slowly) or fluorescent (a tube: stutters on, goes out at once)",
+      "name": "light_transition",
+      "options": [
+        "instant",
+        "glow",
+        "fluorescent"
+      ],
+      "role": "signal",
+      "type": "choice"
+    },
+    {
+      "default": "cloth",
+      "description": "The mesh moves in the wind: cloth sways and billows softly (curtain, tarp, washing), flag flutters in waves running away from the pinned edge; on a group, every mesh below it",
+      "name": "wind",
+      "options": [
+        "cloth",
+        "flag"
+      ],
+      "role": "wind",
+      "type": "choice"
+    },
+    {
+      "default": "top",
+      "description": "The edge that stays still, in the node's own axes (top = +Y, bottom = −Y); the movement grows with the distance from it",
+      "name": "wind_pin",
+      "options": [
+        "top",
+        "bottom",
+        "+x",
+        "-x",
+        "+z",
+        "-z"
+      ],
+      "role": "wind",
+      "type": "choice"
+    },
+    {
+      "default": 1,
+      "description": "Multiplier on how far the mesh moves in the wind (default 1)",
+      "max": 5.0,
+      "min": 0.0,
+      "name": "wind_strength",
+      "role": "wind",
       "type": "number"
     },
     {

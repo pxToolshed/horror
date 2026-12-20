@@ -56,8 +56,10 @@ step of all.
    the reference. Fix proportions **now**: later every detail would have
    to move along.
 3. **Secondary shapes.** Cut-outs (`"op": "difference"`, deeper than the
-   wall they cut), rounded edges, lofts for organic forms, shells for
-   clothes and rims. Repeats for rows, components for parts used in
+   wall they cut), rounded edges, lofts for organic forms (a form whose
+   cross-section changes, such as a head round at the crown and square at
+   the jaw, is one loft with `outlines` named at its stations; guide topic
+   `lofts`), shells for clothes and rims. Repeats for rows, components for parts used in
    several places.
 4. **Details last**: small parts placed on the surface with `side_at`,
    then paint (`draw` on flat sides, `paint_stroke` / `project_image` on

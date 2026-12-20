@@ -71,15 +71,6 @@ const READ: &[&str] = &[
     "slot",
     "variant",
     "hides",
-];
-
-/// Keys of the editor's list that the game does not read yet (see CLAUDE.md).
-const IGNORED: &[&str] = &["bake", "socket", "grip", "camera", "fov", "near"];
-
-/// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in
-/// pxToolshed/upstruct (the `editor-sync` skill opens it); once the editor offers the key, the
-/// test below asks to move it to [`READ`].
-const EXPECTED_FROM_EDITOR: &[&str] = &[
     // Drawers (`models/hints.rs`, `drawers.rs`).
     "drawer",
     "drawer_open",
@@ -102,6 +93,14 @@ const EXPECTED_FROM_EDITOR: &[&str] = &[
     "light_transition",
     "ambient_brightness_off",
 ];
+
+/// Keys of the editor's list that the game does not read yet (see CLAUDE.md).
+const IGNORED: &[&str] = &["bake", "socket", "grip", "camera", "fov", "near"];
+
+/// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in
+/// pxToolshed/upstruct (the `editor-sync` skill opens it); once the editor offers the key, the
+/// test below asks to move it to [`READ`].
+const EXPECTED_FROM_EDITOR: &[&str] = &[];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:
 /// collision hints, a light's shadow switch, the texel density, the level lighting and the
