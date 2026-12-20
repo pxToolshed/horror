@@ -16,11 +16,12 @@ z = 10) looking at the building (-Z).
 
 | Area | Where | What to look at |
 |---|---|---|
-| Yard (zone `Zone outside`, EV 4) | around the spawn | moon (directional, shadows), procedural night sky with clouds and stars, distance fog, ground fog volume drifting in the wind, `debris` particles, `puddle` decal, crates (`box` collision) |
+| Yard (zone `Zone outside`, EV 6) | around the spawn | soft daylight (directional `Moon`, shadows), pale procedural sky with clouds, light haze, the same mood as the test grounds so tests are easy to see, ground fog volume drifting in the wind, `debris` particles, `puddle` decal, crates (`box` collision) |
 | Corridor (EV 5) | through the door ahead | three fluorescent tube lamps: `Tube steady` (instance override `flicker: false`), `Tube volumetric` (light cone in the haze volume), `Tube flicker` (`fluorescent`); cool grading, vignette; `bullet_hole` decals on the right wall, `dirt` decal on the floor |
 | Cellar (EV 4) | left door of the corridor | `Lamp A` flickers `candle` (from the component), `Lamp B` `off_on` (instance override); dust, desaturated grading, strong vignette, film grain key (grain itself is off in `render.ron`); `blood` decal; grate window with real holes (`MASK`) |
 | Workshop (EV 4.5) | right door of the corridor | `embers`, `smoke` above the forge and `sparks` at the workbench; `scorch` decal; `pulse` beacon; glass window (`BLEND`); glow samples on the shelf: 200, 3,000 and 20,000 nits |
-| Test grounds (EV 7) | behind the spawn (+Z) | movement: 17° ramp with platform, stairs of 15 cm steps, crouch passage 1.4 m high; collision: arch (`mesh`, walk through), trough (`hull`, cannot step in), barrel (`box`, square collider), blue ghost (`none`, walk through); floodlight with shadows |
+| Test grounds (EV 6) | behind the spawn (+Z) | movement: 17° ramp with platform, stairs of 15 cm steps, crouch passage 1.4 m high; collision: arch (`mesh`, walk through), trough (`hull`, cannot step in), barrel (`box`, square collider), blue ghost (`none`, walk through); floodlight with shadows |
+| Wind and cloth | left of the spawn (x -15 to -9, z 3 to 15) | three identical curtains, from the building outwards: still air (`zone_wind: [0, 0, 0]`), the level wind, and a fan blowing 4 m/s (zone with its own `zone_wind`); a lamp on a cable and a chain hanging from a beam (`spring` bones, the light swings along); a single curtain, a tarp over a crate and a flag on a pole (`wind`, `wind_pin`) |
 
 Not in the level: light probes (no baker yet) and `sky_texture`.
 

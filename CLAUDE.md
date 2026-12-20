@@ -134,7 +134,7 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
   A loose physics prop without a hint of its own gets a convex hull.
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"spawn": "companion"`, `"dynamic": true` with optional `"mass"`
-  (kg), `"slot"`, `"variant"` and `"hides"` on garments (slots `top`, `bottom`, `feet`, `outer`;
+  (kg), `"slot"`, `"variant"` and `"hides"` on garments (slots `top`, `bottom`, `feet`, `outer`, `neck`;
   `henry/handoff-henry-outfits.md` in the project files), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"wind"` (`cloth`/`flag`) with `"wind_pin"` and `"wind_strength"` on meshes that move in the wind and `"zone_wind"` (m/s) on zone volumes, `"level_wind"` (m/s) for the whole level (`wind/`, `assets/settings/wind.ron`), `"trigger"` with optional
   `"trigger_kind"`, `"trigger_on"`, `"trigger_once"`, `"trigger_delay"` on buttons and levers, `"listen"`
   with optional `"light_on"`, `"light_transition"` on lamps and zones, `"ambient_brightness_off"` on zones
