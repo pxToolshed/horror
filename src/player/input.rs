@@ -31,7 +31,8 @@ pub struct Crouch;
 #[action_output(bool)]
 pub struct Jump;
 
-/// Grab the prop in view, or let go of the held one (see `interaction`).
+/// Grab the prop in view or use the button or lever in view, or let go of the held prop (see
+/// `interaction`).
 #[derive(InputAction)]
 #[action_output(bool)]
 pub struct Grab;

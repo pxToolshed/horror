@@ -1,5 +1,6 @@
 //! The player handles physics props ([`Prop`](crate::props::Prop)): walking into them pushes
-//! them with a limited force, E grabs the prop in view, left click throws it.
+//! them with a limited force, E grabs the prop in view, left click throws it. E also pulls
+//! drawers and presses buttons and throws levers (`signals`).
 //!
 //! - `aim`: which prop the camera looks at, and the dot in the middle of the screen
 //! - `hold`: grabbing; light props are carried in front of the camera, heavy ones dragged at
