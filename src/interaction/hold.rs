@@ -267,8 +267,8 @@ fn hold_props(
         Without<Drawer>,
     >,
     shapes: Query<(&Collider, &Position, &Rotation)>,
-    colliders: Query<&ColliderOf>,
-    bodies: Query<(&RigidBody, &ComputedMass)>,
+    colliders: Query<&'static ColliderOf>,
+    bodies: Query<(&'static RigidBody, &'static ComputedMass)>,
 ) {
     let eye = eye_position(&player);
     let forward = camera.forward();
