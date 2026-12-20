@@ -41,8 +41,8 @@ struct WindCloth {
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wind_cloth: WindCloth;
 
-// Offset in world space of a vertex at `local` (mesh space) and `world` at `time`.
-fn wind_offset(local: vec3<f32>, world: vec3<f32>, world_from_local: mat4x4<f32>, time: f32) -> vec3<f32> {
+// Offset in world space of a vertex at `local` (mesh space) at `time`.
+fn wind_offset(local: vec3<f32>, world_from_local: mat4x4<f32>, time: f32) -> vec3<f32> {
     let p = wind_cloth;
     let speed = length(p.wind.xyz);
     if speed < 1e-4 {
@@ -55,15 +55,19 @@ fn wind_offset(local: vec3<f32>, world: vec3<f32>, world_from_local: mat4x4<f32>
     let amplitude = p.shape.z * speed;
     let seed = p.shape.w;
     let across = normalize((world_from_local * vec4<f32>(p.across.xyz, 0.0)).xyz);
+    // Phases depend on the place on the surface, not across it, so the front and back of a
+    // thin box move together.
+    let flat_local = local - p.across.xyz * dot(local, p.across.xyz);
+    let place = world_from_local[3].xyz + flat_local;
     // Slow swell, different per place so neighbours don't move in step.
-    let swell = 0.7 + 0.3 * sin(time * 0.9 + seed + dot(world.xz, vec2<f32>(0.21, 0.17)));
+    let swell = 0.7 + 0.3 * sin(time * 0.9 + seed + dot(place.xz, vec2<f32>(0.21, 0.17)));
 
     if p.shape.y < 0.5 {
         // Cloth: billows as far as the wind blows against it, sways and flutters.
         let facing = dot(dir, across);
         let sway = sin(time * p.motion.z * TAU + seed + along * 1.7);
         let billow = across * facing * (swell + 0.3 * sway) + dir * 0.25 * swell;
-        let flutter = sin(time * 7.3 + seed + dot(world, vec3<f32>(3.1, 2.3, 2.7)));
+        let flutter = sin(time * 7.3 + seed + dot(place, vec3<f32>(3.1, 2.3, 2.7)));
         return (billow + across * p.motion.w * flutter) * amplitude * along * along;
     }
 
@@ -92,7 +96,7 @@ fn vertex(vertex_in: Vertex) -> VertexOutput {
     let time = wind_cloth.wind.w;
     var world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
     world_position = vec4<f32>(
-        world_position.xyz + wind_offset(vertex.position, world_position.xyz, world_from_local, time),
+        world_position.xyz + wind_offset(vertex.position, world_from_local, time),
         world_position.w
     );
     out.world_position = world_position;
@@ -132,7 +136,7 @@ fn vertex(vertex_in: Vertex) -> VertexOutput {
     let previous = mesh_functions::mesh_position_local_to_world(previous_model, vec4<f32>(vertex.position, 1.0));
     let previous_time = time - wind_cloth.extra.x;
     out.previous_world_position = vec4<f32>(
-        previous.xyz + wind_offset(vertex.position, previous.xyz, previous_model, previous_time),
+        previous.xyz + wind_offset(vertex.position, previous_model, previous_time),
         previous.w
     );
 }
