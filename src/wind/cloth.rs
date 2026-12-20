@@ -14,8 +14,8 @@
 //!
 //! Each such mesh gets its own copy of its material with the wind shader on top, updated every
 //! frame with the wind at its place ([`WindField`](super::WindField)). That suits dozens of
-//! flags and curtains, not a meadow (vegetation will need a shared path). Normals stay as
-//! modelled, and nothing collides: it is a look, not physics.
+//! flags and curtains, not a meadow: plants (`wind: plant`) share materials in `plants.rs`.
+//! Normals stay as modelled, and nothing collides: it is a look, not physics.
 
 use bevy::camera::primitives::MeshAabb;
 use bevy::gltf::GltfExtras;
@@ -159,7 +159,10 @@ struct ClothExtras {
 /// The wind keys of a node's extras, if it has `wind`.
 fn parse(json: &str) -> Option<WindCloth> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
-    value.get("wind")?;
+    // Plants have their own, shared path (`plants.rs`).
+    if value.get("wind")?.as_str() == Some("plant") {
+        return None;
+    }
     match serde_json::from_value::<ClothExtras>(value) {
         Ok(extras) => Some(WindCloth {
             kind: extras.wind?,
@@ -362,6 +365,7 @@ mod tests {
         );
         assert_eq!(parse(r#"{ "zone_wind": [1, 0, 0] }"#), None);
         assert_eq!(parse(r#"{ "wind": "leaves" }"#), None);
+        assert_eq!(parse(r#"{ "wind": "plant" }"#), None);
     }
 
     #[test]

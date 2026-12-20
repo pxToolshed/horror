@@ -1,0 +1,342 @@
+//! Plants that bend in the wind, on the GPU (`assets/shaders/wind_plant.wesl`).
+//!
+//! upstruct marks a node (or a group: every mesh below it) with `wind: plant`:
+//!
+//! ```json
+//! { "wind": "plant", "wind_strength": 1.5 }
+//! ```
+//!
+//! Set on a component (grass tuft, reeds, a bush), it reaches every copy a scatter node places:
+//! upstruct writes the component's keys onto each placement.
+//!
+//! - The foot stays put and the lean grows with the height above it. The foot is the lowest
+//!   point of the mesh along the node's +Y (a component's origin sits on the ground).
+//! - `wind_strength`: multiplier on how far it leans (default 1); `wind_pin` is not read.
+//!
+//! Unlike cloth ([`super::cloth`]), all copies of a plant mesh share one material: thousands
+//! of tufts stay batched and only a handful of materials change per frame. Each copy reads the
+//! wind at its own origin in the shader: the level's wind with gusts and turbulence, and waves
+//! that run across the field with it. Wind zones don't reach plants (each copy would have to
+//! test every zone); indoor plants bend with the level's wind too. Settings: `plants` in
+//! `assets/settings/wind.ron`.
+
+use std::collections::HashMap;
+
+use bevy::camera::primitives::MeshAabb;
+use bevy::gltf::GltfExtras;
+use bevy::pbr::{ExtendedMaterial, MaterialExtension};
+use bevy::prelude::*;
+use bevy::render::render_resource::{AsBindGroup, ShaderType};
+use bevy::shader::ShaderRef;
+use serde::Deserialize;
+
+use super::{Wind, WindSettings};
+
+const SHADER: &str = "shaders/wind_plant.wesl";
+/// Plants lower than this (metres, mesh space) count as flat.
+const FLAT: f32 = 1e-4;
+
+/// The StandardMaterial with the plant shader on top.
+pub type WindPlantMaterial = ExtendedMaterial<StandardMaterial, WindPlantExtension>;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_plugins(MaterialPlugin::<WindPlantMaterial>::default())
+        .init_resource::<PlantMaterials>()
+        .add_systems(
+            Update,
+            (tag_plants, convert_meshes, update_materials).chain(),
+        );
+}
+
+/// A node whose meshes bend in the wind like plants.
+#[derive(Component, Reflect, Debug, Clone, Copy, PartialEq)]
+#[reflect(Component)]
+pub struct WindPlant {
+    /// Multiplier on how far it leans.
+    pub strength: f32,
+}
+
+/// The node's meshes have their plant material.
+#[derive(Component)]
+struct PlantConverted;
+
+/// A mesh with a shared plant material.
+#[derive(Component)]
+struct PlantMesh;
+
+/// Where the foot is and how tall the plant is, in mesh space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct PlantShape {
+    /// Unit axis from the foot to the tip.
+    up: Vec3,
+    /// The foot's coordinate along `up`.
+    foot: f32,
+    /// Distance from the foot to the tip (metres).
+    height: f32,
+}
+
+/// One shared material per plant mesh, its look and its strength.
+#[derive(Hash, PartialEq, Eq, Clone, Copy)]
+struct PlantKey {
+    mesh: AssetId<Mesh>,
+    material: AssetId<StandardMaterial>,
+    strength: u32,
+}
+
+/// The shared plant materials, with the values their shader needs.
+#[derive(Resource, Default)]
+struct PlantMaterials(HashMap<PlantKey, (Handle<WindPlantMaterial>, PlantShape)>);
+
+/// The wind values of one plant material, as the shader reads them (see `wind_plant.wesl`).
+#[derive(ShaderType, Reflect, Debug, Clone, Copy, Default, PartialEq)]
+pub struct WindPlantUniform {
+    wind: Vec4,
+    gust: Vec4,
+    up: Vec4,
+    shape: Vec4,
+    motion: Vec4,
+}
+
+/// The wind part of [`WindPlantMaterial`].
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone, Default)]
+pub struct WindPlantExtension {
+    #[uniform(100)]
+    pub params: WindPlantUniform,
+}
+
+impl MaterialExtension for WindPlantExtension {
+    fn vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn prepass_vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
+}
+
+#[derive(Deserialize)]
+struct PlantExtras {
+    wind: Option<String>,
+    wind_strength: Option<f32>,
+}
+
+/// The plant keys of a node's extras, if it has `wind: plant`.
+fn parse(json: &str) -> Option<WindPlant> {
+    let extras: PlantExtras = serde_json::from_str(json).ok()?;
+    (extras.wind.as_deref() == Some("plant")).then(|| WindPlant {
+        strength: extras.wind_strength.unwrap_or(1.0),
+    })
+}
+
+fn tag_plants(mut commands: Commands, nodes: Query<(Entity, &GltfExtras), Changed<GltfExtras>>) {
+    for (entity, extras) in &nodes {
+        if let Some(plant) = parse(&extras.value) {
+            commands
+                .entity(entity)
+                .insert(plant)
+                .remove::<PlantConverted>();
+        }
+    }
+}
+
+/// The shape of a plant with bounds `min`..`max` (mesh space) growing along `up` (mesh space).
+fn plant_shape(min: Vec3, max: Vec3, up: Vec3) -> PlantShape {
+    let up = up.normalize_or(Vec3::Y);
+    let (low, high) = (0..8)
+        .map(|i| {
+            Vec3::new(
+                if i & 1 == 0 { min.x } else { max.x },
+                if i & 2 == 0 { min.y } else { max.y },
+                if i & 4 == 0 { min.z } else { max.z },
+            )
+            .dot(up)
+        })
+        .fold((f32::MAX, f32::MIN), |(low, high), d| (low.min(d), high.max(d)));
+    PlantShape {
+        up,
+        foot: low,
+        height: (high - low).max(FLAT),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn convert_meshes(
+    mut commands: Commands,
+    nodes: Query<(Entity, &WindPlant), Without<PlantConverted>>,
+    children: Query<&Children>,
+    parents: Query<&ChildOf>,
+    transforms: Query<&Transform>,
+    standard: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
+    meshes: Res<Assets<Mesh>>,
+    standard_materials: Res<Assets<StandardMaterial>>,
+    mut plant_materials: ResMut<Assets<WindPlantMaterial>>,
+    mut shared: ResMut<PlantMaterials>,
+) {
+    for (node, plant) in &nodes {
+        let targets: Vec<Entity> = std::iter::once(node)
+            .chain(children.iter_descendants(node))
+            .filter(|&entity| standard.contains(entity))
+            .collect();
+        // Wait until the meshes and materials are there.
+        let ready = targets.iter().all(|&entity| {
+            let (mesh, material) = standard.get(entity).expect("filtered");
+            meshes.contains(&mesh.0) && standard_materials.contains(&material.0)
+        });
+        if targets.is_empty() || !ready {
+            continue;
+        }
+        for entity in targets {
+            let (mesh, material) = standard.get(entity).expect("filtered");
+            let key = PlantKey {
+                mesh: mesh.0.id(),
+                material: material.0.id(),
+                strength: plant.strength.to_bits(),
+            };
+            let handle = if let Some((handle, _)) = shared.0.get(&key) {
+                handle.clone()
+            } else {
+                let Some(bounds) = meshes.get(&mesh.0).and_then(MeshAabb::get_aabb) else {
+                    continue;
+                };
+                let Some(base) = standard_materials.get(&material.0).cloned() else {
+                    continue;
+                };
+                // The node's up axis seen from the mesh: rotations from the node down to it.
+                // Scatter copies differ only above the node, so one shape fits all of them.
+                let mut rotation = Quat::IDENTITY;
+                let mut at = entity;
+                while at != node {
+                    rotation =
+                        transforms.get(at).map_or(Quat::IDENTITY, |t| t.rotation) * rotation;
+                    let Ok(parent) = parents.get(at) else {
+                        break;
+                    };
+                    at = parent.parent();
+                }
+                let shape = plant_shape(
+                    bounds.min().into(),
+                    bounds.max().into(),
+                    rotation.inverse() * Vec3::Y,
+                );
+                let handle = plant_materials.add(WindPlantMaterial {
+                    base,
+                    extension: WindPlantExtension::default(),
+                });
+                shared.0.insert(key, (handle.clone(), shape));
+                handle
+            };
+            commands
+                .entity(entity)
+                .remove::<MeshMaterial3d<StandardMaterial>>()
+                .insert((MeshMaterial3d(handle), PlantMesh));
+        }
+        commands.entity(node).insert(PlantConverted);
+    }
+}
+
+/// The shader values of one plant material.
+fn uniform(
+    shape: &PlantShape,
+    strength: f32,
+    wind: &Wind,
+    delta: f32,
+    settings: &WindSettings,
+) -> WindPlantUniform {
+    let plants = &settings.plants;
+    WindPlantUniform {
+        wind: (wind.level * wind.gust_factor).extend(wind.time),
+        gust: wind.gust_velocity.extend(wind.turbulence),
+        up: shape.up.extend(shape.foot),
+        shape: Vec4::new(
+            shape.height,
+            plants.bend * strength,
+            plants.max_bend,
+            delta,
+        ),
+        motion: Vec4::new(
+            plants.wave_length,
+            plants.wave_speed,
+            plants.wave_strength,
+            plants.flutter,
+        ),
+    }
+}
+
+fn update_materials(
+    time: Res<Time>,
+    settings: Res<WindSettings>,
+    wind: Res<Wind>,
+    plants: Query<(), With<PlantMesh>>,
+    mut shared: ResMut<PlantMaterials>,
+    mut materials: ResMut<Assets<WindPlantMaterial>>,
+) {
+    // The level with the plants is gone: let its materials go too.
+    if plants.is_empty() {
+        if !shared.0.is_empty() {
+            shared.0.clear();
+        }
+        return;
+    }
+    for (key, (handle, shape)) in &shared.0 {
+        let strength = f32::from_bits(key.strength);
+        let params = uniform(shape, strength, &wind, time.delta_secs(), &settings);
+        let Some(current) = materials.get(handle) else {
+            continue;
+        };
+        if current.extension.params != params
+            && let Some(mut material) = materials.get_mut(handle)
+        {
+            material.extension.params = params;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_plant_keys() {
+        assert_eq!(
+            parse(r#"{ "wind": "plant", "wind_strength": 1.5 }"#),
+            Some(WindPlant { strength: 1.5 })
+        );
+        assert_eq!(
+            parse(r#"{ "wind": "plant" }"#),
+            Some(WindPlant { strength: 1.0 })
+        );
+        assert_eq!(parse(r#"{ "wind": "cloth" }"#), None);
+        assert_eq!(parse(r#"{ "zone_wind": [1, 0, 0] }"#), None);
+    }
+
+    #[test]
+    fn a_tuft_grows_from_its_origin() {
+        // 0.6 m high, foot at the origin.
+        let shape = plant_shape(Vec3::new(-0.2, 0.0, -0.2), Vec3::new(0.2, 0.6, 0.2), Vec3::Y);
+        assert_eq!(shape.foot, 0.0);
+        assert!((shape.height - 0.6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_mesh_turned_on_its_side_still_grows_up() {
+        // Mesh lying along its own +Z, turned upright by its node: up is +Z in mesh space.
+        let up = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2).inverse() * Vec3::Y;
+        let shape = plant_shape(Vec3::new(-0.1, -0.1, 0.0), Vec3::new(0.1, 0.1, 1.2), up);
+        assert!(shape.foot.abs() < 1e-5);
+        assert!((shape.height - 1.2).abs() < 1e-5);
+    }
+
+    #[test]
+    fn calm_air_moves_nothing_but_still_feeds_the_shader() {
+        let shape = plant_shape(Vec3::ZERO, Vec3::new(0.1, 0.5, 0.1), Vec3::Y);
+        let wind = Wind {
+            level: Vec3::ZERO,
+            gust_factor: 1.0,
+            time: 3.0,
+            ..default()
+        };
+        let params = uniform(&shape, 2.0, &wind, 0.016, &WindSettings::default());
+        assert_eq!(params.wind, Vec4::new(0.0, 0.0, 0.0, 3.0));
+        assert_eq!(params.shape.y, WindSettings::default().plants.bend * 2.0);
+    }
+}

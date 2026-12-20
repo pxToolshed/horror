@@ -36,6 +36,8 @@ pub struct WindSettings {
     pub gusts: GustSettings,
     /// How far cloth and flags move.
     pub cloth: ClothSettings,
+    /// How plants (`wind: plant`, e.g. scattered grass and reeds) bend.
+    pub plants: PlantSettings,
 }
 
 impl Default for WindSettings {
@@ -45,6 +47,7 @@ impl Default for WindSettings {
             turbulence: 0.4,
             gusts: GustSettings::default(),
             cloth: ClothSettings::default(),
+            plants: PlantSettings::default(),
         }
     }
 }
@@ -99,6 +102,39 @@ impl Default for ClothSettings {
             flag_amplitude: 0.05,
             flag_wave_length: 0.8,
             flag_wave_speed: 0.6,
+        }
+    }
+}
+
+/// How meshes with `wind: plant` bend (vertex shader, `src/wind/plants.rs`). Zones don't
+/// reach plants: they bend in the level's wind with its gusts and turbulence.
+#[derive(Reflect, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlantSettings {
+    /// How far the tip leans per m/s of wind, as a share of the plant's height (before
+    /// `wind_strength`). 0.05 = a 1 m reed leans 15 cm in a 3 m/s breeze.
+    pub bend: f32,
+    /// The most the tip leans, as a share of the plant's height, however strong the wind.
+    pub max_bend: f32,
+    /// Distance between two waves running across the field with the wind (metres).
+    pub wave_length: f32,
+    /// How fast the waves run, per m/s of wind (m/s).
+    pub wave_speed: f32,
+    /// How much the waves add to the lean, as a share of it (0 = a steady lean).
+    pub wave_strength: f32,
+    /// Small, quick shiver of each plant on top, as a share of the lean.
+    pub flutter: f32,
+}
+
+impl Default for PlantSettings {
+    fn default() -> Self {
+        Self {
+            bend: 0.05,
+            max_bend: 0.5,
+            wave_length: 6.0,
+            wave_speed: 1.0,
+            wave_strength: 0.6,
+            flutter: 0.1,
         }
     }
 }
