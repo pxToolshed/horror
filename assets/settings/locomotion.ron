@@ -4,7 +4,7 @@
     walk_blend_start: 0.15,
     walk_blend_full: 0.6,
     blend_time: 0.15,
-    straight_preference: 2.0,
+    straight_preference: 1.5,
     cycle_duration: 1.0,
     walk_forward: (
         speed: 1.6,
