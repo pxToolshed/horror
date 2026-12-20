@@ -133,10 +133,14 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"spawn": "companion"`, `"dynamic": true` with optional `"mass"`
   (kg), `"slot"`, `"variant"` and `"hides"` on garments (slots `top`, `bottom`, `feet`, `outer`;
-  `henry/handoff-henry-outfits.md` in the project files), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
+  `henry/handoff-henry-outfits.md` in the project files), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"wind"` (`cloth`/`flag`) with `"wind_pin"` and `"wind_strength"` on meshes that move in the wind and `"zone_wind"` (m/s) on zone volumes, `"level_wind"` (m/s) for the whole level (`wind/`, `assets/settings/wind.ron`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
   a bone's key does not reach its skinned parts), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
   `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
   `tests/upstruct_keys.rs`.
+- Springs: export with `springs: "extras"`; the game simulates upstruct's springs (`spring`
+  on bones, `spring_collider` on body bones) at runtime instead of playing them baked
+  (`springs/`, `assets/settings/springs.ron`, live in F12 → Wind and springs; handoff in the
+  project files, `wind-springs/`).
 - Not read yet: clip `regions`, `socket` markers and camera markers. Exporting them does no harm, but the game ignores them; only the player's clips
   `Idle`, the walk clips and MOP's `Lauschen` and `Folgen` are played (by name).
 - Player walk clips (`player/locomotion/`): `WalkForward`, `WalkBackward`, `WalkLeft`,

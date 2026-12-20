@@ -24,7 +24,9 @@ mod npc;
 mod outfits;
 mod player;
 mod props;
+mod springs;
 mod third_party;
+mod wind;
 
 /// Clothes for gameplay code: `commands.trigger(Wear { .. })` or
 /// `commands.trigger(WearPreset { .. })` on a character with [`Wearing`].
@@ -35,6 +37,8 @@ pub use player::{CameraHit, CameraTrauma, FearLevel};
 /// The player's footsteps for gameplay code (sounds, noise): observe `Footstep`.
 pub use player::{Foot, Footstep};
 pub use props::{Prop, Thrown};
+/// Wind for gameplay code: `commands.trigger(WindGust { velocity, duration })`.
+pub use wind::WindGust;
 
 /// Bundles all plugins of the game.
 pub struct GamePlugin;
@@ -52,6 +56,8 @@ impl Plugin for GamePlugin {
             interaction::plugin,
             npc::plugin,
             outfits::plugin,
+            wind::plugin,
+            springs::plugin,
         ));
 
         #[cfg(feature = "dev")]

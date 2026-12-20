@@ -3,6 +3,9 @@
 //! source file, which is applied again through hot reload. Unsaved changes last until restart
 //! or until `render.ron` changes.
 //!
+//! "Wind and springs" edits `wind.ron` and `springs.ron` (each with its own Save button) and
+//! blows a test gust.
+//!
 //! Test buttons: toggle all post effects (before/after comparison), play a camera shock, spawn
 //! the next particle effect in front of the camera, put the next decal where the camera looks.
 
@@ -13,13 +16,20 @@ use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
 use bevy_inspector_egui::bevy_inspector;
 
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
+use crate::WindGust;
 use crate::atmosphere::{
     CameraShock, DecalKind, EffectKind, Quality, RenderSettings, SpawnDecal, SpawnEffect,
     UserSettings,
 };
 use crate::player::Player;
+use crate::springs::SpringSettings;
+use crate::wind::WindSettings;
 
 const RENDER_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/render.ron");
+const WIND_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/wind.ron");
+const SPRINGS_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/settings/springs.ron");
+/// The test gust: wind added at its peak (m/s) and how long it takes (s).
+const TEST_GUST: (Vec3, f32) = (Vec3::new(6.0, 0.0, 0.0), 2.5);
 /// Window size when first opened (logical pixels); freely resizable afterwards.
 const WINDOW_SIZE: [f32; 2] = [440.0, 560.0];
 /// How far in front of the camera test particles appear (metres).
@@ -49,6 +59,7 @@ enum Action {
     Shock,
     Effect,
     Decal,
+    Gust,
 }
 
 fn render_panel(world: &mut World) {
@@ -93,6 +104,28 @@ fn render_panel(world: &mut World) {
             ui.separator();
             egui::ScrollArea::vertical().show(ui, |ui| {
                 bevy_inspector::ui_for_resource::<RenderSettings>(world, ui);
+                egui::CollapsingHeader::new("Wind and springs").show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .button("Gust")
+                            .on_hover_text("Blows a test gust everywhere, also in still rooms")
+                            .clicked()
+                        {
+                            action = Some(Action::Gust);
+                        }
+                        if save_button(ui, WIND_FILE) {
+                            save_file(WIND_FILE, world.resource::<WindSettings>().to_file_text());
+                        }
+                        if save_button(ui, SPRINGS_FILE) {
+                            save_file(
+                                SPRINGS_FILE,
+                                world.resource::<SpringSettings>().to_file_text(),
+                            );
+                        }
+                    });
+                    bevy_inspector::ui_for_resource::<WindSettings>(world, ui);
+                    bevy_inspector::ui_for_resource::<SpringSettings>(world, ui);
+                });
             });
         });
     let result = match action {
@@ -100,6 +133,7 @@ fn render_panel(world: &mut World) {
         Some(Action::Shock) => world.run_system_once(camera_shock),
         Some(Action::Effect) => world.run_system_once(spawn_test_effect),
         Some(Action::Decal) => world.run_system_once(spawn_test_decal),
+        Some(Action::Gust) => world.run_system_once(test_gust),
         None => Ok(()),
     };
     if let Err(error) = result {
@@ -119,6 +153,12 @@ fn camera_shock(mut commands: Commands) {
         duration: 1.2,
     });
     info!("Camera shock");
+}
+
+fn test_gust(mut commands: Commands) {
+    let (velocity, duration) = TEST_GUST;
+    commands.trigger(WindGust { velocity, duration });
+    info!("Wind gust");
 }
 
 fn spawn_test_effect(

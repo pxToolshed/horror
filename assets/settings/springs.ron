@@ -1,0 +1,6 @@
+// Spring bones (src/springs/settings.rs). Saved from the rendering panel (F12 → Wind and springs).
+(
+    enabled: true,
+    wind_response: 1.5,
+    max_distance: 25.0,
+)
