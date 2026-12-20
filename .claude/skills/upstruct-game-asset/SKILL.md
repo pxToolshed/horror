@@ -63,7 +63,11 @@ with `export`, `set_export` or a command type, and `guide` topics
    on for the game to simulate, so they also swing when the character
    walks, turns or stops; `bake` writes them into the clips for engines
    that do not simulate them. Don't `bake_springs` for a game that
-   simulates them: a baked spring stays baked (the export warns). Motion generated with Kimodo (skill
+   simulates them: a baked spring stays baked (the export warns). Give
+   the body parts a swinging chain must not pass through (chest, back,
+   thighs under a cape) a `set_spring_collider`, a capsule along the bone
+   where the part is long, small enough that no spring's end lies inside
+   it at rest (the export and `check_joints` warn). Motion generated with Kimodo (skill
    `upstruct`, `animate_with_kimodo`) is accepted with `in_place` for a
    character the game moves (a player or an NPC on a controller), so
    the clip does not fight the game's movement, and with `speed` set to
