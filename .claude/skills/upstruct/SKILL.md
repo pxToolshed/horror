@@ -25,6 +25,11 @@ served by the UpStruct MCP server as prompts of the same names
   unsure; `checkpoint` before a risky step and `jump_to` it to go back.
 - Check before going on: `evaluate`, `overlaps`, `render` with several
   `views` and `focus`.
+- In the app, `get_view` tells what the user looks at (selection, mode,
+  camera, clip and time) when they say "this" or "here"; `render` with
+  `user_view` draws their view. `set_view` shows the user a place
+  (select, frame, look through a camera, go to a time), but only when
+  they asked to be shown something.
 - `overlaps` sorts out the mistakes; fix those, not every overlap. Parts
   reaching into each other (an arm in a shoulder, a beam in a wall) are
   how primitives join and are only counted. Fix `twins` (the same part
