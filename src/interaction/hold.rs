@@ -367,7 +367,14 @@ fn in_sight(
             || obstacles.contains(collider)
     };
     spatial
-        .cast_ray_predicate(eye, direction, eye.distance(point), true, &filter, &predicate)
+        .cast_ray_predicate(
+            eye,
+            direction,
+            eye.distance(point),
+            true,
+            &filter,
+            &predicate,
+        )
         .is_none_or(|hit| {
             obstacles
                 .colliders
@@ -512,8 +519,14 @@ mod tests {
     #[test]
     fn carried_props_slide_along_walls_but_not_into_them() {
         let wall = Vec3::X;
-        assert_eq!(slide(Vec3::new(-1.0, 0.0, 2.0), wall), Vec3::new(0.0, 0.0, 2.0));
-        assert_eq!(slide(Vec3::new(1.0, 0.0, 2.0), wall), Vec3::new(1.0, 0.0, 2.0));
+        assert_eq!(
+            slide(Vec3::new(-1.0, 0.0, 2.0), wall),
+            Vec3::new(0.0, 0.0, 2.0)
+        );
+        assert_eq!(
+            slide(Vec3::new(1.0, 0.0, 2.0), wall),
+            Vec3::new(1.0, 0.0, 2.0)
+        );
     }
 
     #[test]
