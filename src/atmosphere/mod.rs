@@ -11,6 +11,7 @@
 //! - `ambient`: ambient light per zone, blended like the exposure.
 //! - `lights`: corrections for glTF lights, shadow candidates and the shadow budget.
 //! - `flicker`: flickering lights whose lamp glow flickers along.
+//! - `lamps`: a light and its glow as one lamp, dimmed by flickering and switched by signals.
 //! - `probes`: baked indirect light (irradiance volumes, reflection probes) from upstruct.
 //! - `distance_fog`: base haze per zone, blended like the exposure.
 //! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
@@ -34,6 +35,7 @@ mod distance_fog;
 mod emissive;
 mod exposure;
 mod flicker;
+mod lamps;
 mod level_lighting;
 mod lights;
 mod particles;
@@ -69,7 +71,7 @@ pub(super) fn plugin(app: &mut App) {
         exposure::plugin,
         ambient::plugin,
         lights::plugin,
-        flicker::plugin,
+        lamps::plugin,
         emissive::plugin,
         probes::plugin,
         distance_fog::plugin,

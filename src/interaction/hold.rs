@@ -8,6 +8,8 @@
 //! player (see [`GameLayer::Held`]), and it is let go when it gets stuck too far behind. After
 //! letting go (or throwing) it keeps passing through the player until it is clear of them.
 //!
+//! Buttons and levers ([`SignalSource`]) are not grabbed: E activates them.
+//!
 //! Drawers slide along their rail instead: the hand pulls the grabbed point along it, up to the
 //! end stops (see `drawers`).
 //!
@@ -22,6 +24,7 @@ use super::settings::InteractionSettings;
 use crate::drawers::{Drawer, Rail, SlideDrawers};
 use crate::player::{Grab, Player, PlayerCamera, Throw, ViewMode};
 use crate::props::{GameLayer, Thrown};
+use crate::signals::{Activate, SignalSource};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_observer(grab_or_let_go)
@@ -100,6 +103,7 @@ fn grab_or_let_go(
     held: Query<Entity, With<Held>>,
     bodies: Query<(&Position, &Rotation, &ComputedMass, Has<Drawer>)>,
     body_colliders: Query<&RigidBodyColliders>,
+    sources: Query<(), With<SignalSource>>,
     player: Single<&GlobalTransform, With<Player>>,
 ) {
     if let Some(entity) = held.iter().next() {
@@ -109,6 +113,10 @@ fn grab_or_let_go(
     let Some(aimed) = target.0 else {
         return;
     };
+    if sources.contains(aimed.body) {
+        commands.trigger(Activate { entity: aimed.body });
+        return;
+    }
     let Ok((position, rotation, mass, is_drawer)) = bodies.get(aimed.body) else {
         return;
     };

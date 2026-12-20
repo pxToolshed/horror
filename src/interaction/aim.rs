@@ -1,6 +1,6 @@
 //! What the player aims at: a ray from the camera through the middle of the screen. A prop
-//! within reach of the eyes is the [`AimTarget`]. A small dot marks the middle of the screen
-//! and grows when something can be grabbed (or is held).
+//! within reach of the eyes is the [`AimTarget`] (also a drawer, button or lever). A small dot marks the middle of the screen
+//! and grows when something can be grabbed or used (or is held).
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -10,11 +10,12 @@ use super::settings::InteractionSettings;
 use crate::drawers::Drawer;
 use crate::player::{EYE_OFFSET_STANDING, Player, PlayerCamera, ViewMode};
 use crate::props::Prop;
+use crate::signals::SignalSource;
 
-/// Diameter of the dot (logical pixels): idle, and over something grabbable.
+/// Diameter of the dot (logical pixels): idle, and over something to grab or use.
 const DOT_SIZE: f32 = 4.0;
 const DOT_SIZE_ACTIVE: f32 = 8.0;
-/// Opacity of the dot: idle, and over something grabbable.
+/// Opacity of the dot: idle, and over something to grab or use.
 const DOT_ALPHA: f32 = 0.25;
 const DOT_ALPHA_ACTIVE: f32 = 0.6;
 
@@ -24,13 +25,13 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, (find_target, update_dot).chain());
 }
 
-/// The prop or drawer the player could grab right now.
+/// The prop, drawer, button or lever the player could grab or use right now.
 #[derive(Resource, Default, Debug)]
 pub(super) struct AimTarget(pub Option<Aimed>);
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Aimed {
-    /// The prop's rigid body.
+    /// The rigid body of the prop, drawer, button or lever.
     pub body: Entity,
     /// Where the ray hit it (world space).
     pub point: Vec3,
@@ -78,7 +79,13 @@ fn find_target(
     player: Single<(Entity, &GlobalTransform), With<Player>>,
     camera: Single<&GlobalTransform, With<PlayerCamera>>,
     colliders: Query<&ColliderOf>,
-    props: Query<(), (Or<(With<Prop>, With<Drawer>)>, Without<Held>)>,
+    props: Query<
+        (),
+        (
+            Or<(With<Prop>, With<Drawer>, With<SignalSource>)>,
+            Without<Held>,
+        ),
+    >,
     mut target: ResMut<AimTarget>,
 ) {
     if *view == ViewMode::Isometric {

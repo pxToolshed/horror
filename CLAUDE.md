@@ -33,7 +33,9 @@ interview.
   `jump_enabled` is set (`assets/settings/movement.ron`, live in F11 → Movement);
   E grabs or lets go of a physics prop, left click throws it, walking into one pushes it;
   E also pulls drawers, which stop at the end of their rail
-  (`interaction/`, `assets/settings/interaction.ron`, live in F11 → Interaction)
+  (`interaction/`, `assets/settings/interaction.ron`, live in F11 → Interaction), and presses
+  buttons and throws levers, which send signals on named channels that lamps, zones and game
+  code listen to (`signals/`, `atmosphere/lamps.rs`, `assets/levels/README.md`)
 - Clothes: `outfits/` shows the garment worn per slot (upstruct `slot`/`variant`, `hides`
   for covered body parts, the model's `variants` as default); gameplay changes them with the
   `Wear` and `WearPreset` events on a character with `Wearing` (the player has it); presets
@@ -133,7 +135,10 @@ What this game expects from UpStruct (the skills ask for it; don't ask the user 
 - Characters get no collision; the player has a capsule.
 - Gameplay keys the game reads: `"spawn": "player"`, `"spawn": "enemy"`, `"spawn": "companion"`, `"dynamic": true` with optional `"mass"`
   (kg), `"slot"`, `"variant"` and `"hides"` on garments (slots `top`, `bottom`, `feet`, `outer`;
-  `henry/handoff-henry-outfits.md` in the project files), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"wind"` (`cloth`/`flag`) with `"wind_pin"` and `"wind_strength"` on meshes that move in the wind and `"zone_wind"` (m/s) on zone volumes, `"level_wind"` (m/s) for the whole level (`wind/`, `assets/settings/wind.ron`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
+  `henry/handoff-henry-outfits.md` in the project files), `"drawer"` with optional `"drawer_open"` (metres, slides along the node's local +Z, `drawers.rs`), `"wind"` (`cloth`/`flag`) with `"wind_pin"` and `"wind_strength"` on meshes that move in the wind and `"zone_wind"` (m/s) on zone volumes, `"level_wind"` (m/s) for the whole level (`wind/`, `assets/settings/wind.ron`), `"trigger"` with optional
+  `"trigger_kind"`, `"trigger_on"`, `"trigger_once"`, `"trigger_delay"` on buttons and levers, `"listen"`
+  with optional `"light_on"`, `"light_transition"` on lamps and zones, `"ambient_brightness_off"` on zones
+  (`signals/`, `assets/levels/README.md`), `"first_person": "hide"` / `"show"` on parts of the player character (set it on every part,
   a bone's key does not reach its skinned parts), and the atmosphere keys of the `atmosphere` and `levels` guide topics (`flicker`,
   `shadows`, `zone_priority`, `fog_density`, ...). Don't invent others. The exact list is
   `tests/upstruct_keys.rs`.

@@ -90,6 +90,17 @@ const EXPECTED_FROM_EDITOR: &[&str] = &[
     // Wind of a level and wind zones (`wind/mod.rs`).
     "level_wind",
     "zone_wind",
+    // Buttons and levers (`models/hints.rs`, `signals/`).
+    "trigger",
+    "trigger_kind",
+    "trigger_on",
+    "trigger_once",
+    "trigger_delay",
+    // Receivers: switchable lamps (`atmosphere/lamps.rs`) and zones (`atmosphere/zones.rs`).
+    "listen",
+    "light_on",
+    "light_transition",
+    "ambient_brightness_off",
 ];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:

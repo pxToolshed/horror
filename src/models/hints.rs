@@ -12,6 +12,8 @@
 use bevy::prelude::*;
 use serde::Deserialize;
 
+use crate::signals::{SignalSource, SourceKind};
+
 /// Collision of a glTF node according to upstruct.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum CollisionHint {
@@ -123,9 +125,74 @@ pub(super) fn parse_drawer(json: &str) -> Option<DrawerHint> {
     })
 }
 
+#[derive(Deserialize)]
+struct RawTrigger {
+    trigger: Option<String>,
+    #[serde(default)]
+    trigger_kind: SourceKind,
+    #[serde(default)]
+    trigger_on: bool,
+    #[serde(default)]
+    trigger_once: bool,
+    #[serde(default)]
+    trigger_delay: f32,
+    /// Volumes with a `trigger` are areas you walk into, not things you press (not read yet).
+    volume: Option<serde_json::Value>,
+}
+
+/// Reads whether a node is a button or lever (see `signals`):
+/// `{ "trigger": "keller_licht", "trigger_kind": "lever", "trigger_on": false,
+/// "trigger_once": false, "trigger_delay": 0.0 }`. Only `trigger` (the channel) is needed;
+/// `trigger_kind` is `button` (default) or `lever`, `trigger_on` whether a lever is modelled in
+/// its on position, `trigger_once` makes it work only the first time, `trigger_delay` sends its
+/// signal that many seconds later.
+pub(super) fn parse_trigger(json: &str) -> Option<SignalSource> {
+    let raw: RawTrigger = match serde_json::from_str(json) {
+        Ok(raw) => raw,
+        Err(error) => {
+            if json.contains("\"trigger") {
+                warn!("unreadable trigger keys ({error}): {json}");
+            }
+            return None;
+        }
+    };
+    let channel = raw.trigger.filter(|channel| !channel.is_empty())?;
+    if raw.volume.is_some() {
+        return None;
+    }
+    Some(SignalSource {
+        on: raw.trigger_on,
+        once: raw.trigger_once,
+        delay: raw.trigger_delay.max(0.0),
+        ..SignalSource::new(channel, raw.trigger_kind)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_triggers() {
+        let source = parse_trigger(r#"{"trigger":"keller_licht"}"#).unwrap();
+        assert_eq!(
+            source,
+            SignalSource::new("keller_licht", SourceKind::Button)
+        );
+        let lever = parse_trigger(
+            r#"{"trigger":"tor","trigger_kind":"lever","trigger_on":true,"trigger_once":true,
+                "trigger_delay":1.5,"collision":"hull"}"#,
+        )
+        .unwrap();
+        assert_eq!(lever.kind, SourceKind::Lever);
+        assert!(lever.on && lever.once);
+        assert_eq!(lever.delay, 1.5);
+        assert!(parse_trigger(r#"{"trigger":""}"#).is_none());
+        assert!(parse_trigger(r#"{"collision":"mesh"}"#).is_none());
+        assert!(
+            parse_trigger(r#"{"trigger":"x","volume":{"shape":"box","size":[1,1,1]}}"#).is_none()
+        );
+    }
 
     #[test]
     fn reads_drawers() {

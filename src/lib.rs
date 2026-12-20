@@ -24,6 +24,7 @@ mod npc;
 mod outfits;
 mod player;
 mod props;
+mod signals;
 mod springs;
 mod third_party;
 mod wind;
@@ -39,6 +40,9 @@ pub use player::{Foot, Footstep};
 pub use props::{Prop, Thrown};
 /// Wind for gameplay code: `commands.trigger(WindGust { velocity, duration })`.
 pub use wind::WindGust;
+/// Signals for gameplay code: send with `commands.trigger(Signal::state("keller_licht", false))`
+/// or `commands.trigger(Activate { entity })` on a button or lever; react by observing `Signal`.
+pub use signals::{Activate, Channels, Listen, Signal, SignalKind, SignalSource, SourceKind};
 
 /// Bundles all plugins of the game.
 pub struct GamePlugin;
@@ -53,6 +57,7 @@ impl Plugin for GamePlugin {
             player::plugin,
             props::plugin,
             drawers::plugin,
+            signals::plugin,
             interaction::plugin,
             npc::plugin,
             outfits::plugin,

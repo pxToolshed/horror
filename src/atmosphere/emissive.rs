@@ -28,12 +28,32 @@ pub(super) fn plugin(app: &mut App) {
 
 /// Materials of meshes inside glTF scenes; only these are touched.
 #[derive(Resource, Default)]
-struct GltfMaterials {
+pub(super) struct GltfMaterials {
     /// Material and whether its emissive is in nits (decided once, when first seen, so later
     /// changes such as flicker dimming the glow can't flip it).
     all: HashMap<AssetId<StandardMaterial>, bool>,
     /// Collected since the last apply; get the weight even if the settings did not change.
     new: Vec<AssetId<StandardMaterial>>,
+}
+
+impl GltfMaterials {
+    /// A copy of a material made in code for one mesh (e.g. a lamp's own glow, see `lamps`)
+    /// follows the exposure like its original. Decided from the original, so a copy that is
+    /// dimmed right away still counts as in nits.
+    pub(super) fn adopt_copy(
+        &mut self,
+        copy: AssetId<StandardMaterial>,
+        original: AssetId<StandardMaterial>,
+        original_material: &StandardMaterial,
+    ) {
+        let in_nits = self
+            .all
+            .get(&original)
+            .copied()
+            .unwrap_or_else(|| emissive_is_in_nits(original_material.emissive));
+        self.all.insert(copy, in_nits);
+        self.new.push(copy);
+    }
 }
 
 fn collect_gltf_materials(
