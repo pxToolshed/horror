@@ -8,7 +8,8 @@
 //!   wall stops the legs. It runs without a model too (camera bob and footsteps).
 //! - Directions: up to eight clips ([`DIRECTIONS`]). The walking direction relative to the body
 //!   picks the two neighbouring clips that exist and weights them with cos/sin of the way
-//!   between them. Missing directions are left out; with only the first `Walk` clip, it stands in
+//!   between them. Next to a forward or backward clip that way is bent by
+//!   `straight_preference`, so walking mostly forward shows mostly the forward clip. Missing directions are left out; with only the first `Walk` clip, it stands in
 //!   for every direction.
 //! - All walk clips share the phase, so changing direction never makes a foot jump.
 //! - Idle blends with walking by speed (`walk_blend_start`..`walk_blend_full`); weights follow
@@ -44,6 +45,8 @@ pub const DIRECTIONS: [(&str, f32); 8] = [
 ];
 /// Index of `WalkForward` in [`DIRECTIONS`].
 const FORWARD: usize = 0;
+/// Index of `WalkBackward` in [`DIRECTIONS`].
+const BACKWARD: usize = 4;
 /// The directions without clips (the placeholder body): forward, right, backward, left.
 const CARDINALS: [bool; 8] = [true, false, true, false, true, false, true, false];
 const IDLE_CLIP: &str = "Idle";
@@ -256,7 +259,7 @@ fn advance_gait(
         Some(clips) => clips.walk.each_ref().map(|clip| clip.is_some()),
         None => CARDINALS,
     };
-    let targets = direction_weights(gait.angle, available);
+    let targets = direction_weights(gait.angle, available, settings.straight_preference);
     for (weight, target) in gait.direction_weights.iter_mut().zip(targets) {
         *weight += (target - *weight) * blend;
     }
@@ -370,8 +373,10 @@ fn walk_blend(speed: f32, start: f32, full: f32) -> f32 {
 /// Weights of the directions of [`DIRECTIONS`] for walking at `angle`, using only the
 /// `available` ones: the two neighbours around the angle, cos/sin of the way between them,
 /// normalised to sum 1. Neighbours further apart than half a turn are not blended; the nearer
-/// one takes it all.
-fn direction_weights(angle: f32, available: [bool; 8]) -> [f32; 8] {
+/// one takes it all. When one neighbour is forward or backward and the other is not, the way
+/// from it (0..1) is raised to the power `straight_preference` (1 = even), which favours the
+/// forward or backward clip.
+fn direction_weights(angle: f32, available: [bool; 8], straight_preference: f32) -> [f32; 8] {
     let mut weights = [0.0; 8];
     // Nearest available direction counterclockwise (to the left) and clockwise (to the right).
     let mut left: Option<(usize, f32)> = None;
@@ -398,7 +403,16 @@ fn direction_weights(angle: f32, available: [bool; 8]) -> [f32; 8] {
         weights[nearest] = 1.0;
         return weights;
     }
-    let t = to_left / span * FRAC_PI_2;
+    // The way from the left neighbour to the right one (0..1).
+    let mut way = to_left / span;
+    let straight = |index: usize| index == FORWARD || index == BACKWARD;
+    let exponent = straight_preference.max(0.01);
+    if straight(left) && !straight(right) {
+        way = way.powf(exponent);
+    } else if straight(right) && !straight(left) {
+        way = 1.0 - (1.0 - way).powf(exponent);
+    }
+    let t = way * FRAC_PI_2;
     let (w_left, w_right) = (t.cos(), t.sin());
     let sum = w_left + w_right;
     weights[left] = w_left / sum;
@@ -432,22 +446,22 @@ mod tests {
     #[test]
     fn a_main_direction_plays_its_clip_alone() {
         for (index, (name, angle)) in DIRECTIONS.iter().enumerate() {
-            let weights = direction_weights(*angle, ALL);
+            let weights = direction_weights(*angle, ALL, 1.0);
             assert!(close(weights[index], 1.0), "{name}: {weights:?}");
         }
-        let weights = direction_weights(PI / 2.0, CARDINALS);
+        let weights = direction_weights(PI / 2.0, CARDINALS, 1.0);
         assert!(close(weights[2], 1.0), "{weights:?}");
     }
 
     #[test]
     fn a_diagonal_without_its_clip_blends_the_neighbours() {
-        let weights = direction_weights(FRAC_PI_4, CARDINALS);
+        let weights = direction_weights(FRAC_PI_4, CARDINALS, 1.0);
         assert!(
             close(weights[0], 0.5) && close(weights[2], 0.5),
             "{weights:?}"
         );
         // Closer to forward: more forward, along cos/sin of the way between.
-        let weights = direction_weights(FRAC_PI_4 / 2.0, CARDINALS);
+        let weights = direction_weights(FRAC_PI_4 / 2.0, CARDINALS, 1.0);
         let t = 0.25 * FRAC_PI_2;
         let expected = t.cos() / (t.cos() + t.sin());
         assert!(close(weights[0], expected), "{weights:?}");
@@ -455,11 +469,27 @@ mod tests {
     }
 
     #[test]
+    fn straight_preference_favours_forward_and_backward_on_diagonals() {
+        let even = direction_weights(FRAC_PI_4, CARDINALS, 1.0);
+        let favoured = direction_weights(FRAC_PI_4, CARDINALS, 2.0);
+        assert!(favoured[0] > even[0] && favoured[0] > 0.65, "{favoured:?}");
+        assert!(close(favoured.iter().sum(), 1.0));
+        // Front left (forward on the right side of the pair) and back right too.
+        let favoured = direction_weights(-FRAC_PI_4, CARDINALS, 2.0);
+        assert!(favoured[0] > 0.65, "{favoured:?}");
+        let favoured = direction_weights(3.0 * FRAC_PI_4, CARDINALS, 2.0);
+        assert!(favoured[4] > 0.65, "{favoured:?}");
+        // Straight sideways stays the side clip.
+        let side = direction_weights(FRAC_PI_2, CARDINALS, 2.0);
+        assert!(close(side[2], 1.0), "{side:?}");
+    }
+
+    #[test]
     fn backward_left_and_backward_wrap_around() {
         // Just left of straight back: between WalkBackward and WalkLeft.
-        let weights = direction_weights(-PI + 0.1, CARDINALS);
+        let weights = direction_weights(-PI + 0.1, CARDINALS, 1.0);
         assert!(weights[4] > 0.9 && weights[6] > 0.0, "{weights:?}");
-        let weights = direction_weights(PI - 0.1, CARDINALS);
+        let weights = direction_weights(PI - 0.1, CARDINALS, 1.0);
         assert!(weights[4] > 0.9 && weights[2] > 0.0, "{weights:?}");
     }
 
@@ -467,14 +497,14 @@ mod tests {
     fn missing_clips_fall_back_to_the_nearest() {
         let only_forward = [true, false, false, false, false, false, false, false];
         for angle in [0.0, 1.0, PI, -2.0] {
-            let weights = direction_weights(angle, only_forward);
+            let weights = direction_weights(angle, only_forward, 1.0);
             assert!(close(weights[0], 1.0), "{angle}: {weights:?}");
         }
         // Forward and right only: walking left must not blend in right.
         let forward_right = [true, false, true, false, false, false, false, false];
-        let weights = direction_weights(-FRAC_PI_2, forward_right);
+        let weights = direction_weights(-FRAC_PI_2, forward_right, 1.0);
         assert!(close(weights[0], 1.0), "{weights:?}");
-        assert_eq!(direction_weights(0.0, [false; 8]), [0.0; 8]);
+        assert_eq!(direction_weights(0.0, [false; 8], 1.0), [0.0; 8]);
     }
 
     #[test]

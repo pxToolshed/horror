@@ -38,6 +38,10 @@ pub struct LocomotionSettings {
     pub walk_blend_full: f32,
     /// Time (s) a blend between Idle and walking, or between directions, takes.
     pub blend_time: f32,
+    /// How much a diagonal favours the forward or backward clip over the sideways one: 1 blends
+    /// evenly (half each at 45°), 2 gives about 70 % forward at 45°; higher favours it more.
+    /// Straight sideways always plays the sideways clip.
+    pub straight_preference: f32,
     /// Length of a walk cycle (s) while there are no clips (the placeholder body): drives the
     /// camera bob and the footsteps. The walk clips should be this long.
     pub cycle_duration: f32,
@@ -59,6 +63,7 @@ impl Default for LocomotionSettings {
             walk_blend_start: 0.15,
             walk_blend_full: 0.6,
             blend_time: 0.15,
+            straight_preference: 2.0,
             cycle_duration: 1.0,
             walk_forward: WalkClip::at(1.6),
             walk_forward_right: WalkClip::at(1.41),
