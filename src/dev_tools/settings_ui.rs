@@ -50,7 +50,7 @@ pub(super) fn show_settings<R: Resource<Mutability = Mutable> + Reflect>(
     world: &mut World,
     ui: &mut egui::Ui,
 ) {
-    with_resource::<R>(world, ui, |drawer, value, ui, id| {
+    with_resource::<R>(world, ui, 0, |drawer, value, ui, id| {
         drawer.value(value, ui, id)
     });
 }
