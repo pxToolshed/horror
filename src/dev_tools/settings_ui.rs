@@ -3,8 +3,8 @@
 //! Plain values sit in an aligned two-column table (name left, control right), nested structs
 //! become collapsible sections below them, colours (`[f32; 3]` fields whose name says colour)
 //! get a colour picker next to their numbers, and short float arrays stay on one row. Hovering a
-//! name shows its doc comment. All tables of a resource start their controls at the same x, so
-//! the column lines up across sections.
+//! name shows its doc comment. All tables of a resource start their controls at the same x, just
+//! right of the widest name in the open sections, so the column lines up across sections.
 //!
 //! This replaces `bevy_inspector::ui_for_resource` for settings: its nested grids put a group's
 //! name halfway down beside the group's values and show colours as unlabelled numbers stacked
@@ -27,9 +27,9 @@ use bevy_inspector_egui::restricted_world_view::RestrictedWorldView;
 
 /// Space between the name and the control column, and between rows (logical pixels).
 const GRID_SPACING: [f32; 2] = [16.0, 4.0];
-/// Where the control column starts, measured from the left edge of the resource's area
-/// (logical pixels). Wide enough for most names even three sections deep.
-const CONTROLS_OFFSET: f32 = 220.0;
+/// The least distance from the left edge of the resource's area to the control column
+/// (logical pixels); beyond that the column follows the widest name in the open sections.
+const MIN_CONTROLS_OFFSET: f32 = 80.0;
 /// Drag speed of the numbers in float arrays (colours, directions, scales).
 const ARRAY_DRAG_SPEED: f64 = 0.01;
 /// Words that section titles write in capitals.
@@ -143,11 +143,18 @@ fn with_resource<R: Resource<Mutability = Mutable> + Reflect>(
         world: Some(world_view),
         queue: Some(&mut queue),
     };
+    let id = egui::Id::new(type_name::<R>());
+    // The column is as far right as last frame's widest visible name needed.
+    let origin = ui.cursor().left();
+    let offset_id = id.with("controls_offset");
+    let offset = ui
+        .data(|data| data.get_temp::<f32>(offset_id))
+        .unwrap_or(MIN_CONTROLS_OFFSET);
     let mut drawer = Drawer {
         env: InspectorUi::for_bevy(&registry, &mut context),
-        controls_x: ui.cursor().left() + CONTROLS_OFFSET,
+        controls_x: origin + offset,
+        needed_x: origin + MIN_CONTROLS_OFFSET,
     };
-    let id = egui::Id::new(type_name::<R>());
     if draw(
         &mut drawer,
         resource.bypass_change_detection().as_partial_reflect_mut(),
@@ -155,6 +162,11 @@ fn with_resource<R: Resource<Mutability = Mutable> + Reflect>(
         id,
     ) {
         resource.set_changed();
+    }
+    let needed = drawer.needed_x - origin;
+    if needed != offset {
+        ui.data_mut(|data| data.insert_temp(offset_id, needed));
+        ui.ctx().request_repaint();
     }
     queue.apply(world);
 }
@@ -164,6 +176,8 @@ struct Drawer<'a, 'c> {
     /// Screen x where the control column starts, the same for every table of the resource so
     /// that sections at different depths line up.
     controls_x: f32,
+    /// Where the column would have to start for every name drawn this frame to fit.
+    needed_x: f32,
 }
 
 impl Drawer<'_, '_> {
@@ -238,7 +252,7 @@ impl Drawer<'_, '_> {
                         };
                         let name = field_info.name();
                         // Pad the name cell so the controls start at `controls_x`; a longer
-                        // name pushes that one table's column further right.
+                        // name moves the column for the whole resource from the next frame on.
                         let width = self.controls_x - GRID_SPACING[0] - ui.cursor().left();
                         let label = ui
                             .horizontal(|ui| {
@@ -246,6 +260,7 @@ impl Drawer<'_, '_> {
                                 ui.label(name)
                             })
                             .inner;
+                        self.needed_x = self.needed_x.max(label.rect.right() + GRID_SPACING[0]);
                         if let Some(docs) = field_info.docs() {
                             label.on_hover_text(docs.trim());
                         }
