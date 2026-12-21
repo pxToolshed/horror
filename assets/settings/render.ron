@@ -58,10 +58,18 @@
         blend_secs: 2.0,
     ),
     volumetric: (
-        enabled: true,
+        enabled: false,
         step_count: 16,
         ambient_color: (1.0, 1.0, 1.0),
         ambient_intensity: 0.0,
+    ),
+    light_glow: (
+        enabled: true,
+        strength: 1.0,
+        samples: 16,
+        core_size: 0.4,
+        noise: 0.3,
+        max_range: 40.0,
     ),
     sky: (
         enabled: true,

@@ -14,7 +14,8 @@
 //! - `lamps`: a light and its glow as one lamp, dimmed by flickering and switched by signals.
 //! - `probes`: baked indirect light (irradiance volumes, reflection probes) from upstruct.
 //! - `distance_fog`: base haze per zone, blended like the exposure.
-//! - `volumetric`: fog volumes from upstruct (light cones, shafts, drifting noise).
+//! - `volumetric`: fog volumes from upstruct for Bevy's volumetric fog (off by default).
+//! - `glows`: soft light cones and halos in the fog around lights with `volumetric: true`.
 //! - `sky`: procedural pixel sky per zone, with an optional painted sky map from upstruct over it.
 //! - `particles`: dust, embers, sparks, debris and smoke as lit pixel squares.
 //! - `decals`: projected stains, puddles, blood and bullet holes (runtime and from upstruct).
@@ -35,6 +36,7 @@ mod distance_fog;
 mod emissive;
 mod exposure;
 mod flicker;
+mod glows;
 mod lamps;
 mod level_lighting;
 mod lights;
@@ -76,6 +78,7 @@ pub(super) fn plugin(app: &mut App) {
         probes::plugin,
         distance_fog::plugin,
         volumetric::plugin,
+        glows::plugin,
         sky::plugin,
         particles::plugin,
         decals::plugin,

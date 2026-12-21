@@ -103,6 +103,8 @@ const IGNORED: &[&str] = &["bake", "socket", "grip", "camera", "fov", "near"];
 const EXPECTED_FROM_EDITOR: &[&str] = &[
     // Zones (`atmosphere/zones.rs`): the distance fog curve.
     "distance_fog_falloff",
+    // Lights (`atmosphere/lights.rs`, `atmosphere/glows.rs`): brightness of the glow.
+    "volumetric_strength",
 ];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:

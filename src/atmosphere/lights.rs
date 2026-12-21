@@ -19,8 +19,9 @@
 //!   Bevy imports every light without shadows); lights spawned in code keep their own setting.
 //! - `flicker`: see `flicker`.
 //! - `listen`, `light_on`, `light_transition`: the lamp goes on and off with signals, see `lamps`.
-//! - `volumetric`: the light scatters in volumetric fog (light cones; shafts while it casts
-//!   shadows). Off by default because every volumetric light costs per fog pixel.
+//! - `volumetric`: the light glows in the fog: a soft cone for spot lights, a halo for point
+//!   lights (see `glows`), and it scatters in Bevy's volumetric fog where that is on. Off by
+//!   default. `volumetric_strength` scales the glow (1 = as the light says).
 //!
 //! Corrections to Bevy's glTF light import (checked in `bevy_gltf` 0.20.1):
 //! - The glTF spec defines light colours as linear, Bevy reads them as sRGB. The colour is
@@ -50,6 +51,7 @@ use serde::Deserialize;
 
 use super::RenderSettings;
 use super::flicker::{Flicker, FlickerPattern};
+use super::glows::GlowStrength;
 use super::lamps::{Lamp, LampSwitch, LampTransition};
 use crate::signals::Listen;
 
@@ -143,6 +145,7 @@ struct LightExtras {
     shadows: Option<bool>,
     flicker: Option<FlickerValue>,
     volumetric: Option<bool>,
+    volumetric_strength: Option<f32>,
     listen: Option<String>,
     light_on: Option<bool>,
     light_transition: Option<LampTransition>,
@@ -154,6 +157,7 @@ impl LightExtras {
         self.shadows = self.shadows.or(farther.shadows);
         self.flicker = self.flicker.take().or(farther.flicker);
         self.volumetric = self.volumetric.or(farther.volumetric);
+        self.volumetric_strength = self.volumetric_strength.or(farther.volumetric_strength);
         self.listen = self.listen.take().or(farther.listen);
         self.light_on = self.light_on.or(farther.light_on);
         self.light_transition = self.light_transition.or(farther.light_transition);
@@ -281,6 +285,9 @@ pub(super) fn configure_new_lights(
         }
         if hints.volumetric.unwrap_or(false) {
             light.insert(VolumetricLight);
+            if let Some(strength) = hints.volumetric_strength {
+                light.insert(GlowStrength(strength.max(0.0)));
+            }
         }
         let flicker = hints.flicker.as_ref().and_then(FlickerValue::pattern);
         let listen = hints.listen.filter(|channel| !channel.is_empty());
