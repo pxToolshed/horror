@@ -7,11 +7,11 @@
 
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
-use bevy_inspector_egui::bevy_inspector;
 
 use super::camera_motion_panel::camera_motion_section;
 use super::outfit_panel::outfit_section;
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
+use super::settings_ui::show_settings;
 use crate::interaction::InteractionSettings;
 use crate::player::{
     IsoCameraSettings, LocomotionSettings, MovementSettings, ShoulderCameraSettings, StartView,
@@ -60,7 +60,7 @@ fn player_panel(world: &mut World) {
                     .default_open(true)
                     .show(ui, |ui| {
                         ui.push_id("movement", |ui| {
-                            bevy_inspector::ui_for_resource::<MovementSettings>(world, ui);
+                            show_settings::<MovementSettings>(world, ui);
                         });
                         if save_button(ui, MOVEMENT_FILE) {
                             save_file(
@@ -73,7 +73,7 @@ fn player_panel(world: &mut World) {
                     .default_open(false)
                     .show(ui, |ui| {
                         ui.push_id("locomotion", |ui| {
-                            bevy_inspector::ui_for_resource::<LocomotionSettings>(world, ui);
+                            show_settings::<LocomotionSettings>(world, ui);
                         });
                         if save_button(ui, LOCOMOTION_FILE) {
                             save_file(
@@ -86,7 +86,7 @@ fn player_panel(world: &mut World) {
                     .default_open(false)
                     .show(ui, |ui| {
                         ui.push_id("interaction", |ui| {
-                            bevy_inspector::ui_for_resource::<InteractionSettings>(world, ui);
+                            show_settings::<InteractionSettings>(world, ui);
                         });
                         if save_button(ui, INTERACTION_FILE) {
                             save_file(
@@ -101,22 +101,20 @@ fn player_panel(world: &mut World) {
                         // Each resource draws its own grid; separate IDs keep them from clashing.
                         ui.label("Current view (V)");
                         ui.push_id("view_mode", |ui| {
-                            bevy_inspector::ui_for_resource::<ViewMode>(world, ui);
+                            show_settings::<ViewMode>(world, ui);
                         });
                         ui.label("Start view");
                         ui.push_id("start_view", |ui| {
-                            bevy_inspector::ui_for_resource::<StartView>(world, ui);
+                            show_settings::<StartView>(world, ui);
                         });
                         ui.collapsing("Shoulder camera", |ui| {
                             ui.push_id("shoulder_camera", |ui| {
-                                bevy_inspector::ui_for_resource::<ShoulderCameraSettings>(
-                                    world, ui,
-                                );
+                                show_settings::<ShoulderCameraSettings>(world, ui);
                             });
                         });
                         ui.collapsing("Iso camera", |ui| {
                             ui.push_id("iso_camera", |ui| {
-                                bevy_inspector::ui_for_resource::<IsoCameraSettings>(world, ui);
+                                show_settings::<IsoCameraSettings>(world, ui);
                             });
                         });
                         if save_button(ui, VIEW_FILE) {

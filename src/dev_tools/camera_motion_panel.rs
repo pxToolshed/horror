@@ -3,9 +3,9 @@
 
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::egui;
-use bevy_inspector_egui::bevy_inspector;
 
 use super::panels::{save_button, save_file};
+use super::settings_ui::show_settings;
 use crate::player::{CameraMotionSettings, CameraMotionState, LookAngles, Player};
 use crate::{CameraHit, CameraTrauma, FearLevel};
 
@@ -26,7 +26,7 @@ const TEST_TRAUMA: [f32; 2] = [0.3, 1.0];
 
 pub(super) fn camera_motion_section(world: &mut World, ui: &mut egui::Ui) {
     ui.push_id("camera_motion", |ui| {
-        bevy_inspector::ui_for_resource::<CameraMotionSettings>(world, ui);
+        show_settings::<CameraMotionSettings>(world, ui);
     });
     if save_button(ui, CAMERA_MOTION_FILE) {
         save_file(

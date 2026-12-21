@@ -3,7 +3,9 @@
 //! source file, which is applied again through hot reload. Unsaved changes last until restart
 //! or until `render.ron` changes.
 //!
-//! "Wind and springs" edits `wind.ron` and `springs.ron` (each with its own Save button) and
+//! The render settings are grouped into collapsible categories (`RENDER_CATEGORIES`).
+//!
+//! "Wind & springs" edits `wind.ron` and `springs.ron` (each with its own Save button) and
 //! blows a test gust.
 //!
 //! Test buttons: toggle all post effects (before/after comparison), play a camera shock, spawn
@@ -13,9 +15,9 @@ use avian3d::prelude::{SpatialQuery, SpatialQueryFilter};
 use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
-use bevy_inspector_egui::bevy_inspector;
 
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
+use super::settings_ui::{Category, show_settings, show_settings_by_category};
 use crate::WindGust;
 use crate::atmosphere::{
     CameraShock, DecalKind, EffectKind, Quality, RenderSettings, SpawnDecal, SpawnEffect,
@@ -36,6 +38,47 @@ const WINDOW_SIZE: [f32; 2] = [440.0, 560.0];
 const TEST_EFFECT_DISTANCE: f32 = 2.0;
 /// How far a test decal may land from the camera (metres).
 const TEST_DECAL_RANGE: f32 = 20.0;
+/// How the panel groups the fields of `RenderSettings`; a field missing here shows up under
+/// "Other" (and fails `render_categories_match_the_settings`).
+const RENDER_CATEGORIES: &[Category] = &[
+    Category {
+        title: "Image & performance",
+        fields: &[
+            "quality",
+            "render_scale",
+            "vsync",
+            "fps_limit",
+            "texel_density",
+            "anti_aliasing",
+            "tonemapping",
+            "deband",
+            "exposure",
+        ],
+    },
+    Category {
+        title: "Light & shadows",
+        fields: &[
+            "ambient",
+            "shadows",
+            "ssao",
+            "emissive",
+            "light_glow",
+            "npc_lights",
+        ],
+    },
+    Category {
+        title: "Fog & sky",
+        fields: &["distance_fog", "volumetric", "sky"],
+    },
+    Category {
+        title: "Post effects",
+        fields: &["post", "bloom"],
+    },
+    Category {
+        title: "Particles & decals",
+        fields: &["particles", "decals"],
+    },
+];
 
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<TestCounters>()
@@ -103,19 +146,23 @@ fn render_panel(world: &mut World) {
             }
             ui.separator();
             egui::ScrollArea::vertical().show(ui, |ui| {
-                bevy_inspector::ui_for_resource::<RenderSettings>(world, ui);
-                egui::CollapsingHeader::new("Wind and springs").show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        if ui
-                            .button("Gust")
-                            .on_hover_text("Blows a test gust everywhere, also in still rooms")
-                            .clicked()
-                        {
-                            action = Some(Action::Gust);
-                        }
+                show_settings_by_category::<RenderSettings>(world, ui, RENDER_CATEGORIES);
+                egui::CollapsingHeader::new("Wind & springs").show(ui, |ui| {
+                    if ui
+                        .button("Gust")
+                        .on_hover_text("Blows a test gust everywhere, also in still rooms")
+                        .clicked()
+                    {
+                        action = Some(Action::Gust);
+                    }
+                    egui::CollapsingHeader::new("Wind").show(ui, |ui| {
+                        show_settings::<WindSettings>(world, ui);
                         if save_button(ui, WIND_FILE) {
                             save_file(WIND_FILE, world.resource::<WindSettings>().to_file_text());
                         }
+                    });
+                    egui::CollapsingHeader::new("Springs").show(ui, |ui| {
+                        show_settings::<SpringSettings>(world, ui);
                         if save_button(ui, SPRINGS_FILE) {
                             save_file(
                                 SPRINGS_FILE,
@@ -123,8 +170,6 @@ fn render_panel(world: &mut World) {
                             );
                         }
                     });
-                    bevy_inspector::ui_for_resource::<WindSettings>(world, ui);
-                    bevy_inspector::ui_for_resource::<SpringSettings>(world, ui);
                 });
             });
         });
@@ -253,4 +298,20 @@ fn quality_from_panel(
     }
     user.quality = Some(quality);
     info!("Quality: {quality:?}");
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::reflect::Typed;
+
+    use super::*;
+    use crate::dev_tools::settings_ui::{uncategorized, unknown_fields};
+
+    #[test]
+    fn render_categories_match_the_settings() {
+        let missing = uncategorized(RenderSettings::type_info(), RENDER_CATEGORIES);
+        assert!(missing.is_empty(), "not in RENDER_CATEGORIES: {missing:?}");
+        let unknown = unknown_fields(RenderSettings::type_info(), RENDER_CATEGORIES);
+        assert!(unknown.is_empty(), "not in RenderSettings: {unknown:?}");
+    }
 }

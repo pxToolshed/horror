@@ -14,11 +14,11 @@ use bevy::color::palettes::css;
 use bevy::ecs::entity_disabling::Disabled;
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::{EguiPrimaryContextPass, egui};
-use bevy_inspector_egui::bevy_inspector;
 use bevy_landmass::debug::{EnableLandmassDebug, Landmass3dDebugPlugin};
 use bevy_landmass::prelude::*;
 
 use super::panels::{Panel, WINDOW_MARGIN, egui_context, panel_open, save_button, save_file};
+use super::settings_ui::show_settings;
 use crate::npc::{
     BodyShape, CompanionSettings, CompanionSlot, Detail, DetailLevel, LastScores, LightBudget,
     LookTarget, Npc, NpcKind, NpcSettings, Perception, RebuildNavmesh, SpawnNpc, Stalker,
@@ -186,7 +186,7 @@ fn settings_section<S: NpcSettings>(world: &mut World, ui: &mut egui::Ui, title:
         .default_open(false)
         .show(ui, |ui| {
             ui.push_id(title, |ui| {
-                bevy_inspector::ui_for_resource::<S>(world, ui);
+                show_settings::<S>(world, ui);
             });
             let path = settings_file_path::<S>();
             if save_button(ui, &path) {
