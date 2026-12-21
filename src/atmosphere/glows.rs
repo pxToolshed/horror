@@ -5,9 +5,9 @@
 //! the light, and its shader integrates the light's in-scattering along each view ray inside
 //! that sphere, with the light's colour, intensity, cone and range. The samples are placed
 //! equiangularly around the light, so the bright part near the lamp stays smooth with few
-//! samples: no steps, no edges, and it looks the same from every angle. Where the depth prepass
-//! is on (SSAO, contact shadows), the ray ends at walls and floors, so the glow fades softly
-//! where it meets them; without it the sphere is only depth tested.
+//! samples: no steps, no edges, and it looks the same from every angle. Cameras get a depth
+//! prepass while glows are on (`settings.rs`), so the ray ends at walls and floors and the glow
+//! fades softly where it meets them; without it the sphere is only depth tested.
 //!
 //! How bright a glow is follows the fog: the scattering comes from the camera's distance fog
 //! visibility (denser fog, brighter glow), and the distance fog swallows far glows like the rest

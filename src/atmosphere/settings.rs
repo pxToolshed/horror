@@ -41,7 +41,7 @@
 //!         falloff: ExponentialSquared, // ExponentialSquared | Exponential
 //!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
 //!     volumetric: (enabled: false, step_count: 16, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.0),
-//!     light_glow: (enabled: true, strength: 1.0, samples: 16, core_size: 0.4, noise: 0.3, max_range: 40.0),
+//!     light_glow: (enabled: true, strength: 5.0, samples: 16, core_size: 0.4, noise: 0.3, max_range: 40.0),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //!     decals: (max_runtime: 64),
@@ -60,6 +60,7 @@ use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
 use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::camera::{Exposure, Hdr};
+use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{
     DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod, VolumetricFog,
@@ -765,7 +766,7 @@ impl Default for LightGlowSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            strength: 1.0,
+            strength: 5.0,
             samples: 16,
             core_size: 0.4,
             noise: 0.3,
@@ -1031,6 +1032,14 @@ fn apply_to_cameras(
             camera.insert(ContactShadows::default());
         } else {
             camera.remove::<ContactShadows>();
+        }
+        // Light glows stop at the scene depth; without a depth prepass they show through walls.
+        // SSAO and contact shadows need the prepass too, so it stays while any of them is on.
+        let ssao_on = settings.ssao.enabled && !msaa;
+        if settings.light_glow.enabled {
+            camera.insert(DepthPrepass);
+        } else if !ssao_on && !settings.shadows.contact_shadows {
+            camera.remove::<DepthPrepass>();
         }
         match settings.anti_aliasing {
             AntiAliasing::Smaa(quality) => {
