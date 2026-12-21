@@ -15,4 +15,12 @@
         flag_wave_length: 0.8,
         flag_wave_speed: 0.6,
     ),
+    plants: (
+        bend: 0.05,
+        max_bend: 0.5,
+        wave_length: 6.0,
+        wave_speed: 1.0,
+        wave_strength: 0.6,
+        flutter: 0.1,
+    ),
 )

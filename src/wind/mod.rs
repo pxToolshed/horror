@@ -10,7 +10,9 @@
 //! - Gameplay can blow on purpose: `commands.trigger(WindGust { velocity, duration })` adds a
 //!   gust everywhere, also in still rooms (a curtain that suddenly billows).
 //! - [`WindField::at`] gives the wind at a point (m/s, world). `cloth` moves meshes tagged with
-//!   the `wind` key in a vertex shader; the spring bones (`springs`) read the field too.
+//!   `wind: cloth` or `flag` in a vertex shader; the spring bones (`springs`) read the field too.
+//!   `plants` bends meshes tagged with `wind: plant` (scattered grass, reeds) in a shared
+//!   shader that reads the level's wind, gusts and turbulence but no zones.
 //!
 //! ```json
 //! { "volume": { "shape": "box", "center": [0, 1, 0], "size": [8, 3, 6] },
@@ -23,12 +25,13 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 mod cloth;
+mod plants;
 mod settings;
 
 pub use settings::WindSettings;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_plugins((settings::plugin, cloth::plugin))
+    app.add_plugins((settings::plugin, cloth::plugin, plants::plugin))
         .init_resource::<Wind>()
         .add_observer(start_gust)
         .add_systems(Update, (wind_zones_from_extras, update_wind).chain());
@@ -119,6 +122,7 @@ impl WindField<'_, '_> {
 }
 
 /// Factor around 1 that wanders slowly with time and place (`amount` 0 = always 1).
+/// `assets/shaders/wind_plant.wesl` repeats this formula: change both together.
 fn turbulence(amount: f32, time: f32, point: Vec3) -> f32 {
     let phase = point.x * 0.13 + point.z * 0.11;
     let wander = (time * 0.71 + phase).sin() * 0.6 + (time * 1.93 + phase * 2.3).sin() * 0.4;
