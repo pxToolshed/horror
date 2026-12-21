@@ -252,13 +252,14 @@ fn update_overlay(
     write_gait(text, gait, &foot_drift);
     let _ = write!(
         text,
-        "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}, volumetric {}, post {}",
+        "Render   {:?}, {:?}, shadows {:?}, bloom {}, ssao {}, volumetric {}, glows {}, post {}",
         render.tonemapping,
         render.anti_aliasing,
         render.shadows.filtering,
         on_off(render.bloom.enabled),
         on_off(render.ssao.enabled),
         on_off(render.volumetric.enabled),
+        on_off(render.light_glow.enabled),
         on_off(render.post.enabled)
     );
     let _ = write!(

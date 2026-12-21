@@ -18,6 +18,7 @@ const READ: &[&str] = &[
     "ambient_color",
     "distance_fog_color",
     "distance_fog_visibility",
+    "distance_fog_falloff",
     "distance_fog_sun_scattering",
     "sky_zenith_color",
     "sky_horizon_color",
@@ -53,9 +54,10 @@ const READ: &[&str] = &[
     "reflection_probe",
     "probe_intensity",
     "probe_falloff",
-    // Lights (`atmosphere/lights.rs`, `atmosphere/flicker.rs`).
+    // Lights (`atmosphere/lights.rs`, `atmosphere/flicker.rs`, `atmosphere/glows.rs`).
     "flicker",
     "volumetric",
+    "volumetric_strength",
     // Sky maps (`atmosphere/sky.rs`).
     "sky_texture",
     "sky_texture_brightness",
@@ -100,10 +102,7 @@ const IGNORED: &[&str] = &["bake", "socket", "grip", "camera", "fov", "near"];
 /// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in
 /// pxToolshed/upstruct (the `editor-sync` skill opens it); once the editor offers the key, the
 /// test below asks to move it to [`READ`].
-const EXPECTED_FROM_EDITOR: &[&str] = &[
-    // Zones (`atmosphere/zones.rs`): the distance fog curve.
-    "distance_fog_falloff",
-];
+const EXPECTED_FROM_EDITOR: &[&str] = &[];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:
 /// collision hints, a light's shadow switch, the texel density, the level lighting and the

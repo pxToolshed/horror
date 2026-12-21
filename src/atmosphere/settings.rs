@@ -40,7 +40,8 @@
 //!     distance_fog: (enabled: true, color: (0.012, 0.014, 0.018), visibility: 60.0,
 //!         falloff: ExponentialSquared, // ExponentialSquared | Exponential
 //!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
-//!     volumetric: (enabled: true, step_count: 16, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
+//!     volumetric: (enabled: false, step_count: 16, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.0),
+//!     light_glow: (enabled: true, strength: 5.0, samples: 16, core_size: 0.4, noise: 0.3, max_range: 40.0),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //!     decals: (max_runtime: 64),
@@ -59,6 +60,7 @@ use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
 use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::camera::{Exposure, Hdr};
+use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{
     DirectionalLightShadowMap, PointLightShadowMap, ShadowFilteringMethod, VolumetricFog,
@@ -130,8 +132,10 @@ pub struct RenderSettings {
     pub ssao: SsaoSettings,
     /// Base haze that swallows the distance; fog zones override it.
     pub distance_fog: DistanceFogSettings,
-    /// Light cones and shafts inside fog volumes from upstruct.
+    /// Bevy's volumetric fog: light cones and shafts inside fog volumes from upstruct.
     pub volumetric: VolumetricSettings,
+    /// Soft light cones and halos in the fog around lights with `volumetric: true`.
+    pub light_glow: LightGlowSettings,
     /// Procedural pixel sky; zones override colours, clouds and stars.
     pub sky: SkySettings,
     /// Particle budget and the dust around the camera.
@@ -163,6 +167,7 @@ impl Default for RenderSettings {
             ssao: SsaoSettings::default(),
             distance_fog: DistanceFogSettings::default(),
             volumetric: VolumetricSettings::default(),
+            light_glow: LightGlowSettings::default(),
             sky: SkySettings::default(),
             particles: ParticleSettings::default(),
             decals: DecalSettings::default(),
@@ -725,11 +730,47 @@ pub struct VolumetricSettings {
 
 impl Default for VolumetricSettings {
     fn default() -> Self {
+        // Off: light cones come from `light_glow`, which is cheaper and has no steps.
         Self {
-            enabled: true,
+            enabled: false,
             step_count: 16,
             ambient_color: [1.0; 3],
-            ambient_intensity: 0.1,
+            // Lights every pixel a fog volume covers, which shows the volume's edges.
+            ambient_intensity: 0.0,
+        }
+    }
+}
+
+/// Soft light cones (spot lights) and halos (point lights) in the fog around lights with
+/// `volumetric: true`, without volumetric fog (see `glows.rs`).
+#[derive(Reflect, Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LightGlowSettings {
+    /// Glows on or off.
+    pub enabled: bool,
+    /// Brightness of every glow. 1 = as the light and the fog's density say; a light's
+    /// `volumetric_strength` scales its own glow on top.
+    pub strength: f32,
+    /// Samples per pixel along the view ray (1 to 64). More = smoother noise near the lamp,
+    /// more GPU time where glows cover the screen. Set by the quality preset unless `quality` is `Custom`.
+    pub samples: u32,
+    /// Radius in metres of the bright core around the lamp: smaller = a sharper hot spot.
+    pub core_size: f32,
+    /// How patchy the drifting haze in the glow looks (0 = smooth, 1 = very patchy).
+    pub noise: f32,
+    /// Glows end at the light's range, but at most this far from the lamp (metres).
+    pub max_range: f32,
+}
+
+impl Default for LightGlowSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            strength: 5.0,
+            samples: 16,
+            core_size: 0.4,
+            noise: 0.3,
+            max_range: 40.0,
         }
     }
 }
@@ -991,6 +1032,14 @@ fn apply_to_cameras(
             camera.insert(ContactShadows::default());
         } else {
             camera.remove::<ContactShadows>();
+        }
+        // Light glows stop at the scene depth; without a depth prepass they show through walls.
+        // SSAO and contact shadows need the prepass too, so it stays while any of them is on.
+        let ssao_on = settings.ssao.enabled && !msaa;
+        if settings.light_glow.enabled {
+            camera.insert(DepthPrepass);
+        } else if !ssao_on && !settings.shadows.contact_shadows {
+            camera.remove::<DepthPrepass>();
         }
         match settings.anti_aliasing {
             AntiAliasing::Smaa(quality) => {

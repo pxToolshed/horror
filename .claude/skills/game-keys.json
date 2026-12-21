@@ -69,6 +69,17 @@
       "type": "number"
     },
     {
+      "default": "exponential_squared",
+      "description": "How the distance fog thickens: exponential_squared keeps the near area clear, exponential starts right at the camera",
+      "name": "distance_fog_falloff",
+      "options": [
+        "exponential_squared",
+        "exponential"
+      ],
+      "role": "zone",
+      "type": "choice"
+    },
+    {
       "default": 0,
       "description": "Haze glow around the sun or moon, 0 off (indoors)",
       "max": 2.0,
@@ -405,10 +416,19 @@
     },
     {
       "default": true,
-      "description": "Scatters in fog volumes: light shafts while it casts shadows (keep to a few per room)",
+      "description": "Glows in the fog: a cone for spot lights, a round halo for point lights (keep to a few per room)",
       "name": "volumetric",
       "role": "light",
       "type": "yes_no"
+    },
+    {
+      "default": 1,
+      "description": "Brightness of the light's glow in the fog (1 = as the light says, 0 = none). Needs volumetric.",
+      "max": 10.0,
+      "min": 0.0,
+      "name": "volumetric_strength",
+      "role": "light",
+      "type": "number"
     },
     {
       "default": false,
