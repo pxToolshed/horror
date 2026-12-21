@@ -5,10 +5,19 @@
 // intensity over the squared distance (with a soft core), its cone and range falloff, a little
 // drifting noise and the distance fog in front. The samples are spread equiangularly as seen
 // from the light, so most of them land where the light is strong and the result stays smooth.
+// Where the light casts shadows, each sample is looked up in its shadow map, so walls block it.
 // The output is added to the scene (premultiplied blending with alpha 0).
 
 import bevy_pbr::render::forward_io::VertexOutput;
-import bevy_pbr::render::mesh_view_bindings::{view, globals};
+import bevy_pbr::render::mesh_view_bindings::{view, globals, lights, clustered_lights};
+import bevy_pbr::render::mesh_view_types::{
+    POINT_LIGHT_FLAGS_SHADOWS_ENABLED_BIT, POINT_LIGHT_FLAGS_SPOT_LIGHT_BIT,
+    POINT_LIGHT_FLAGS_SPOT_LIGHT_Y_NEGATIVE,
+};
+import bevy_pbr::render::shadow_sampling::{
+    sample_shadow_map_hardware, sample_shadow_cubemap_hardware,
+};
+import bevy_render::maths::orthonormalize;
 import bevy_pbr::render::view_transformations::{frag_coord_to_ndc, position_ndc_to_world};
 import bevy_pbr::render::utils::interleaved_gradient_noise;
 @if(DEPTH_PREPASS)
@@ -25,7 +34,8 @@ struct Glow {
     params: vec4<f32>,
     // xyz: centre of the sphere the glow is drawn in, w: its radius.
     bounds: vec4<f32>,
-    // x: distance fog density, y: 1 for the squared fog curve, 0 for exponential.
+    // x: distance fog density, y: 1 for the squared fog curve, 0 for exponential,
+    // z: 1 when walls block the glow through the light's shadow map.
     fog: vec4<f32>,
 };
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> glow: Glow;
@@ -58,6 +68,68 @@ fn fog_amount(t: f32) -> f32 {
         return 1.0 - exp(-d * d);
     }
     return 1.0 - exp(-d);
+}
+
+// Index of this glow's light in Bevy's light list if it has a shadow map, else -1. The list
+// is matched by position and kind: the glow knows its light only by its values.
+fn shadowed_light() -> i32 {
+    if (glow.fog.z < 0.5) {
+        return -1;
+    }
+    @if(AVAILABLE_STORAGE_BUFFER_BINDINGS__GE_3)
+    let count = arrayLength(&clustered_lights.data);
+    @else
+    let count = 204u;
+    let want_spot = glow.direction.w > 0.5;
+    for (var i = 0u; i < count; i += 1u) {
+        let light = &clustered_lights.data[i];
+        let delta = (*light).position_radius.xyz - glow.light.xyz;
+        let is_spot = ((*light).flags & POINT_LIGHT_FLAGS_SPOT_LIGHT_BIT) != 0u;
+        if (dot(delta, delta) < 1e-6 && is_spot == want_spot) {
+            if (((*light).flags & POINT_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u) {
+                return i32(i);
+            }
+            return -1;
+        }
+    }
+    return -1;
+}
+
+// How much of the light reaches `point` (0 = blocked, 1 = lit), as Bevy's `fetch_spot_shadow`
+// computes it for a surface, without a normal and with a single hardware comparison.
+fn spot_visibility(id: u32, point: vec3<f32>) -> f32 {
+    let light = &clustered_lights.data[id];
+    let point_to_light = (*light).position_radius.xyz - point;
+    var spot_dir = vec3((*light).light_custom_data.x, 0.0, (*light).light_custom_data.y);
+    spot_dir.y = sqrt(max(0.0, 1.0 - spot_dir.x * spot_dir.x - spot_dir.z * spot_dir.z));
+    if (((*light).flags & POINT_LIGHT_FLAGS_SPOT_LIGHT_Y_NEGATIVE) != 0u) {
+        spot_dir.y = -spot_dir.y;
+    }
+    let offset_position =
+        -point_to_light + (*light).shadow_depth_bias * normalize(point_to_light);
+    let projected = offset_position * orthonormalize(-spot_dir);
+    if (projected.z >= -1e-4) {
+        return 1.0;
+    }
+    let ndc = projected.xy / ((*light).spot_light_tan_angle * -projected.z);
+    let uv = ndc * vec2(0.5, -0.5) + vec2(0.5, 0.5);
+    if (any(uv < vec2(0.0)) || any(uv > vec2(1.0))) {
+        return 1.0;
+    }
+    let depth = (*light).shadow_map_near_z / -projected.z;
+    return sample_shadow_map_hardware(uv, depth, i32(id) + lights.spot_light_shadowmap_offset);
+}
+
+// The same for point lights and their cube maps (Bevy's `fetch_point_shadow`).
+fn point_visibility(id: u32, point: vec3<f32>) -> f32 {
+    let light = &clustered_lights.data[id];
+    let point_to_light = (*light).position_radius.xyz - point;
+    let offset_position = point + (*light).shadow_depth_bias * normalize(point_to_light);
+    let local = offset_position - (*light).position_radius.xyz;
+    let major = max(abs(local.x), max(abs(local.y), abs(local.z)));
+    let zw = -major * (*light).light_custom_data.xy + (*light).light_custom_data.zw;
+    // Cube maps are left-handed: flip z.
+    return sample_shadow_cubemap_hardware(local * vec3(1.0, 1.0, -1.0), zw.x / zw.y, id);
 }
 
 @fragment
@@ -106,6 +178,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let samples = u32(glow.params.w);
     let jitter = interleaved_gradient_noise(in.position.xy, 0u);
     let drift = NOISE_DRIFT * globals.time;
+    let shadow_id = shadowed_light();
     var sum = 0.0;
     for (var i = 0u; i < samples; i += 1u) {
         let angle = mix(angle_start, angle_stop, (f32(i) + jitter) / f32(samples));
@@ -126,6 +199,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             weight *= 1.0 + glow.params.z * (2.0 * n - 1.0);
         }
         weight *= 1.0 - fog_amount(t);
+        if (shadow_id >= 0 && weight > 0.0) {
+            let point = origin + ray * t;
+            if (glow.direction.w > 0.5) {
+                weight *= spot_visibility(u32(shadow_id), point);
+            } else {
+                weight *= point_visibility(u32(shadow_id), point);
+            }
+        }
         sum += weight;
     }
     // Integral of 1 / (core^2 + distance^2) along the ray, weighted by the samples' mean.

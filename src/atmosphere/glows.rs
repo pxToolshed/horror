@@ -15,6 +15,11 @@
 //! `volumetric_strength` on a light (or an ancestor node) scales its own.
 //!
 //! Lamps that flicker or are switched off dim their glow with their light.
+//!
+//! Walls block the glow of a light that casts shadows: each sample looks the point up in the
+//! light's shadow map (one hardware comparison, the per-pixel noise softens the edges), so the
+//! cone stops at a house and light falls through holes as shafts. Lights without shadows glow
+//! through everything. `light_glow.shadows` turns this off (the Low preset does).
 
 use bevy::light::{NotShadowCaster, NotShadowReceiver, VolumetricLight};
 use bevy::mesh::MeshVertexBufferLayoutRef;
@@ -85,7 +90,8 @@ struct GlowUniform {
     params: Vec4,
     /// xyz: centre of the sphere the glow is drawn in, w: its radius.
     bounds: Vec4,
-    /// x: distance fog density, y: 1 for the squared fog curve, 0 for exponential.
+    /// x: distance fog density, y: 1 for the squared fog curve, 0 for exponential,
+    /// z: 1 when walls block the glow through the light's shadow map.
     fog: Vec4,
 }
 
@@ -288,7 +294,7 @@ fn update_glows(
                 s.samples.clamp(1, 64) as f32,
             ),
             bounds: center.extend(radius),
-            fog: fog_uniform,
+            fog: fog_uniform.with_z(if s.shadows { 1.0 } else { 0.0 }),
         };
         if materials
             .get(&material.0)

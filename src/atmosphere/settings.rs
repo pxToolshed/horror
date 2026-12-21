@@ -41,7 +41,8 @@
 //!         falloff: ExponentialSquared, // ExponentialSquared | Exponential
 //!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
 //!     volumetric: (enabled: false, step_count: 16, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.0),
-//!     light_glow: (enabled: true, strength: 5.0, samples: 16, core_size: 0.4, noise: 0.3, max_range: 40.0),
+//!     light_glow: (enabled: true, strength: 5.0, samples: 16, core_size: 0.4, noise: 0.3, max_range: 40.0,
+//!         shadows: true),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
 //!     particles: (enabled: true, max_particles: 2000, emitter_range: 30.0, dust_density: 0.5, dust_radius: 6.0),
 //!     decals: (max_runtime: 64),
@@ -760,6 +761,10 @@ pub struct LightGlowSettings {
     pub noise: f32,
     /// Glows end at the light's range, but at most this far from the lamp (metres).
     pub max_range: f32,
+    /// Walls and objects block the glow of lights that cast shadows (one shadow map lookup per
+    /// sample). Lights without shadows glow through everything. Set by the quality preset
+    /// unless `quality` is `Custom`.
+    pub shadows: bool,
 }
 
 impl Default for LightGlowSettings {
@@ -771,6 +776,7 @@ impl Default for LightGlowSettings {
             core_size: 0.4,
             noise: 0.3,
             max_range: 40.0,
+            shadows: true,
         }
     }
 }

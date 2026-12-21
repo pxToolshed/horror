@@ -70,6 +70,7 @@
         core_size: 0.4,
         noise: 0.3,
         max_range: 40.0,
+        shadows: true,
     ),
     sky: (
         enabled: true,

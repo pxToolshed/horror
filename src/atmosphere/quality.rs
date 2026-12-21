@@ -28,10 +28,12 @@ const USER_SETTINGS_FILE: &str = "settings.ron";
 /// `RenderSettings`. High is tuned for a good look at a moderate GPU load; Ultra keeps the
 /// more expensive look the game had before.
 pub const PRESETS: [Preset; 4] = [
-    // Low: fewer glow samples, no SSAO, one shadowed point light, 75 % render resolution.
+    // Low: fewer glow samples, glows without shadows, no SSAO, one shadowed point light,
+    // 75 % render resolution.
     Preset {
         volumetric_steps: 0,
         glow_samples: 8,
+        glow_shadows: false,
         point_map_size: 512,
         directional_map_size: 1024,
         max_point_shadows: 1,
@@ -48,6 +50,7 @@ pub const PRESETS: [Preset; 4] = [
     Preset {
         volumetric_steps: 0,
         glow_samples: 12,
+        glow_shadows: true,
         point_map_size: 512,
         directional_map_size: 2048,
         max_point_shadows: 1,
@@ -63,6 +66,7 @@ pub const PRESETS: [Preset; 4] = [
     Preset {
         volumetric_steps: 0,
         glow_samples: 16,
+        glow_shadows: true,
         point_map_size: 1024,
         directional_map_size: 2048,
         max_point_shadows: 2,
@@ -78,6 +82,7 @@ pub const PRESETS: [Preset; 4] = [
     Preset {
         volumetric_steps: 0,
         glow_samples: 24,
+        glow_shadows: true,
         point_map_size: 2048,
         directional_map_size: 4096,
         max_point_shadows: 6,
@@ -156,6 +161,8 @@ pub struct Preset {
     pub volumetric_steps: u32,
     /// Samples per pixel of the light glows.
     pub glow_samples: u32,
+    /// Walls block the glows of lights with shadows.
+    pub glow_shadows: bool,
     pub point_map_size: usize,
     pub directional_map_size: usize,
     pub max_point_shadows: usize,
@@ -177,6 +184,7 @@ impl Preset {
             s.volumetric.step_count = self.volumetric_steps;
         }
         s.light_glow.samples = self.glow_samples;
+        s.light_glow.shadows = self.glow_shadows;
         s.shadows.point_map_size = self.point_map_size;
         s.shadows.directional_map_size = self.directional_map_size;
         s.shadows.max_point_shadows = self.max_point_shadows;
@@ -370,6 +378,7 @@ mod tests {
             "no preset turns volumetric fog on"
         );
         assert_eq!(resolved.light_glow.samples, 8);
+        assert!(!resolved.light_glow.shadows);
         assert_eq!(resolved.shadows.max_point_shadows, 1);
         assert_eq!(
             resolved.render_scale, 1.0,
