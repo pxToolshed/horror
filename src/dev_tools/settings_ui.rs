@@ -14,9 +14,11 @@
 
 use std::any::type_name;
 
+use bevy::ecs::component::Mutable;
 use bevy::ecs::world::CommandQueue;
 use bevy::prelude::*;
-use bevy::reflect::{PartialReflect, ReflectMut, ReflectRef, Struct, TypeInfo, TypeRegistry};
+use bevy::reflect::structs::Struct;
+use bevy::reflect::{PartialReflect, ReflectMut, ReflectRef, TypeInfo, TypeRegistry};
 use bevy_inspector_egui::bevy_egui::egui;
 use bevy_inspector_egui::inspector_egui_impls::InspectorEguiImpl;
 use bevy_inspector_egui::reflect_inspector::{Context, InspectorUi};
@@ -163,10 +165,10 @@ impl Drawer<'_, '_> {
 
     /// Any value: a struct as table plus sections, anything else with the inspector.
     fn value(&mut self, value: &mut dyn PartialReflect, ui: &mut egui::Ui, id: egui::Id) -> bool {
-        if is_group(self.registry(), value) {
-            if let ReflectMut::Struct(value) = value.reflect_mut() {
-                return self.fields(value, ui, id, None);
-            }
+        if is_group(self.registry(), value)
+            && let ReflectMut::Struct(value) = value.reflect_mut()
+        {
+            return self.fields(value, ui, id, None);
         }
         self.env.ui_for_reflect_with_options(value, ui, id, &())
     }
