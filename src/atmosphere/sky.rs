@@ -43,6 +43,7 @@ use serde::Deserialize;
 
 use super::RenderSettings;
 use super::distance_fog::DistanceFogAdaptation;
+use super::settings::FogCurve;
 use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 const SHADER_PATH: &str = "shaders/sky.wesl";
@@ -118,7 +119,7 @@ struct SkyUniform {
     stars: Vec4,
     /// x: map loaded (0/1), y: brightness, z: fog density for map distances, w: depth loaded.
     map: Vec4,
-    /// rgb: fog colour the map fades into.
+    /// rgb: fog colour the map fades into, w: 1 for the squared fog curve, 0 for exponential.
     map_fog: Vec4,
 }
 
@@ -291,11 +292,21 @@ fn update_sky_material(
     let fog_visibility = fog
         .map(|fog| fog.current_visibility)
         .unwrap_or(settings.distance_fog.visibility);
+    let fog_curve = fog
+        .map(DistanceFogAdaptation::current_curve)
+        .unwrap_or(settings.distance_fog.falloff);
     let map_fog_density = if settings.distance_fog.enabled {
-        FogFalloff::koschmieder(
-            fog_visibility.max(0.1),
+        let visibility = fog_visibility.max(0.1);
+        let density = FogFalloff::koschmieder(
+            visibility,
             FogFalloff::REVISED_KOSCHMIEDER_CONTRAST_THRESHOLD,
-        ) * s.map_fog_distance_scale.max(0.0)
+        );
+        // Same curve as the scene's fog: squared reaches the same density at `visibility`.
+        let density = match fog_curve {
+            FogCurve::Exponential => density,
+            FogCurve::ExponentialSquared => (density * visibility).sqrt() / visibility,
+        };
+        density * s.map_fog_distance_scale.max(0.0)
     } else {
         0.0
     };
@@ -325,7 +336,10 @@ fn update_sky_material(
             map_fog_density,
             if map_depth.is_some() { 1.0 } else { 0.0 },
         ),
-        map_fog: fog_color.extend(1.0),
+        map_fog: fog_color.extend(match fog_curve {
+            FogCurve::Exponential => 0.0,
+            FogCurve::ExponentialSquared => 1.0,
+        }),
     };
     let changed = materials
         .get(&material.0)

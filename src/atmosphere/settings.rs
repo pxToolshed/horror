@@ -38,6 +38,7 @@
 //!     emissive: (exposure_weight: 1.0),
 //!     ssao: (enabled: true, quality: Medium, radius: 0.73, object_thickness: 0.25),
 //!     distance_fog: (enabled: true, color: (0.012, 0.014, 0.018), visibility: 60.0,
+//!         falloff: ExponentialSquared, // ExponentialSquared | Exponential
 //!         sun_scattering: 0.3, sun_scattering_exponent: 8.0, blend_secs: 2.0),
 //!     volumetric: (enabled: true, step_count: 16, ambient_color: (1.0, 1.0, 1.0), ambient_intensity: 0.1),
 //!     sky: (enabled: true, pixels_per_turn: 512, ...), // see `SkySettings`
@@ -133,7 +134,22 @@ pub struct RenderSettings {
     pub volumetric: VolumetricSettings,
     /// Procedural pixel sky; zones override colours, clouds and stars.
     pub sky: SkySettings,
-    /// Particle budget and the dust around the camera.
+    /// How distance fog thickens with distance. Both reach the same density at `visibility`.
+/// Zones name them `"exponential"` and `"exponential_squared"`.
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+pub enum FogCurve {
+    /// Clear near the camera, then closes in quickly towards the visibility distance
+    /// (at a visibility of 55 m: 9 % fog at 10 m, 46 % at 25 m).
+    #[default]
+    #[serde(alias = "exponential_squared")]
+    ExponentialSquared,
+    /// Starts right in front of the camera and grows evenly, like smoke in a room
+    /// (at a visibility of 55 m: 42 % fog at 10 m, 75 % at 25 m).
+    #[serde(alias = "exponential")]
+    Exponential,
+}
+
+/// Particle budget and the dust around the camera.
     pub particles: ParticleSettings,
     /// Budget for decals spawned at runtime.
     pub decals: DecalSettings,
@@ -367,6 +383,10 @@ pub struct DistanceFogSettings {
     pub color: [f32; 3],
     /// Distance in meters at which objects are barely visible any more.
     pub visibility: f32,
+    /// How the fog thickens with distance outside of zones with their own
+    /// `distance_fog_falloff`. ExponentialSquared keeps the near area clear and closes in
+    /// towards `visibility`; Exponential starts right in front of the camera.
+    pub falloff: FogCurve,
     /// How much the haze glows around the direction of the directional light (backlight at
     /// sunset). 0 = off. Tinted by the light's colour.
     pub sun_scattering: f32,
@@ -383,6 +403,7 @@ impl Default for DistanceFogSettings {
             enabled: true,
             color: [0.012, 0.014, 0.018],
             visibility: 60.0,
+            falloff: FogCurve::ExponentialSquared,
             sun_scattering: 0.3,
             sun_scattering_exponent: 8.0,
             blend_secs: 2.0,
