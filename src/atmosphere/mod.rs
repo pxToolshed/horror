@@ -78,13 +78,13 @@ pub(super) fn plugin(app: &mut App) {
         probes::plugin,
         distance_fog::plugin,
         volumetric::plugin,
-        glows::plugin,
         sky::plugin,
         particles::plugin,
         decals::plugin,
         post_process::plugin,
     ))
     .add_plugins((
+        glows::plugin,
         level_lighting::plugin,
         quality::plugin,
         render_scale::plugin,

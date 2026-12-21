@@ -16,12 +16,9 @@
 //!
 //! Lamps that flicker or are switched off dim their glow with their light.
 
-use bevy::light::VolumetricLight;
+use bevy::light::{NotShadowCaster, NotShadowReceiver, VolumetricLight};
 use bevy::mesh::MeshVertexBufferLayoutRef;
-use bevy::pbr::{
-    FogFalloff, MaterialPipeline, MaterialPipelineKey, MeshPipelineKey, NotShadowCaster,
-    NotShadowReceiver,
-};
+use bevy::pbr::{FogFalloff, MaterialPipeline, MaterialPipelineKey, MeshPipelineKey};
 use bevy::prelude::*;
 use bevy::render::render_resource::{
     AsBindGroup, CompareFunction, Face, RenderPipelineDescriptor, ShaderType,
@@ -68,7 +65,7 @@ pub struct LightGlow {
 
 /// The light already has a glow.
 #[derive(Component, Debug, Clone, Copy)]
-struct HasGlow(Entity);
+struct HasGlow;
 
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
 pub struct GlowMaterial {
@@ -122,7 +119,7 @@ impl Material for GlowMaterial {
         if key.mesh_key.contains(MeshPipelineKey::DEPTH_PREPASS)
             && let Some(depth) = descriptor.depth_stencil.as_mut()
         {
-            depth.depth_compare = CompareFunction::Always;
+            depth.depth_compare = Some(CompareFunction::Always);
         }
         Ok(())
     }
@@ -144,18 +141,16 @@ fn spawn_glows(
         let mesh = sphere
             .get_or_insert_with(|| meshes.add(Sphere::new(1.0).mesh().ico(2).unwrap()))
             .clone();
-        let glow = commands
-            .spawn((
-                Name::new("Light glow"),
-                LightGlow { light },
-                Mesh3d(mesh),
-                MeshMaterial3d(materials.add(GlowMaterial::default())),
-                Visibility::Hidden,
-                NotShadowCaster,
-                NotShadowReceiver,
-            ))
-            .id();
-        commands.entity(light).insert(HasGlow(glow));
+        commands.spawn((
+            Name::new("Light glow"),
+            LightGlow { light },
+            Mesh3d(mesh),
+            MeshMaterial3d(materials.add(GlowMaterial::default())),
+            Visibility::Hidden,
+            NotShadowCaster,
+            NotShadowReceiver,
+        ));
+        commands.entity(light).insert(HasGlow);
     }
 }
 
