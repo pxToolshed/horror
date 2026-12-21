@@ -124,7 +124,10 @@ game uses (ask, or read its docs) and set them first.
      them as a `card` with a `slices` deformer, so they have rows of
      vertices along their free direction to bend (8 to 12 for a 1 m
      flag); a hanging lamp or chain that should swing is a
-     small character with bones and `set_spring` (skill `upstruct`).
+     small character with bones and `set_spring` (skill `upstruct`);
+   - `wind: plant` on grass, reed, grain and bush components before
+     scattering them: set once on the component, it reaches every
+     placement; no `wind_pin` (the foot, the component's origin, stays).
 7. **Collision.** `update` (one `node` per command) with `collision` on
    the level geometry and props (see conventions). Objects, instances,
    components and terrains collide; groups do not (the command refuses):

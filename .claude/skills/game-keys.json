@@ -573,18 +573,19 @@
     },
     {
       "default": "cloth",
-      "description": "The mesh moves in the wind: cloth sways and billows softly (curtain, tarp, washing), flag flutters in waves running away from the pinned edge; on a group, every mesh below it",
+      "description": "The mesh moves in the wind: cloth sways and billows softly (curtain, tarp, washing), flag flutters in waves running away from the pinned edge, plant bends from its foot and sways with the wind across the field (grass, reeds, bushes; many copies are cheap); on a group or component, every mesh below it",
       "name": "wind",
       "options": [
         "cloth",
-        "flag"
+        "flag",
+        "plant"
       ],
       "role": "wind",
       "type": "choice"
     },
     {
       "default": "top",
-      "description": "The edge that stays still, in the node's own axes (top = +Y, bottom = −Y); the movement grows with the distance from it",
+      "description": "The edge that stays still, in the node's own axes (top = +Y, bottom = −Y); the movement grows with the distance from it; not used by plant (its foot always stays)",
       "name": "wind_pin",
       "options": [
         "top",
