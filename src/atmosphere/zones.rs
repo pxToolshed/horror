@@ -32,10 +32,10 @@ use serde::Deserialize;
 
 use super::ambient::AmbientZone;
 use super::distance_fog::DistanceFogZone;
-use super::settings::FogCurve;
 use super::exposure::ExposureZone;
 use super::particles::DustZone;
 use super::post_process::PostZone;
+use super::settings::FogCurve;
 use super::sky::SkyZone;
 use crate::signals::Listen;
 

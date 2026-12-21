@@ -134,22 +134,7 @@ pub struct RenderSettings {
     pub volumetric: VolumetricSettings,
     /// Procedural pixel sky; zones override colours, clouds and stars.
     pub sky: SkySettings,
-    /// How distance fog thickens with distance. Both reach the same density at `visibility`.
-/// Zones name them `"exponential"` and `"exponential_squared"`.
-#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
-pub enum FogCurve {
-    /// Clear near the camera, then closes in quickly towards the visibility distance
-    /// (at a visibility of 55 m: 9 % fog at 10 m, 46 % at 25 m).
-    #[default]
-    #[serde(alias = "exponential_squared")]
-    ExponentialSquared,
-    /// Starts right in front of the camera and grows evenly, like smoke in a room
-    /// (at a visibility of 55 m: 42 % fog at 10 m, 75 % at 25 m).
-    #[serde(alias = "exponential")]
-    Exponential,
-}
-
-/// Particle budget and the dust around the camera.
+    /// Particle budget and the dust around the camera.
     pub particles: ParticleSettings,
     /// Budget for decals spawned at runtime.
     pub decals: DecalSettings,
@@ -371,6 +356,21 @@ impl Default for EmissiveSettings {
             exposure_weight: 1.0,
         }
     }
+}
+
+/// How distance fog thickens with distance. Both reach the same density at `visibility`.
+/// Zones name them `"exponential"` and `"exponential_squared"`.
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+pub enum FogCurve {
+    /// Clear near the camera, then closes in quickly towards the visibility distance
+    /// (at a visibility of 55 m: 9 % fog at 10 m, 46 % at 25 m).
+    #[default]
+    #[serde(alias = "exponential_squared")]
+    ExponentialSquared,
+    /// Starts right in front of the camera and grows evenly, like smoke in a room
+    /// (at a visibility of 55 m: 42 % fog at 10 m, 75 % at 25 m).
+    #[serde(alias = "exponential")]
+    Exponential,
 }
 
 /// Distance fog outside of fog zones and how fast it blends when switching zones.

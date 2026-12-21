@@ -251,10 +251,7 @@ mod tests {
         let camera = app.world_mut().spawn(Camera3d::default()).id();
         app.update();
         let fog = app.world().get::<DistanceFog>(camera).unwrap();
-        assert!(matches!(
-            fog.falloff,
-            FogFalloff::ExponentialSquared { .. }
-        ));
+        assert!(matches!(fog.falloff, FogFalloff::ExponentialSquared { .. }));
 
         app.world_mut().spawn((
             DistanceFogZone {
