@@ -4,7 +4,8 @@
 //! become collapsible sections below them, colours (`[f32; 3]` fields whose name says colour)
 //! get a colour picker next to their numbers, and short float arrays stay on one row. Hovering a
 //! name shows its doc comment. All tables of a resource start their controls at the same x, just
-//! right of the widest name in the open sections, so the column lines up across sections.
+//! right of the widest name in any of its sections, so the column lines up across sections and
+//! stays put when a section opens.
 //!
 //! This replaces `bevy_inspector::ui_for_resource` for settings: its nested grids put a group's
 //! name halfway down beside the group's values and show colours as unlabelled numbers stacked
@@ -28,7 +29,7 @@ use bevy_inspector_egui::restricted_world_view::RestrictedWorldView;
 /// Space between the name and the control column, and between rows (logical pixels).
 const GRID_SPACING: [f32; 2] = [16.0, 4.0];
 /// The least distance from the left edge of the resource's area to the control column
-/// (logical pixels); beyond that the column follows the widest name in the open sections.
+/// (logical pixels); beyond that the column follows the widest name of the resource.
 const MIN_CONTROLS_OFFSET: f32 = 80.0;
 /// Drag speed of the numbers in float arrays (colours, directions, scales).
 const ARRAY_DRAG_SPEED: f64 = 0.01;
@@ -61,7 +62,7 @@ pub(super) fn show_settings_by_category<R: Resource<Mutability = Mutable> + Refl
     ui: &mut egui::Ui,
     categories: &[Category],
 ) {
-    with_resource::<R>(world, ui, |drawer, value, ui, id| {
+    with_resource::<R>(world, ui, 1, |drawer, value, ui, id| {
         let ReflectMut::Struct(value) = value.reflect_mut() else {
             return drawer.value(value, ui, id);
         };
@@ -125,9 +126,12 @@ pub(super) fn unknown_fields(info: &TypeInfo, categories: &[Category]) -> Vec<&'
 
 /// Borrows `R` next to the rest of the world (like `bevy_inspector::ui_for_resource`, so values
 /// that refer to assets still work), runs `draw` and marks `R` changed when `draw` says so.
+///
+/// `base_depth` counts the sections that `draw` puts around the top-level fields.
 fn with_resource<R: Resource<Mutability = Mutable> + Reflect>(
     world: &mut World,
     ui: &mut egui::Ui,
+    base_depth: usize,
     draw: impl FnOnce(&mut Drawer, &mut dyn PartialReflect, &mut egui::Ui, egui::Id) -> bool,
 ) {
     let registry = world.resource::<AppTypeRegistry>().0.clone();
@@ -144,29 +148,17 @@ fn with_resource<R: Resource<Mutability = Mutable> + Reflect>(
         queue: Some(&mut queue),
     };
     let id = egui::Id::new(type_name::<R>());
-    // The column is as far right as last frame's widest visible name needed.
-    let origin = ui.cursor().left();
-    let offset_id = id.with("controls_offset");
-    let offset = ui
-        .data(|data| data.get_temp::<f32>(offset_id))
-        .unwrap_or(MIN_CONTROLS_OFFSET);
     let mut drawer = Drawer {
         env: InspectorUi::for_bevy(&registry, &mut context),
-        controls_x: origin + offset,
-        needed_x: origin + MIN_CONTROLS_OFFSET,
+        controls_x: 0.0,
     };
-    if draw(
-        &mut drawer,
-        resource.bypass_change_detection().as_partial_reflect_mut(),
-        ui,
-        id,
-    ) {
+    let value = resource.bypass_change_detection().as_partial_reflect_mut();
+    // One column for the whole resource, wide enough for every name in every section (open or
+    // not), so opening a section never moves the controls.
+    let widest = drawer.widest_name(ui, value, base_depth);
+    drawer.controls_x = ui.cursor().left() + (widest + GRID_SPACING[0]).max(MIN_CONTROLS_OFFSET);
+    if draw(&mut drawer, value, ui, id) {
         resource.set_changed();
-    }
-    let needed = drawer.needed_x - origin;
-    if needed != offset {
-        ui.data_mut(|data| data.insert_temp(offset_id, needed));
-        ui.ctx().request_repaint();
     }
     queue.apply(world);
 }
@@ -176,13 +168,43 @@ struct Drawer<'a, 'c> {
     /// Screen x where the control column starts, the same for every table of the resource so
     /// that sections at different depths line up.
     controls_x: f32,
-    /// Where the column would have to start for every name drawn this frame to fit.
-    needed_x: f32,
 }
 
 impl Drawer<'_, '_> {
     fn registry(&self) -> &TypeRegistry {
         self.env.type_registry
+    }
+
+    /// How far right the widest plain field name of `value` reaches from the left edge of the
+    /// resource's area, with `depth` sections around `value` (each indents its contents).
+    fn widest_name(&self, ui: &egui::Ui, value: &dyn PartialReflect, depth: usize) -> f32 {
+        let ReflectRef::Struct(value) = value.reflect_ref() else {
+            return 0.0;
+        };
+        if !is_group(self.registry(), value.as_partial_reflect()) {
+            return 0.0;
+        }
+        let Some(TypeInfo::Struct(info)) = value.get_represented_type_info() else {
+            return 0.0;
+        };
+        let mut widest: f32 = 0.0;
+        for (index, field_info) in info.iter().enumerate() {
+            let Some(field) = value.field_at(index) else {
+                continue;
+            };
+            if is_group(self.registry(), field) {
+                widest = widest.max(self.widest_name(ui, field, depth + 1));
+            } else {
+                let text = egui::WidgetText::from(field_info.name()).into_galley(
+                    ui,
+                    Some(egui::TextWrapMode::Extend),
+                    f32::INFINITY,
+                    egui::TextStyle::Body,
+                );
+                widest = widest.max(depth as f32 * ui.spacing().indent + text.size().x);
+            }
+        }
+        widest
     }
 
     /// Any value: a struct as table plus sections, anything else with the inspector.
@@ -251,8 +273,7 @@ impl Drawer<'_, '_> {
                             continue;
                         };
                         let name = field_info.name();
-                        // Pad the name cell so the controls start at `controls_x`; a longer
-                        // name moves the column for the whole resource from the next frame on.
+                        // Pad the name cell so the controls start at `controls_x`.
                         let width = self.controls_x - GRID_SPACING[0] - ui.cursor().left();
                         let label = ui
                             .horizontal(|ui| {
@@ -260,7 +281,6 @@ impl Drawer<'_, '_> {
                                 ui.label(name)
                             })
                             .inner;
-                        self.needed_x = self.needed_x.max(label.rect.right() + GRID_SPACING[0]);
                         if let Some(docs) = field_info.docs() {
                             label.on_hover_text(docs.trim());
                         }

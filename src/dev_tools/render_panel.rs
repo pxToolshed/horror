@@ -145,6 +145,8 @@ fn render_panel(world: &mut World) {
                 );
             }
             ui.separator();
+            // Solid scroll bars take their own space instead of covering the controls.
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
             egui::ScrollArea::vertical().show(ui, |ui| {
                 show_settings_by_category::<RenderSettings>(world, ui, RENDER_CATEGORIES);
                 egui::CollapsingHeader::new("Wind & springs").show(ui, |ui| {

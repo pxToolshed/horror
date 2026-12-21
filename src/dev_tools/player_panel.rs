@@ -55,6 +55,8 @@ fn player_panel(world: &mut World) {
         ])
         .resizable(true)
         .show(ctx, |ui| {
+            // Solid scroll bars take their own space instead of covering the controls.
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
             egui::ScrollArea::vertical().show(ui, |ui| {
                 egui::CollapsingHeader::new("Movement")
                     .default_open(true)
