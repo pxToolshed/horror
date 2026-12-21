@@ -3,9 +3,9 @@
 
 use bevy::prelude::*;
 use bevy_inspector_egui::bevy_egui::egui;
-use bevy_inspector_egui::bevy_inspector;
 
 use super::panels::{save_button, save_file};
+use super::settings_ui::show_settings;
 use crate::outfits::OutfitSettings;
 use crate::player::Player;
 use crate::{Wardrobe, Wear, WearPreset};
@@ -78,7 +78,7 @@ pub(super) fn outfit_section(world: &mut World, ui: &mut egui::Ui) {
 
     ui.collapsing("Presets", |ui| {
         ui.push_id("outfit_presets", |ui| {
-            bevy_inspector::ui_for_resource::<OutfitSettings>(world, ui);
+            show_settings::<OutfitSettings>(world, ui);
         });
         if save_button(ui, OUTFITS_FILE) {
             save_file(

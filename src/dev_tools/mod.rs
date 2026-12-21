@@ -14,7 +14,8 @@
 //!   shock, particles and decals (`render_panel`)
 //! - BRP server for Claude/MCP on port 15702 (`remote`)
 //!
-//! What the panels share (keys, cursor, saving) lives in `panels`.
+//! What the panels share (keys, cursor, saving) lives in `panels`; how they draw settings
+//! (aligned tables, collapsible groups, colour pickers) in `settings_ui`.
 
 use bevy::prelude::*;
 
@@ -28,6 +29,7 @@ mod physics_debug;
 mod player_panel;
 mod remote;
 mod render_panel;
+mod settings_ui;
 mod stats_overlay;
 
 pub(super) fn plugin(app: &mut App) {
