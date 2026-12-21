@@ -184,14 +184,20 @@ struct LightState {
 #[allow(clippy::type_complexity)]
 fn update_glows(
     settings: Res<RenderSettings>,
-    cameras: Query<(&GlobalTransform, Option<&DistanceFogAdaptation>), With<Camera3d>>,
-    lights: Query<(
-        &GlobalTransform,
-        &InheritedVisibility,
-        Option<&PointLight>,
-        Option<&SpotLight>,
-        Option<&GlowStrength>,
-    )>,
+    cameras: Query<
+        (&GlobalTransform, Option<&DistanceFogAdaptation>),
+        (With<Camera3d>, Without<LightGlow>),
+    >,
+    lights: Query<
+        (
+            &GlobalTransform,
+            &InheritedVisibility,
+            Option<&PointLight>,
+            Option<&SpotLight>,
+            Option<&GlowStrength>,
+        ),
+        Without<LightGlow>,
+    >,
     mut glows: Query<(
         &LightGlow,
         &MeshMaterial3d<GlowMaterial>,
