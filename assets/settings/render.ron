@@ -52,15 +52,16 @@
         enabled: true,
         color: (0.012, 0.014, 0.018),
         visibility: 60.0,
+        falloff: ExponentialSquared,
         sun_scattering: 0.3,
         sun_scattering_exponent: 8.0,
         blend_secs: 2.0,
     ),
     volumetric: (
         enabled: true,
-        step_count: 8,
+        step_count: 16,
         ambient_color: (1.0, 1.0, 1.0),
-        ambient_intensity: 0.01,
+        ambient_intensity: 0.0,
     ),
     sky: (
         enabled: true,

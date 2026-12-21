@@ -1,9 +1,13 @@
 //! Distance fog: the base haze that swallows the distance.
 //!
 //! Every 3D camera gets a [`DistanceFog`] plus a [`DistanceFogAdaptation`]. Inside a
-//! [`DistanceFogZone`] the zone's colour and visibility apply (each one optional), otherwise
-//! the `distance_fog` defaults from the render settings. Switching zones blends over
+//! [`DistanceFogZone`] the zone's colour, visibility and falloff apply (each one optional),
+//! otherwise the `distance_fog` defaults from the render settings. Switching zones blends over
 //! `distance_fog.blend_secs`, like exposure and ambient light.
+//!
+//! Bevy's fog has no mix of two falloff curves, so a zone switch between
+//! [`FogCurve::Exponential`] and [`FogCurve::ExponentialSquared`] blends a weight and changes
+//! the curve when that weight passes the middle of the blend.
 //!
 //! The fog colour is an on-screen colour: Bevy applies distance fog after the exposure, so it
 //! does not brighten or darken with the exposure zones.
@@ -13,6 +17,7 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
 use super::RenderSettings;
+use super::settings::FogCurve;
 use super::zones::{ZoneProbe, ZoneVolume, approach, probe_point, zone_at};
 
 pub(super) fn plugin(app: &mut App) {
@@ -35,6 +40,8 @@ pub struct DistanceFogZone {
     pub color: Option<Vec3>,
     /// Distance in meters at which objects are barely visible any more.
     pub visibility: Option<f32>,
+    /// How the fog thickens with distance.
+    pub falloff: Option<FogCurve>,
     /// Glow of the haze around the directional light (0 = off, e.g. indoors).
     pub sun_scattering: Option<f32>,
 }
@@ -49,6 +56,9 @@ pub struct DistanceFogAdaptation {
     pub target_visibility: f32,
     pub current_sun_scattering: f32,
     pub target_sun_scattering: f32,
+    /// Weight of the squared curve: 0 = exponential, 1 = exponential squared.
+    pub current_squared: f32,
+    pub target_squared: f32,
     initialized: bool,
 }
 
@@ -73,6 +83,10 @@ fn pick_target_fog(
         adaptation.target_sun_scattering = zone
             .and_then(|zone| zone.sun_scattering)
             .unwrap_or(defaults.sun_scattering);
+        let curve = zone
+            .and_then(|zone| zone.falloff)
+            .unwrap_or(defaults.falloff);
+        adaptation.target_squared = squared_weight(curve);
     }
 }
 
@@ -105,15 +119,17 @@ fn adapt_fog(
                 secs,
                 delta,
             );
+            a.current_squared = approach(a.current_squared, a.target_squared, secs, delta);
         } else {
             a.current_color = a.target_color;
             a.current_visibility = a.target_visibility;
             a.current_sun_scattering = a.target_sun_scattering;
+            a.current_squared = a.target_squared;
             a.initialized = true;
         }
         let wanted = DistanceFog {
             color: Color::linear_rgb(a.current_color.x, a.current_color.y, a.current_color.z),
-            falloff: FogFalloff::from_visibility(a.current_visibility.max(0.1)),
+            falloff: falloff(a.current_curve(), a.current_visibility),
             // Bevy tints this with the directional light's colour and illuminance.
             directional_light_color: Color::linear_rgb(
                 a.current_sun_scattering,
@@ -124,9 +140,9 @@ fn adapt_fog(
         };
         match fog {
             Some(mut fog) => {
-                // `FogFalloff` has no `PartialEq`; compare the exponential density instead.
+                // `FogFalloff` has no `PartialEq`; compare curve and density instead.
                 if fog.color != wanted.color
-                    || exponential_density(&fog.falloff) != exponential_density(&wanted.falloff)
+                    || falloff_key(&fog.falloff) != falloff_key(&wanted.falloff)
                     || fog.directional_light_color != wanted.directional_light_color
                     || fog.directional_light_exponent != wanted.directional_light_exponent
                 {
@@ -140,9 +156,38 @@ fn adapt_fog(
     }
 }
 
-fn exponential_density(falloff: &FogFalloff) -> Option<f32> {
+impl DistanceFogAdaptation {
+    /// The curve the camera's fog uses right now (see the module docs on blending).
+    pub fn current_curve(&self) -> FogCurve {
+        if self.current_squared >= 0.5 {
+            FogCurve::ExponentialSquared
+        } else {
+            FogCurve::Exponential
+        }
+    }
+}
+
+fn squared_weight(curve: FogCurve) -> f32 {
+    match curve {
+        FogCurve::Exponential => 0.0,
+        FogCurve::ExponentialSquared => 1.0,
+    }
+}
+
+/// Bevy's falloff for a curve that makes objects barely visible at `visibility` metres.
+pub(super) fn falloff(curve: FogCurve, visibility: f32) -> FogFalloff {
+    let visibility = visibility.max(0.1);
+    match curve {
+        FogCurve::Exponential => FogFalloff::from_visibility(visibility),
+        FogCurve::ExponentialSquared => FogFalloff::from_visibility_squared(visibility),
+    }
+}
+
+/// The curve and density of a falloff, for change detection.
+fn falloff_key(falloff: &FogFalloff) -> Option<(bool, f32)> {
     match falloff {
-        FogFalloff::Exponential { density } => Some(*density),
+        FogFalloff::Exponential { density } => Some((false, *density)),
+        FogFalloff::ExponentialSquared { density } => Some((true, *density)),
         _ => None,
     }
 }
@@ -152,7 +197,7 @@ mod tests {
     use super::*;
 
     fn density(fog: &DistanceFog) -> f32 {
-        exponential_density(&fog.falloff).unwrap()
+        falloff_key(&fog.falloff).unwrap().1
     }
 
     #[test]
@@ -195,5 +240,39 @@ mod tests {
         app.update();
         app.update();
         assert!(app.world().get::<DistanceFog>(camera).is_none());
+    }
+
+    #[test]
+    fn zone_falloff_overrides_the_default_curve() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin))
+            .init_resource::<RenderSettings>()
+            .add_plugins(plugin);
+        let camera = app.world_mut().spawn(Camera3d::default()).id();
+        app.update();
+        let fog = app.world().get::<DistanceFog>(camera).unwrap();
+        assert!(matches!(fog.falloff, FogFalloff::ExponentialSquared { .. }));
+
+        app.world_mut().spawn((
+            DistanceFogZone {
+                falloff: Some(FogCurve::Exponential),
+                ..default()
+            },
+            ZoneVolume {
+                half_extents: Vec3::splat(5.0),
+                ..default()
+            },
+        ));
+        app.update();
+        let adaptation = app.world().get::<DistanceFogAdaptation>(camera).unwrap();
+        assert_eq!(adaptation.target_squared, 0.0);
+        // The blend finishes, so the curve switches.
+        app.world_mut()
+            .get_mut::<DistanceFogAdaptation>(camera)
+            .unwrap()
+            .current_squared = 0.4;
+        app.update();
+        let fog = app.world().get::<DistanceFog>(camera).unwrap();
+        assert!(matches!(fog.falloff, FogFalloff::Exponential { .. }));
     }
 }

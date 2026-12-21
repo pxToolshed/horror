@@ -137,7 +137,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         var map_color = painted.rgb * sky.map.y;
         if (sky.map.w > 0.5 && sky.map.z > 0.0) {
             let distance = textureSample(sky_depth, sky_depth_sampler, dir).r;
-            let fog = 1.0 - exp(-sky.map.z * max(distance, 0.0));
+            let fog_distance = sky.map.z * max(distance, 0.0);
+            var fog = 1.0 - exp(-fog_distance);
+            if (sky.map_fog.w > 0.5) {
+                fog = 1.0 - exp(-fog_distance * fog_distance);
+            }
             map_color = mix(map_color, sky.map_fog.rgb, fog);
         }
         color = mix(color, map_color, painted.a);

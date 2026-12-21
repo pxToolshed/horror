@@ -100,7 +100,10 @@ const IGNORED: &[&str] = &["bake", "socket", "grip", "camera", "fov", "near"];
 /// Keys the game reads that the editor's list does not offer yet. Each one needs an issue in
 /// pxToolshed/upstruct (the `editor-sync` skill opens it); once the editor offers the key, the
 /// test below asks to move it to [`READ`].
-const EXPECTED_FROM_EDITOR: &[&str] = &[];
+const EXPECTED_FROM_EDITOR: &[&str] = &[
+    // Zones (`atmosphere/zones.rs`): the distance fog curve.
+    "distance_fog_falloff",
+];
 
 /// Keys the game reads that the editor writes through its export rather than its key list:
 /// collision hints, a light's shadow switch, the texel density, the level lighting and the

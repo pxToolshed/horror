@@ -9,7 +9,7 @@
 //!   "exposure_ev100": 7.0,
 //!   "ambient_color": [0.4, 0.6, 0.5], "ambient_brightness": 15.0,
 //!   "distance_fog_color": [0.02, 0.025, 0.03], "distance_fog_visibility": 25.0,
-//!   "distance_fog_sun_scattering": 0.0,
+//!   "distance_fog_sun_scattering": 0.0, "distance_fog_falloff": "exponential",
 //!   "sky_zenith_color": [0.01, 0.02, 0.01], "sky_horizon_color": [0.05, 0.08, 0.04],
 //!   "sky_cloud_color": [0.02, 0.03, 0.02], "sky_cloud_coverage": 0.9, "sky_stars": 0.0,
 //!   "particles_dust": 0.8,
@@ -35,6 +35,7 @@ use super::distance_fog::DistanceFogZone;
 use super::exposure::ExposureZone;
 use super::particles::DustZone;
 use super::post_process::PostZone;
+use super::settings::FogCurve;
 use super::sky::SkyZone;
 use crate::signals::Listen;
 
@@ -112,6 +113,8 @@ struct ZoneExtras {
     distance_fog_color: Option<[f32; 3]>,
     distance_fog_visibility: Option<f32>,
     distance_fog_sun_scattering: Option<f32>,
+    /// `"exponential"` or `"exponential_squared"`.
+    distance_fog_falloff: Option<FogCurve>,
     sky_zenith_color: Option<[f32; 3]>,
     sky_horizon_color: Option<[f32; 3]>,
     sky_cloud_color: Option<[f32; 3]>,
@@ -177,6 +180,7 @@ fn parse(json: &str) -> Option<ParsedZone> {
         color: extras.distance_fog_color.map(Vec3::from),
         visibility: extras.distance_fog_visibility,
         sun_scattering: extras.distance_fog_sun_scattering,
+        falloff: extras.distance_fog_falloff,
     };
     let distance_fog = (distance_fog != DistanceFogZone::default()).then_some(distance_fog);
     let sky = SkyZone {
